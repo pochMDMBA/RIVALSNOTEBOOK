@@ -15,11 +15,14 @@ NOTIFY pgrst, 'reload schema';
 -- Fail clearly if either missing-table error would still occur.
 do $$
 begin
+  if to_regclass('public.user_workspaces') is null then
+    raise exception 'Missing public.user_workspaces. Run supabase/migrations/20261202_user_workspace_recovery.sql or the complete supabase/schema.sql in this project.';
+  end if;
   if to_regclass('public.notebooks') is null then
     raise exception 'Missing public.notebooks. Run the complete supabase/schema.sql in this project.';
   end if;
   if to_regclass('public.community_groups') is null then
     raise exception 'Missing public.community_groups. Run the complete supabase/schema.sql in this project.';
   end if;
-  raise notice 'RIVALSNOTEBOOK core tables exist. If the browser still reports PGRST205, check Data API exposed schemas and the project URL in config.js.';
+  raise notice 'RIVALSNOTEBOOK account workspace and core tables exist. If the browser still reports PGRST205, check Data API exposed schemas and the project URL in config.js.';
 end $$;
