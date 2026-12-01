@@ -298,3 +298,10 @@ See [V13.70 Release Notes](V13.70_RELEASE_NOTES.md) for restored independent tex
 ## V13.71
 
 See [V13.71 Release Notes](V13.71_RELEASE_NOTES.md) for Group Rule preview VIEW/HIDE controls, points-only strength labels, visible representative-hero selections on new rule forms, revised editor field order, and removal of the Group Synergy icon and Community badge.
+
+
+## V13.72 account persistence recovery
+
+The private account workspace is stored in Supabase table `public.user_workspaces`. If the account bar shows **DATABASE SETUP REQUIRED**, run [the focused workspace recovery SQL](supabase/migrations/20261202_user_workspace_recovery.sql) in the same Supabase project configured for the site, then run [the schema verification query](supabase/verify_schema.sql).
+
+The sign-out path now attempts a final cloud save before clearing the signed-in workspace. If that write fails, the browser keeps a per-account recovery copy and restores it at the next sign-in rather than replacing it with an empty workspace. A recovered local copy must be imported after the database is available to become the cloud copy.
