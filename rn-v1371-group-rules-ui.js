@@ -255,7 +255,7 @@
   window.__rnV1373FinalPolishLoader = true;
   setTimeout(() => {
     const script = document.createElement('script');
-    script.src = './rn-v1372-final-polish.js?v=1375';
+    script.src = './rn-v1372-final-polish.js?v=1376';
     script.async = false;
     script.onerror = () => console.error('RIVALSNOTEBOOK v13.73 final polish could not be loaded.');
     document.head.appendChild(script);

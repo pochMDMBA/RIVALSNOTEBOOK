@@ -492,7 +492,10 @@
       portrait.style.setProperty('min-height', '40px', 'important');
     });
     document.querySelectorAll('.rn-rule-side-representative').forEach(label => {
-      label.textContent = String(label.textContent || '').replace(/^REP\s*·\s*/i, '').trim();
+      const current = String(label.textContent || '');
+      const cleaned = current.replace(/^REP\s*·\s*/i, '').trim();
+      // Avoid a child-list mutation when the label is already normalized.
+      if (current !== cleaned) label.textContent = cleaned;
     });
   }
   function installGroupRuleVisibility() {
@@ -653,7 +656,7 @@
   window.__rnV1370FixLoader = true;
   setTimeout(() => {
     const script = document.createElement('script');
-    script.src = './rn-v1370-requested-fixes.js?v=1375';
+    script.src = './rn-v1370-requested-fixes.js?v=1376';
     script.async = false;
     script.onerror = () => console.error('RIVALSNOTEBOOK v13.70 requested fixes could not be loaded.');
     document.head.appendChild(script);
