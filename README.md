@@ -305,3 +305,14 @@ See [V13.71 Release Notes](V13.71_RELEASE_NOTES.md) for Group Rule preview VIEW/
 The private account workspace is stored in Supabase table `public.user_workspaces`. If the account bar shows **DATABASE SETUP REQUIRED**, run [the focused workspace recovery SQL](supabase/migrations/20261202_user_workspace_recovery.sql) in the same Supabase project configured for the site, then run [the schema verification query](supabase/verify_schema.sql).
 
 The sign-out path now attempts a final cloud save before clearing the signed-in workspace. If that write fails, the browser keeps a per-account recovery copy and restores it at the next sign-in rather than replacing it with an empty workspace. A recovered local copy must be imported after the database is available to become the cloud copy.
+
+
+## V13.73 interaction and notebook-sharing fixes
+
+- Synergies hero roster hover no longer shifts the hovered hero card, preventing cursor-triggered flicker.
+- Community Groups render the same vector icon used in My Groups.
+- Shared notebook creation calls the account-aware `create_notebook_for_current_user` Supabase function, which derives the owner from the authenticated session and generates the share token in the database.
+- The legacy duplicate DEFAULT appearance button is disabled. The single DEFAULT / CIRCULAR frame toggle remains available.
+- The Green Ally placement modifier is now labelled **A**, appears before **E**, and neutral, unmodified hero icons retain a subtle neutral border.
+
+For installations already using Supabase, run [the notebook-creation RPC migration](supabase/migrations/20261202_create_notebook_rpc.sql) in the same project configured for the website. The complete [schema.sql](supabase/schema.sql) also includes the function for new installations.
