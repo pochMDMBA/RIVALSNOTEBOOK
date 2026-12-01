@@ -809,7 +809,13 @@
       }).join('');
       const voted = myCommunityGroupVotes.has(group.id);
       const alreadySaved = (state.groups || []).some(g => g.name.toLowerCase() === String(group.name).toLowerCase() && g.members.join('|') === memberNames.join('|'));
-      return `<article class="rn-community-card" data-rn-community-group="${escapeHtml(group.id)}"><div class="rn-community-card-head"><span class="rn-community-icon">${escapeHtml(group.icon || '✦')}</span><div class="rn-community-title"><strong>${escapeHtml(group.name)}</strong><small>${memberNames.length} HEROES · ${escapeHtml(new Date(group.created_at).toLocaleDateString())}</small></div></div><div class="rn-community-description">${escapeHtml(group.description || 'No description provided.')}</div><div class="rn-community-members">${memberHtml || '<span class="rn-community-member">No members</span>'}</div><div class="rn-community-card-foot"><button type="button" class="rn-group-vote ${voted?'voted':''}" data-rn-vote-group="${escapeHtml(group.id)}" title="${voted?'Remove your upvote':'Upvote this public group'}">▲ ${Number(group.vote_count)||0} UPVOTES</button><button type="button" class="btn" data-rn-add-group="${escapeHtml(group.id)}" ${alreadySaved?'disabled':''}>${alreadySaved?'IN MY GROUPS':'＋ ADD TO MY GROUPS'}</button></div></article>`;
+      const iconKey = typeof window.normalizeIcon === 'function'
+        ? window.normalizeIcon(String(group.icon || 'layers'))
+        : String(group.icon || 'layers');
+      const iconMarkup = typeof window.iconSvg === 'function'
+        ? window.iconSvg(iconKey, 'group-svg-icon')
+        : escapeHtml(group.icon || '✦');
+      return `<article class="rn-community-card" data-rn-community-group="${escapeHtml(group.id)}"><div class="rn-community-card-head"><span class="rn-community-icon">${iconMarkup}</span><div class="rn-community-title"><strong>${escapeHtml(group.name)}</strong><small>${memberNames.length} HEROES · ${escapeHtml(new Date(group.created_at).toLocaleDateString())}</small></div></div><div class="rn-community-description">${escapeHtml(group.description || 'No description provided.')}</div><div class="rn-community-members">${memberHtml || '<span class="rn-community-member">No members</span>'}</div><div class="rn-community-card-foot"><button type="button" class="rn-group-vote ${voted?'voted':''}" data-rn-vote-group="${escapeHtml(group.id)}" title="${voted?'Remove your upvote':'Upvote this public group'}">▲ ${Number(group.vote_count)||0} UPVOTES</button><button type="button" class="btn" data-rn-add-group="${escapeHtml(group.id)}" ${alreadySaved?'disabled':''}>${alreadySaved?'IN MY GROUPS':'＋ ADD TO MY GROUPS'}</button></div></article>`;
     }).join('')}</div>`;
     $('rnRefreshCommunityGroups')?.addEventListener('click', () => loadCommunityGroups());
   }
@@ -905,14 +911,25 @@
     if (activeNotebook?.token) {
       $('rnShareUrl').value = shareUrl(activeNotebook.token); $('rnCopyShareBtn').disabled = false; $('rnShareMessage').textContent = 'This notebook is already shared. Send the same link to more collaborators.'; return;
     }
-    const token = crypto.randomUUID ? crypto.randomUUID() : makeId('token');
-    const { data, error } = await sb.from('notebooks').insert({
-      owner_id: currentUser.id, share_token: token, title: state.playName || 'RivalsNotebook', data: notebookSnapshot()
-    }).select('id,share_token').single();
-    if (error) { $('rnShareMessage').textContent = `Could not create notebook: ${databaseErrorHelp(error)}`; return; }
-    activeNotebook = {id:data.id,token:data.share_token};
+    const { data, error } = await sb.rpc('create_notebook_for_current_user', {
+      p_title: state.playName || 'RivalsNotebook',
+      p_data: notebookSnapshot()
+    });
+    if (error) {
+      const setup = error.code === 'PGRST202' || error.code === '42883'
+        ? ' The account-aware database function is not installed yet. Run supabase/migrations/20261202_create_notebook_rpc.sql in the connected Supabase project.'
+        : '';
+      $('rnShareMessage').textContent = `Could not create notebook: ${databaseErrorHelp(error)}${setup}`;
+      return;
+    }
+    const created = Array.isArray(data) ? data[0] : data;
+    if (!created?.id || !created?.share_token) {
+      $('rnShareMessage').textContent = 'Could not create notebook: the database did not return a notebook ID and invitation token. Check the create_notebook_for_current_user function and try again.';
+      return;
+    }
+    activeNotebook = {id:created.id,token:created.share_token};
     await connectNotebookRealtime();
-    $('rnShareUrl').value = shareUrl(token); $('rnCopyShareBtn').disabled = false;
+    $('rnShareUrl').value = shareUrl(created.share_token); $('rnCopyShareBtn').disabled = false;
     $('rnShareMessage').textContent = 'Link created. Friends can open it, sign in, and join this live board. My Groups remain private.';
     setLiveStatus('LIVE NOTEBOOK READY','collab');
   }
@@ -1097,47 +1114,47 @@
   if (window.__rnV1334PatchLoader) return;
   window.__rnV1334PatchLoader = true;
   const v1334 = document.createElement('script');
-  v1334.src = './rn-v1334-playbook-upgrades.js?v=1373';
+  v1334.src = './rn-v1334-playbook-upgrades.js?v=1374';
   v1334.async = false;
   v1334.onerror = () => console.error('RIVALSNOTEBOOK v13.34 Playbook upgrades could not be loaded.');
   v1334.onload = () => {
     const v1335 = document.createElement('script');
-    v1335.src = './rn-v1335-regression-fixes.js?v=1373';
+    v1335.src = './rn-v1335-regression-fixes.js?v=1374';
     v1335.async = false;
     v1335.onerror = () => console.error('RIVALSNOTEBOOK v13.35 regression fixes could not be loaded.');
     v1335.onload = () => {
       const v1337 = document.createElement('script');
-      v1337.src = './rn-v1337-community-voting.js?v=1373';
+      v1337.src = './rn-v1337-community-voting.js?v=1374';
       v1337.async = false;
       v1337.onerror = () => console.error('RIVALSNOTEBOOK v13.37 community voting UI could not be loaded.');
       v1337.onload = () => {
         const v1338 = document.createElement('script');
-        v1338.src = './rn-v1338-pairing-attribution.js?v=1373';
+        v1338.src = './rn-v1338-pairing-attribution.js?v=1374';
         v1338.async = false;
         v1338.onerror = () => console.error('RIVALSNOTEBOOK v13.38 pairing and attribution updates could not be loaded.');
         v1338.onload = () => {
           const v1344 = document.createElement('script');
-          v1344.src = './rn-v1344-ui-updates.js?v=1373';
+          v1344.src = './rn-v1344-ui-updates.js?v=1374';
           v1344.async = false;
           v1344.onerror = () => console.error('RIVALSNOTEBOOK v13.60 UI updates could not be loaded.');
           v1344.onload = () => {
             const v1365 = document.createElement('script');
-            v1365.src = './rn-v1365-requested-updates.js?v=1373';
+            v1365.src = './rn-v1365-requested-updates.js?v=1374';
             v1365.async = false;
             v1365.onerror = () => console.error('RIVALSNOTEBOOK v13.65 requested updates could not be loaded.');
             v1365.onload = () => {
               const v1366 = document.createElement('script');
-              v1366.src = './rn-v1366-requested-updates.js?v=1373';
+              v1366.src = './rn-v1366-requested-updates.js?v=1374';
               v1366.async = false;
               v1366.onerror = () => console.error('RIVALSNOTEBOOK v13.66 requested updates could not be loaded.');
               v1366.onload = () => {
                 const v1367 = document.createElement('script');
-                v1367.src = './rn-v1367-requested-updates.js?v=1373';
+                v1367.src = './rn-v1367-requested-updates.js?v=1374';
                 v1367.async = false;
                 v1367.onerror = () => console.error('RIVALSNOTEBOOK v13.67 requested updates could not be loaded.');
                 v1367.onload = () => {
                   const v1368 = document.createElement('script');
-                  v1368.src = './rn-v1368-requested-updates.js?v=1373';
+                  v1368.src = './rn-v1368-requested-updates.js?v=1374';
                   v1368.async = false;
                   v1368.onerror = () => console.error('RIVALSNOTEBOOK v13.68 requested updates could not be loaded.');
                   document.head.appendChild(v1368);
