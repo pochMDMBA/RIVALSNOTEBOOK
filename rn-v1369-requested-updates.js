@@ -464,6 +464,9 @@
       portrait.style.setProperty('min-width', '34px', 'important');
       portrait.style.setProperty('min-height', '40px', 'important');
     });
+    document.querySelectorAll('.rn-rule-side-representative').forEach(label => {
+      label.textContent = String(label.textContent || '').replace(/^REP\s*·\s*/i, '').trim();
+    });
   }
   function installGroupRuleVisibility() {
     const counter = $('groupRulesManagerList');
@@ -474,7 +477,7 @@
     style.id = 'rn-v1369-group-rule-preview-style';
     style.textContent =
       '.rn-rule-side-portrait,.rn-rule-side-placeholder{width:34px!important;height:40px!important;min-width:34px!important;min-height:40px!important;border-radius:5px!important}' +
-      '.rn-rule-side-representative{display:none!important}' +
+      '.rn-rule-side-representative{display:block!important;font-size:7px!important;line-height:1.1!important}' +
       '.rn-rule-side{gap:3px!important}' +
       '.rn-rule-matchup-sides{gap:3px!important}';
     document.head.appendChild(style);
