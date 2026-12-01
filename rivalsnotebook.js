@@ -1004,22 +1004,22 @@
           v1344.onerror = () => console.error('RIVALSNOTEBOOK v13.60 UI updates could not be loaded.');
           v1344.onload = () => {
             const v1365 = document.createElement('script');
-            v1365.src = './rn-v1365-requested-updates.js?v=1371';
+            v1365.src = './rn-v1365-requested-updates.js?v=1372';
             v1365.async = false;
             v1365.onerror = () => console.error('RIVALSNOTEBOOK v13.65 requested updates could not be loaded.');
             v1365.onload = () => {
               const v1366 = document.createElement('script');
-              v1366.src = './rn-v1366-requested-updates.js?v=1371';
+              v1366.src = './rn-v1366-requested-updates.js?v=1372';
               v1366.async = false;
               v1366.onerror = () => console.error('RIVALSNOTEBOOK v13.66 requested updates could not be loaded.');
               v1366.onload = () => {
                 const v1367 = document.createElement('script');
-                v1367.src = './rn-v1367-requested-updates.js?v=1371';
+                v1367.src = './rn-v1367-requested-updates.js?v=1372';
                 v1367.async = false;
                 v1367.onerror = () => console.error('RIVALSNOTEBOOK v13.67 requested updates could not be loaded.');
                 v1367.onload = () => {
                   const v1368 = document.createElement('script');
-                  v1368.src = './rn-v1368-requested-updates.js?v=1371';
+                  v1368.src = './rn-v1368-requested-updates.js?v=1372';
                   v1368.async = false;
                   v1368.onerror = () => console.error('RIVALSNOTEBOOK v13.68 requested updates could not be loaded.');
                   document.head.appendChild(v1368);
