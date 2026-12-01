@@ -107,8 +107,10 @@
     const targets = context ? [context.item] : selectedTextItems();
     const isPartial = !!context?.partial;
 
+    const itemProperty = property === 'color' ? 'textColor' : property;
+    const defaultProperty = property === 'color' ? 'textColor' : property;
     if (!isPartial) {
-      try { window.__rnSetTextStyleDefault?.(property, value); } catch (_) {}
+      try { window.__rnSetTextStyleDefault?.(defaultProperty, value); } catch (_) {}
       if (storageKey) {
         try { localStorage.setItem(storageKey, String(property === 'bold' ? (value ? '1' : '0') : value)); } catch (_) {}
       }
@@ -118,7 +120,7 @@
       if (isPartial && item === context.item) {
         setCharProperty(item, context.start, context.end, property, value);
       } else {
-        item[property] = value;
+        item[itemProperty] = value;
         clearCharProperty(item, property);
       }
     });
@@ -231,8 +233,10 @@
     const boldButton = $('rnTextBoldBtn');
     if (boldButton) {
       const bold = context?.partial
-        ? Array.from({length:context.end-context.start}, (_,offset) => effectiveCharacterStyle(item, context.start + offset).bold)
-            .every(value => value === true)
+        ? Array.from({length:context.end-context.start}, (_,offset) => {
+            const override = effectiveCharacterStyle(item, context.start + offset).bold;
+            return typeof override === 'boolean' ? override : !!item.bold;
+          }).every(Boolean)
         : !!item?.bold;
       boldButton.classList.toggle('active', bold);
       boldButton.setAttribute('aria-pressed', String(bold));
@@ -317,12 +321,14 @@
      retaining the existing checkbox handlers and saved defaults. */
   function installCombinedNoBoxControl() {
     const panel = $('rnTextStyleControls');
+    if (panel?.dataset.rnV1369BoxInstalled) return;
     const noFillButton = $('rnTextNoFillBtn');
     const noBorderButton = $('rnTextNoBorderBtn');
     const noFill = $('rnTextNoFill');
     const noBorder = $('rnTextNoBorder');
     if (!panel || !noFillButton || !noBorderButton || !noFill || !noBorder) return;
 
+    panel.dataset.rnV1369BoxInstalled = '1';
     noFillButton.style.setProperty('display', 'none', 'important');
     noBorderButton.style.setProperty('display', 'none', 'important');
     let combined = $('rnTextNoBoxBtn');
@@ -460,7 +466,8 @@
   function installGroupRuleVisibility() {
     const counter = $('groupRulesManagerList');
     const synergy = $('groupSynergyRulesManagerList');
-    if (!counter || !synergy) return;
+    if (!counter || !synergy || counter.dataset.rnV1369Installed) return;
+    counter.dataset.rnV1369Installed = '1';
     const style = document.createElement('style');
     style.id = 'rn-v1369-group-rule-preview-style';
     style.textContent =
@@ -480,7 +487,8 @@
      makes the visual stack move even while the selected object has its highlight. */
   function installImmediateLayerControls() {
     const hint = $('boardSelectionHint');
-    if (!hint) return;
+    if (!hint || hint.dataset.rnV1369LayerInstalled) return;
+    hint.dataset.rnV1369LayerInstalled = '1';
     document.querySelector('.rn-playbook-layer-controls')?.remove();
     const old = $('rnMoveBoardItemUp');
     old?.closest('.rn-live-layer-controls')?.remove();
@@ -515,10 +523,7 @@
           node.classList.add('rn-layer-live-update');
         }
       });
-      const ordered = list.map(item => nodes.get(String(item.id))).filter(Boolean);
-      ordered.forEach((node, index) => {
-        if (node.parentElement === stage && stage.children[index] !== node) stage.insertBefore(node, stage.children[index] || null);
-      });
+      /* Position and z-index follow the playItems order; do not move overlay DOM nodes. */
     }
     function syncButtons() {
       const index = selectedIndex();
