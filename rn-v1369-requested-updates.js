@@ -222,9 +222,31 @@
      outside these controls still blurs and commits the edit normally. */
   let keepEditorOnToolbarBlur = false;
   document.addEventListener('pointerdown', event => {
-    keepEditorOnToolbarBlur = !!event.target?.closest?.(
+    const editor = window.__rnActiveTextEditor;
+    const target = event.target;
+    keepEditorOnToolbarBlur = !!target?.closest?.(
       '#rnTextStyleControls, #rnTextFontSizeControl, #rnTextAlignmentControls'
     );
+    const clickedEditor = !!(editor?.isConnected && (target === editor || editor.contains(target)));
+    if (!keepEditorOnToolbarBlur && !clickedEditor && editor?.isConnected &&
+        document.activeElement !== editor) {
+      /* A toolbar click suppressed the original blur. Commit it on the next
+         outside click, even though the textarea is no longer focused. */
+      editor.dispatchEvent(new Event('blur'));
+    }
+  }, true);
+  document.addEventListener('focusin', event => {
+    if (!keepEditorOnToolbarBlur) return;
+    const editor = window.__rnActiveTextEditor;
+    const target = event.target;
+    const inToolbar = !!target?.closest?.(
+      '#rnTextStyleControls, #rnTextFontSizeControl, #rnTextAlignmentControls'
+    );
+    const inEditor = !!(editor?.isConnected && (target === editor || editor.contains(target)));
+    if (!inToolbar && !inEditor) {
+      keepEditorOnToolbarBlur = false;
+      if (editor?.isConnected) editor.dispatchEvent(new Event('blur'));
+    }
   }, true);
   document.addEventListener('blur', event => {
     if (!keepEditorOnToolbarBlur || !event.target?.classList?.contains('inline-board-text-editor')) return;
