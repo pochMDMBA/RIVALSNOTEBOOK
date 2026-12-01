@@ -7,6 +7,7 @@
   const CLIENT_ID = (crypto.randomUUID ? crypto.randomUUID() : `rn-${Date.now()}-${Math.random()}`);
   const LOCAL_CONFIG_KEY = 'rivalsnotebook-supabase-config';
   const pendingImportKey = (userId) => `rivalsnotebook-pending-import:${userId}`;
+  const accountBackupKey = (userId) => `rivalsnotebook-account-backup:${userId}`;
   const GROUP_VOTE_REFRESH_MS = 1000;
 
   let sb = null;
@@ -84,7 +85,7 @@
     const raw = String(error?.message || error || 'Unknown database error');
     const missingTable = error?.code === 'PGRST205' || /could not find the table .*schema cache/i.test(raw);
     if (!missingTable) return raw;
-    return `${raw}\n\nDATABASE SETUP REQUIRED\n1. Confirm config.js points to the same Supabase project where you will run the SQL.\n2. In that project's SQL Editor, run the entire supabase/schema.sql file from this package.\n3. In Integrations → Data API → Settings, make sure public is listed under Exposed schemas (older dashboards may show Project Settings → Data API). If an Exposed tables list is shown, make sure notebooks and community_groups are enabled.\n4. Run supabase/verify_schema.sql, then run NOTIFY pgrst, 'reload schema'; if the error remains.\n5. Confirm public.notebooks and public.community_groups both exist before retrying.`;
+    return raw + '\n\nDATABASE SETUP REQUIRED\n1. Confirm config.js points to the same Supabase project where you will run the SQL.\n2. In that project SQL Editor, run the complete supabase/schema.sql file, or the focused supabase/migrations/20261202_user_workspace_recovery.sql if only account-workspace persistence is missing.\n3. In Integrations → Data API → Settings, make sure public is listed under Exposed schemas. If an Exposed tables list is shown, enable user_workspaces, notebooks and community_groups.\n4. Run supabase/verify_schema.sql to check the tables and refresh the schema cache.\n5. Confirm public.user_workspaces, public.notebooks and public.community_groups all exist before retrying.';
   }
 
   function installModals() {
@@ -314,34 +315,114 @@
   function clearPendingLocalImport(userId) {
     try { localStorage.removeItem(pendingImportKey(userId)); } catch (_) {}
   }
+  function readAccountBackup(userId) {
+    if (!userId) return null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(accountBackupKey(userId)) || 'null');
+      if (parsed?.data && typeof parsed.data === 'object') return parsed;
+      if (parsed && typeof parsed === 'object' && parsed.schemaVersion) {
+        return {userId, data:parsed, modifiedAt:null};
+      }
+    } catch (_) {}
+    return null;
+  }
+  function storeAccountBackup(userId, snapshot) {
+    if (!userId || !snapshot || typeof snapshot !== 'object') return false;
+    try {
+      localStorage.setItem(accountBackupKey(userId), JSON.stringify({
+        schemaVersion:1, userId, modifiedAt:new Date().toISOString(), data:snapshot
+      }));
+      return true;
+    } catch (error) {
+      console.warn('RIVALSNOTEBOOK local account backup:', error);
+      return false;
+    }
+  }
+  function clearAccountBackup(userId) {
+    try { if (userId) localStorage.removeItem(accountBackupKey(userId)); } catch (_) {}
+  }
   async function importLocalWorkspace() {
     if (!currentUser || !pendingLocalImport) return;
     if (!confirm('Import this browser data into your account? This will replace the current private workspace stored in that account.')) return;
     const local = pendingLocalImport;
     applyWorkspaceSnapshot(local);
     persist();
-    await saveWorkspaceNow();
+    clearTimeout(workspaceTimer);
+    const saved = await saveWorkspaceNow(local);
+    if (!saved) {
+      pendingLocalImport = local;
+      refreshAuthModal();
+      message('The local copy is restored on this device, but the cloud save failed. Fix the database connection before retrying the import.');
+      return;
+    }
     clearPendingLocalImport(currentUser.id);
+    clearAccountBackup(currentUser.id);
     pendingLocalImport = null;
     refreshAuthModal();
     message('This browser workspace has been imported into your account.', true);
     toast('Local workspace imported');
   }
   async function loadWorkspace() {
-    if (!sb || !currentUser) return;
-    const { data, error } = await sb.from('user_workspaces').select('data').eq('user_id', currentUser.id).maybeSingle();
-    if (error) { console.warn('Workspace load:', error); setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'WORKSPACE LOAD ISSUE',''); message(databaseErrorHelp(error)); return; }
-    const savedPendingImport = readPendingLocalImport(currentUser.id);
+    if (!sb || !currentUser) return false;
+    const userId = currentUser.id;
+    const localBackup = readAccountBackup(userId);
+    const { data, error } = await sb.from('user_workspaces').select('data,updated_at').eq('user_id', userId).maybeSingle();
+    if (error) {
+      console.warn('Workspace load:', error);
+      const localState = workspaceSnapshot();
+      const fallback = localBackup?.data || readPendingLocalImport(userId) ||
+        (hasLocalWorkspaceContent(localState) ? localState : null);
+      if (fallback && hasLocalWorkspaceContent(fallback)) {
+        pendingLocalImport = fallback;
+        storeAccountBackup(userId, fallback);
+        storePendingLocalImport(userId, fallback);
+        applyWorkspaceSnapshot(fallback);
+        setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'LOCAL BACKUP RESTORED', '');
+        refreshAuthModal();
+        message((error.code === 'PGRST205'
+          ? 'The Supabase user_workspaces table is missing or not exposed. Your local workspace has been preserved on this device. Run the focused account-workspace SQL migration linked in the release notes, then sign in again and import the recovered copy.'
+          : 'Cloud workspace loading failed. Your local workspace has been preserved on this device. The remote version was not applied.') + '\n\n' + databaseErrorHelp(error));
+      } else {
+        setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'WORKSPACE LOAD ISSUE','');
+        message(databaseErrorHelp(error));
+      }
+      return false;
+    }
+
+    const savedPendingImport = readPendingLocalImport(userId);
     if (data?.data && Object.keys(data.data).length) {
+      const backupIsNewer = !!(
+        localBackup?.data &&
+        hasLocalWorkspaceContent(localBackup.data) &&
+        localBackup.modifiedAt &&
+        Date.parse(localBackup.modifiedAt) > Date.parse(data.updated_at || '1970-01-01T00:00:00Z')
+      );
+      if (backupIsNewer) {
+        pendingLocalImport = localBackup.data;
+        applyWorkspaceSnapshot(localBackup.data);
+        storePendingLocalImport(userId, localBackup.data);
+        setLiveStatus('LOCAL BACKUP RECOVERED', '');
+        refreshAuthModal();
+        message('A newer local copy from this account was recovered on this device. Review it and use IMPORT THIS DEVICE’S LOCAL DATA to sync it to your account.');
+        return true;
+      }
       pendingLocalImport = savedPendingImport;
       applyWorkspaceSnapshot(data.data);
+      clearAccountBackup(userId);
     } else {
-      // A new account starts with a clean private workspace. The user can explicitly
-      // import local data after confirming that it belongs to them. Keep the pending
-      // snapshot scoped to this account so it survives a refresh without leaking to others.
-      const local = savedPendingImport || workspaceSnapshot();
+      // Never replace a recoverable account backup with an empty starter workspace.
+      const recoverable = localBackup?.data && hasLocalWorkspaceContent(localBackup.data)
+        ? localBackup.data : null;
+      const local = savedPendingImport || recoverable || workspaceSnapshot();
       pendingLocalImport = hasLocalWorkspaceContent(local) ? local : null;
-      if (pendingLocalImport) storePendingLocalImport(currentUser.id, pendingLocalImport);
+      if (pendingLocalImport) storePendingLocalImport(userId, pendingLocalImport);
+      if (recoverable) {
+        applyWorkspaceSnapshot(recoverable);
+        setLiveStatus('LOCAL BACKUP RECOVERED', '');
+        refreshAuthModal();
+        message('Your local account backup was restored because the cloud workspace is empty. Import it to save it to this account.');
+        return true;
+      }
       applyWorkspaceSnapshot(emptyWorkspaceSnapshot());
       applyingRemote = true;
       try { persist(); } finally { applyingRemote = false; }
@@ -349,12 +430,32 @@
     }
     refreshAuthModal();
     if (pendingLocalImport) message('Local data is available on this browser for this account. Import it only if it belongs to you.', true);
+    return true;
   }
-  async function saveWorkspaceNow() {
-    if (!sb || !currentUser || applyingRemote) return;
-    const payload = { user_id: currentUser.id, data: workspaceSnapshot(), updated_at: new Date().toISOString() };
-    const { error } = await sb.from('user_workspaces').upsert(payload, { onConflict: 'user_id' });
-    if (error) { console.warn('Workspace save:', error); setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'SYNC ISSUE', ''); message(databaseErrorHelp(error)); }
+  async function saveWorkspaceNow(snapshotOverride = null) {
+    if (!sb || !currentUser || applyingRemote) return false;
+    const userId = currentUser.id;
+    const snapshot = snapshotOverride || workspaceSnapshot();
+    const payload = { user_id:userId, data:snapshot, updated_at:new Date().toISOString() };
+    try {
+      const { error } = await sb.from('user_workspaces').upsert(payload, { onConflict:'user_id' });
+      if (error) {
+        console.warn('Workspace save:', error);
+        storeAccountBackup(userId, snapshot);
+        setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'SYNC ISSUE', '');
+        message(databaseErrorHelp(error) + '\n\nA local recovery copy has been kept on this device.');
+        return false;
+      }
+      clearAccountBackup(userId);
+      setLiveStatus('ACCOUNT SYNC ON', 'connected');
+      return true;
+    } catch (error) {
+      console.warn('Workspace save:', error);
+      storeAccountBackup(userId, snapshot);
+      setLiveStatus('SYNC ISSUE', '');
+      message((error?.message || 'Workspace save failed.') + '\n\nA local recovery copy has been kept on this device.');
+      return false;
+    }
   }
   function scheduleCloudSave() {
     if (!sb || !currentUser || applyingRemote) return;
@@ -370,7 +471,13 @@
     const nextUser = session?.user || null;
     const nextUserId = nextUser?.id || null;
     const accountChanged = !!previousSessionUserId && previousSessionUserId !== nextUserId;
-    if (accountChanged || (!nextUserId && previousSessionUserId)) {
+    if ((accountChanged || (!nextUserId && previousSessionUserId)) && currentUser?.id) {
+      // Keep the outgoing account's state before the signed-out UI is cleared.
+      const outgoingUserId = currentUser.id;
+      const outgoingSnapshot = workspaceSnapshot();
+      storeAccountBackup(outgoingUserId, outgoingSnapshot);
+      clearTimeout(workspaceTimer);
+      await saveWorkspaceNow(outgoingSnapshot);
       pendingLocalImport = null;
       applyWorkspaceSnapshot(emptyWorkspaceSnapshot());
       applyingRemote = true;
@@ -459,6 +566,17 @@
   }
   async function signOut() {
     if (!sb) return;
+    if (currentUser?.id) {
+      const userId = currentUser.id;
+      const snapshot = workspaceSnapshot();
+      // Keep a per-account local recovery copy until the database confirms the write.
+      storeAccountBackup(userId, snapshot);
+      clearTimeout(workspaceTimer);
+      const saved = await saveWorkspaceNow(snapshot);
+      if (!saved) {
+        message('Cloud save failed. Your latest workspace has been kept as a local recovery copy for this account. You can sign out safely, but cloud sync must be repaired before it is stored online.');
+      }
+    }
     const { error } = await sb.auth.signOut();
     if (error) { message(error.message); return; }
     hideModal('rnAuthModal'); toast('Signed out');
@@ -979,27 +1097,27 @@
   if (window.__rnV1334PatchLoader) return;
   window.__rnV1334PatchLoader = true;
   const v1334 = document.createElement('script');
-  v1334.src = './rn-v1334-playbook-upgrades.js?v=1369';
+  v1334.src = './rn-v1334-playbook-upgrades.js?v=1373';
   v1334.async = false;
   v1334.onerror = () => console.error('RIVALSNOTEBOOK v13.34 Playbook upgrades could not be loaded.');
   v1334.onload = () => {
     const v1335 = document.createElement('script');
-    v1335.src = './rn-v1335-regression-fixes.js?v=1369';
+    v1335.src = './rn-v1335-regression-fixes.js?v=1373';
     v1335.async = false;
     v1335.onerror = () => console.error('RIVALSNOTEBOOK v13.35 regression fixes could not be loaded.');
     v1335.onload = () => {
       const v1337 = document.createElement('script');
-      v1337.src = './rn-v1337-community-voting.js?v=1369';
+      v1337.src = './rn-v1337-community-voting.js?v=1373';
       v1337.async = false;
       v1337.onerror = () => console.error('RIVALSNOTEBOOK v13.37 community voting UI could not be loaded.');
       v1337.onload = () => {
         const v1338 = document.createElement('script');
-        v1338.src = './rn-v1338-pairing-attribution.js?v=1369';
+        v1338.src = './rn-v1338-pairing-attribution.js?v=1373';
         v1338.async = false;
         v1338.onerror = () => console.error('RIVALSNOTEBOOK v13.38 pairing and attribution updates could not be loaded.');
         v1338.onload = () => {
           const v1344 = document.createElement('script');
-          v1344.src = './rn-v1344-ui-updates.js?v=1369';
+          v1344.src = './rn-v1344-ui-updates.js?v=1373';
           v1344.async = false;
           v1344.onerror = () => console.error('RIVALSNOTEBOOK v13.60 UI updates could not be loaded.');
           v1344.onload = () => {
