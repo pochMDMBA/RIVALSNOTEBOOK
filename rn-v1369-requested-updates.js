@@ -152,6 +152,10 @@
     if (Number.isFinite(Number(item.fontSize)) && Number(item.fontSize) >= 6) element.style.fontSize = String(item.fontSize) + 'px';
     if (!styles.some(Boolean)) return;
 
+    const selectionHandles = [...element.children].filter(node =>
+      node.matches('.rotate-pivot, .resize-handle, .board-item-selected-label')
+    );
+    selectionHandles.forEach(node => node.remove());
     element.replaceChildren();
     let start = 0;
     while (start < text.length) {
@@ -171,6 +175,7 @@
       }
       start = end;
     }
+    selectionHandles.forEach(node => element.appendChild(node));
   }
 
   function attachTextEditor(editor, item) {
