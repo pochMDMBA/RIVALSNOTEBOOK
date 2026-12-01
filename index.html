@@ -2321,6 +2321,15 @@ initData();bindPlaybook();render();renderPlaybook();
         heroName: hero(x.heroName) ? canonicalHeroName(x.heroName) : '',
         side: ['ally','enemy','neutral'].includes(x.side) ? x.side : 'neutral',
         text: String(x.text || '').slice(0, 240),
+        textCharStyles: Array.isArray(x.textCharStyles) ? x.textCharStyles.slice(0, 240).map(style => {
+          if (!style || typeof style !== 'object') return null;
+          const next = {};
+          if (/^#[0-9a-f]{6}$/i.test(String(style.color || ''))) next.color = String(style.color);
+          if (typeof style.bold === 'boolean') next.bold = style.bold;
+          const fontSize = Number(style.fontSize);
+          if (Number.isFinite(fontSize) && fontSize >= 6 && fontSize <= 48) next.fontSize = fontSize;
+          return Object.keys(next).length ? next : null;
+        }) : [],
         fillColor: /^#[0-9a-f]{6}$/i.test(String(x.fillColor||'')) ? String(x.fillColor) : '#253845',
         borderColor: /^#[0-9a-f]{6}$/i.test(String(x.borderColor||'')) ? String(x.borderColor) : '#73c9c4',
         textColor: /^#[0-9a-f]{6}$/i.test(String(x.textColor||'')) ? String(x.textColor) : '#f2f7fa',
