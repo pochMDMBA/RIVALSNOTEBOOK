@@ -656,7 +656,7 @@
   window.__rnV1370FixLoader = true;
   setTimeout(() => {
     const script = document.createElement('script');
-    script.src = './rn-v1370-requested-fixes.js?v=1377';
+    script.src = './rn-v1370-requested-fixes.js?v=1378';
     script.async = false;
     script.onerror = () => console.error('RIVALSNOTEBOOK v13.70 requested fixes could not be loaded.');
     document.head.appendChild(script);
