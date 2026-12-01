@@ -1052,9 +1052,16 @@
   const originalSwitchPage = window.switchPage;
   if (typeof originalSwitchPage === 'function') {
     window.switchPage = function(pageName) {
+      const previousPage = state.activePage;
       originalSwitchPage(pageName);
-      if (pageName === 'groupsPage') renderGroupManager();
-      if (pageName === 'synergiesPage') refreshCommunityVotes(true);
+      if (pageName === 'groupsPage' && previousPage !== pageName) renderGroupManager();
+      if (pageName === 'synergiesPage' && previousPage !== pageName) {
+        // Refresh vote data without calling the full app render. A full render
+        // switches to the active page again, which used to start another refresh.
+        refreshCommunityVotes(false).then(refreshed => {
+          if (refreshed && state.activePage === 'synergiesPage') renderComboResults();
+        }).catch(error => console.warn('Synergies vote refresh:', error));
+      }
     };
   }
   const startup = async () => {
