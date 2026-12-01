@@ -28,9 +28,17 @@
     $('rnHeroIconAppearanceControls')?.remove();
     const frame = $('rnHeroIconFrameToggle');
     if (frame) {
-      frame.classList.add('rn-hero-icon-frame-toggle');
-      frame.setAttribute('aria-label', 'Toggle default or circular hero portraits');
+      if (!frame.classList.contains('rn-hero-icon-frame-toggle')) frame.classList.add('rn-hero-icon-frame-toggle');
+      if (frame.getAttribute('aria-label') !== 'Toggle default or circular hero portraits') {
+        frame.setAttribute('aria-label', 'Toggle default or circular hero portraits');
+      }
     }
+  }
+  function setTextIfChanged(element, value) {
+    if (element && element.textContent !== value) element.textContent = value;
+  }
+  function setAttributeIfChanged(element, name, value) {
+    if (element && element.getAttribute(name) !== value) element.setAttribute(name, value);
   }
   function syncAllyEnemyOrder() {
     const filters = $('heroRoleFilters');
@@ -38,14 +46,16 @@
     const enemy = $('rnEnemyPlacementToggle');
     if (!filters) return;
     if (ally) {
-      ally.textContent = 'A';
-      ally.setAttribute('aria-label', 'Ally modifier');
-      ally.title = 'Ally modifier: mark selected or clicked hero and skill icons green, and place new icons as allies';
+      setTextIfChanged(ally, 'A');
+      setAttributeIfChanged(ally, 'aria-label', 'Ally modifier');
+      const title = 'Ally modifier: mark selected or clicked hero and skill icons green, and place new icons as allies';
+      if (ally.title !== title) ally.title = title;
     }
     if (enemy) {
-      enemy.textContent = 'E';
-      enemy.setAttribute('aria-label', 'Enemy modifier');
-      enemy.title = 'Enemy modifier: mark selected or clicked hero and skill icons red, and place new icons as enemies';
+      setTextIfChanged(enemy, 'E');
+      setAttributeIfChanged(enemy, 'aria-label', 'Enemy modifier');
+      const title = 'Enemy modifier: mark selected or clicked hero and skill icons red, and place new icons as enemies';
+      if (enemy.title !== title) enemy.title = title;
     }
     if (ally && enemy && ally.parentElement === filters && enemy.parentElement === filters &&
         (ally.compareDocumentPosition(enemy) & Node.DOCUMENT_POSITION_PRECEDING)) {
@@ -59,9 +69,17 @@
     const filters = $('heroRoleFilters');
     if (filters && !filters.dataset.rnV1373FinalObserver) {
       filters.dataset.rnV1373FinalObserver = '1';
+      let observerFrameQueued = false;
       const observer = new MutationObserver(() => {
-        cleanLegacyFrameButtons();
-        syncAllyEnemyOrder();
+        // Coalesce child-list changes and avoid rewriting unchanged labels.
+        // A repeated textContent assignment would retrigger this same observer.
+        if (observerFrameQueued) return;
+        observerFrameQueued = true;
+        requestAnimationFrame(() => {
+          observerFrameQueued = false;
+          cleanLegacyFrameButtons();
+          syncAllyEnemyOrder();
+        });
       });
       observer.observe(filters, {childList:true, subtree:true});
     }
