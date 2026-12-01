@@ -290,3 +290,7 @@ See [V13.18 Release Notes](V13.18_RELEASE_NOTES.md) for release-time-only arrowh
 ## V13.69
 
 See [V13.69 Release Notes](V13.69_RELEASE_NOTES.md) for consolidated text-box controls, character-level text formatting, neutral unmodified hero icons, expanded Group Counter / Synergy Rules, smaller representative previews, and immediate layer reordering.
+
+## V13.70
+
+See [V13.70 Release Notes](V13.70_RELEASE_NOTES.md) for restored independent text-box controls, reliable bold / fill / border editing, neutral default hero icons when no modifier is active, and compact Group Rule previews.
