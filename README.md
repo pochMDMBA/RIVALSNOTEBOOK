@@ -294,3 +294,7 @@ See [V13.69 Release Notes](V13.69_RELEASE_NOTES.md) for consolidated text-box co
 ## V13.70
 
 See [V13.70 Release Notes](V13.70_RELEASE_NOTES.md) for restored independent text-box controls, reliable bold / fill / border editing, neutral default hero icons when no modifier is active, and compact Group Rule previews.
+
+## V13.71
+
+See [V13.71 Release Notes](V13.71_RELEASE_NOTES.md) for Group Rule preview VIEW/HIDE controls, points-only strength labels, visible representative-hero selections on new rule forms, revised editor field order, and removal of the Group Synergy icon and Community badge.
