@@ -646,3 +646,16 @@
   };
   setTimeout(lateInstall, 200);
 })();
+
+/* Load v13.70 interaction and preview fixes after the v13.69 late UI setup. */
+(() => {
+  if (window.__rnV1370FixLoader) return;
+  window.__rnV1370FixLoader = true;
+  setTimeout(() => {
+    const script = document.createElement('script');
+    script.src = './rn-v1370-requested-fixes.js?v=1370';
+    script.async = false;
+    script.onerror = () => console.error('RIVALSNOTEBOOK v13.70 requested fixes could not be loaded.');
+    document.head.appendChild(script);
+  }, 260);
+})();
