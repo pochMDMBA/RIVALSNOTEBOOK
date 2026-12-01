@@ -891,6 +891,7 @@
     };
 
     function saveCurrentAsDraftIfNeeded() {
+      if (window.__rnHasUnsavedLoadedPlay?.()) return null;
       const items = Array.isArray(state.playItems) ? state.playItems : [];
       const active = (state.plays || []).find(play => String(play.id) === String(state.activePlayId)) || null;
       if (!items.length) {

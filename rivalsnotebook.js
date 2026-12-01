@@ -245,23 +245,27 @@
   }
 
   function workspaceSnapshot() {
+    const playbook = window.__rnGetPlaybookPersistSnapshot?.() || {};
     return {
       schemaVersion: 1,
       enemy: safeClone(state.enemy || []), ally: safeClone(state.ally || []),
       counterTips: safeClone(state.counterTips || []), combos: safeClone(state.combos || []),
       groups: safeClone(state.groups || []), groupRules: safeClone(state.groupRules || []),
-      comboRules: safeClone(state.comboRules || []), plays: safeClone(state.plays || []),
-      activePlayId: state.activePlayId || null, playName: state.playName || 'Untitled Play',
-      playItems: safeClone(state.playItems || []), pendingPocketLink: safeClone(state.pendingPocketLink || null)
+      comboRules: safeClone(state.comboRules || []), plays: safeClone(playbook.plays || state.plays || []),
+      activePlayId: Object.prototype.hasOwnProperty.call(playbook, 'activePlayId') ? playbook.activePlayId : (state.activePlayId || null),
+      playName: playbook.playName || state.playName || 'Untitled Play',
+      playItems: safeClone(playbook.playItems || state.playItems || []),
+      pendingPocketLink: safeClone(state.pendingPocketLink || null)
     };
   }
   function notebookSnapshot() {
+    const playbook = window.__rnGetPlaybookPersistSnapshot?.() || {};
     return {
       schemaVersion: 1, clientId: CLIENT_ID, savedAt: new Date().toISOString(),
-      playName: state.playName || 'Untitled Play',
-      activePlayId: state.activePlayId || null,
-      plays: safeClone(state.plays || []),
-      playItems: safeClone(state.playItems || [])
+      playName: playbook.playName || state.playName || 'Untitled Play',
+      activePlayId: Object.prototype.hasOwnProperty.call(playbook, 'activePlayId') ? playbook.activePlayId : (state.activePlayId || null),
+      plays: safeClone(playbook.plays || state.plays || []),
+      playItems: safeClone(playbook.playItems || state.playItems || [])
     };
   }
   function applyWorkspaceSnapshot(data, shouldRender = true) {
@@ -975,29 +979,36 @@
   if (window.__rnV1334PatchLoader) return;
   window.__rnV1334PatchLoader = true;
   const v1334 = document.createElement('script');
-  v1334.src = './rn-v1334-playbook-upgrades.js?v=1365';
+  v1334.src = './rn-v1334-playbook-upgrades.js?v=1366';
   v1334.async = false;
   v1334.onerror = () => console.error('RIVALSNOTEBOOK v13.34 Playbook upgrades could not be loaded.');
   v1334.onload = () => {
     const v1335 = document.createElement('script');
-    v1335.src = './rn-v1335-regression-fixes.js?v=1365';
+    v1335.src = './rn-v1335-regression-fixes.js?v=1366';
     v1335.async = false;
     v1335.onerror = () => console.error('RIVALSNOTEBOOK v13.35 regression fixes could not be loaded.');
     v1335.onload = () => {
       const v1337 = document.createElement('script');
-      v1337.src = './rn-v1337-community-voting.js?v=1365';
+      v1337.src = './rn-v1337-community-voting.js?v=1366';
       v1337.async = false;
       v1337.onerror = () => console.error('RIVALSNOTEBOOK v13.37 community voting UI could not be loaded.');
       v1337.onload = () => {
         const v1338 = document.createElement('script');
-        v1338.src = './rn-v1338-pairing-attribution.js?v=1365';
+        v1338.src = './rn-v1338-pairing-attribution.js?v=1366';
         v1338.async = false;
         v1338.onerror = () => console.error('RIVALSNOTEBOOK v13.38 pairing and attribution updates could not be loaded.');
         v1338.onload = () => {
           const v1344 = document.createElement('script');
-          v1344.src = './rn-v1344-ui-updates.js?v=1365';
+          v1344.src = './rn-v1344-ui-updates.js?v=1366';
           v1344.async = false;
           v1344.onerror = () => console.error('RIVALSNOTEBOOK v13.60 UI updates could not be loaded.');
+          v1344.onload = () => {
+            const v1365 = document.createElement('script');
+            v1365.src = './rn-v1365-requested-updates.js?v=1366';
+            v1365.async = false;
+            v1365.onerror = () => console.error('RIVALSNOTEBOOK v13.65 requested updates could not be loaded.');
+            document.head.appendChild(v1365);
+          };
           document.head.appendChild(v1344);
         };
         document.head.appendChild(v1338);

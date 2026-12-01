@@ -18,7 +18,7 @@
 
   function groupMode(kind) {
     const s = getState();
-    return !!(s && s.activePage === 'groupsPage' && s.rnGroupRuleMode === kind);
+    return !!(s && s.rnGroupRuleMode === kind);
   }
 
   function routeNormalSynergy() {
@@ -106,10 +106,10 @@
             toast('Edit Group Synergy Rules from the Groups tab.');
             return;
           }
-          s.rnGroupRuleMode='';
+          const source = $('comboSourceType')?.value;
+          const target = $('comboTargetType')?.value;
+          s.rnGroupRuleMode = source === 'group' || target === 'group' ? 'synergy' : '';
           s.returnToGroupManager=false;
-          $('comboSourceType').value='hero';
-          $('comboTargetType').value='hero';
           window.syncComboForm?.();
         }
       }
@@ -130,10 +130,10 @@
             toast('Edit Group Counters from the Groups tab.');
             return;
           }
-          s.rnGroupRuleMode='';
+          const source = $('counterSourceType')?.value;
+          const target = $('counterTargetType')?.value;
+          s.rnGroupRuleMode = source === 'group' || target === 'group' ? 'counter' : '';
           s.returnToGroupManager=false;
-          $('counterSourceType').value='hero';
-          $('counterTargetType').value='hero';
           window.syncCounterForm?.();
         }
       }
