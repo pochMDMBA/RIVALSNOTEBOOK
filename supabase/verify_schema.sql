@@ -24,5 +24,8 @@ begin
   if to_regclass('public.community_groups') is null then
     raise exception 'Missing public.community_groups. Run the complete supabase/schema.sql in this project.';
   end if;
+  if to_regprocedure('public.create_notebook_for_current_user(text,jsonb)') is null then
+    raise exception 'Missing public.create_notebook_for_current_user(text,jsonb). Run supabase/migrations/20261202_create_notebook_rpc.sql in this project.';
+  end if;
   raise notice 'RIVALSNOTEBOOK account workspace and core tables exist. If the browser still reports PGRST205, check Data API exposed schemas and the project URL in config.js.';
 end $$;
