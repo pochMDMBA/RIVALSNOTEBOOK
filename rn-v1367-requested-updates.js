@@ -228,7 +228,7 @@
     if (!panel) return;
     const groupMode = $(config.sourceType)?.value === 'group' || $(config.targetType)?.value === 'group';
     const editingId = String(s()?.[config.editKey] || '');
-    panel.hidden = !groupMode && !editingId;
+    panel.hidden = !groupMode && !editingId && s()?.rnGroupRuleMode !== kind;
     panel.style.display = panel.hidden ? 'none' : 'block';
 
     fillRepresentativeSelect(config, 'source',
@@ -378,13 +378,13 @@
     if (kind === 'counter') {
       const tier = (typeof TIER !== 'undefined' && TIER[rule.tier]) ? TIER[rule.tier] : {label:'Counter',weight:1};
       badge = '<span class="rn-rule-strength-badge rn-rule-counter-strength">' +
-        esc(String(tier.label).toUpperCase()) + ' · ' + Number(tier.weight).toFixed(1) + '×</span>';
+        Math.round(Number(tier.weight) * 100) + ' POINTS</span>';
     } else {
       const info = typeof synergyStrengthInfo === 'function'
         ? synergyStrengthInfo(rule) : {key:'strong',label:'Strong',points:100};
       badge = '<span class="rn-rule-strength-badge rn-rule-synergy-strength strength-' +
-        esc(info.key) + '">' + esc(String(info.label).toUpperCase()) + ' · ' + Number(info.points) + ' PTS</span>' +
-        (rule.official ? '<span class="rn-rule-official-badge">OFFICIAL</span>' : '<span class="rn-rule-community-badge">COMMUNITY</span>');
+        esc(info.key) + '">' + Number(info.points) + ' POINTS</span>' +
+        (rule.official ? '<span class="rn-rule-official-badge">OFFICIAL</span>' : '');
     }
 
     const heading = document.createElement('div');
