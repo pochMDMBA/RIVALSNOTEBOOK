@@ -188,3 +188,14 @@
     }, {once:true});
   }
 })();
+
+/* Load the v13.79 logo-only bounds and Group picker selection fixes last. */
+(() => {
+  if (window.__rnV1379RequestedFixesLoader) return;
+  window.__rnV1379RequestedFixesLoader = true;
+  const script = document.createElement('script');
+  script.src = './rn-v1379-requested-fixes.js?v=1379';
+  script.async = false;
+  script.onerror = () => console.error('RIVALSNOTEBOOK v13.79 requested fixes could not be loaded.');
+  document.head.appendChild(script);
+})();
