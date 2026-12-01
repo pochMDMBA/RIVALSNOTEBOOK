@@ -286,3 +286,7 @@ See [V13.17 Release Notes](V13.17_RELEASE_NOTES.md) for the arrowhead-base conne
 ## V13.18
 
 See [V13.18 Release Notes](V13.18_RELEASE_NOTES.md) for release-time-only arrowheads with exact base connection, simplified live pen previews, and custom text FILL/BORDER color popovers with icon-only no-fill/no-border actions.
+
+## V13.69
+
+See [V13.69 Release Notes](V13.69_RELEASE_NOTES.md) for consolidated text-box controls, character-level text formatting, neutral unmodified hero icons, expanded Group Counter / Synergy Rules, smaller representative previews, and immediate layer reordering.
