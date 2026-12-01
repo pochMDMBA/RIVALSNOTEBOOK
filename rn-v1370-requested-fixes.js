@@ -439,7 +439,7 @@
   window.__rnV1371GroupRulesLoader = true;
   setTimeout(() => {
     const script = document.createElement('script');
-    script.src = './rn-v1371-group-rules-ui.js?v=1372';
+    script.src = './rn-v1371-group-rules-ui.js?v=1374';
     script.async = false;
     script.onerror = () => console.error('RIVALSNOTEBOOK v13.71 Group Rule UI patch could not be loaded.');
     document.head.appendChild(script);
