@@ -159,7 +159,19 @@
     if (!item || !element || !['hero', 'ability'].includes(item.type)) return;
     const active = item.side === 'ally' && item.greenBorder === true;
     element.classList.toggle('board-green', active);
-    if (!active) return;
+    if (!active) {
+      element.style.removeProperty('border'); element.style.removeProperty('box-shadow');
+      if (item.type === 'hero') {
+        if (element.classList.contains('hero-icon-only')) { element.style.removeProperty('border-radius'); element.style.removeProperty('background'); }
+        const sideLabel=element.querySelector('.board-side-label');
+        if(sideLabel){sideLabel.style.removeProperty('background');sideLabel.style.removeProperty('border-color');sideLabel.style.removeProperty('color');}
+      } else {
+        element.style.removeProperty('background-color');
+        const logo=element.querySelector('.skill-icon');
+        if(logo){logo.style.removeProperty('overflow');logo.style.removeProperty('border-radius');}
+      }
+      return;
+    }
 
     element.style.setProperty('border', '2px solid #52d18c', 'important');
     element.style.setProperty('box-shadow', '0 0 0 1px #17492f, 0 3px 12px #0009', 'important');

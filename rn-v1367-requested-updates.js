@@ -431,13 +431,13 @@
 
   function installCircularFrameToggle() {
     window.__rnDisableLegacyHeroBorderToggle = true;
-    const heroLabelsButton = $('hideHeroLabelsBtn');
-    if (!heroLabelsButton) return;
+    const roleFilters = $('heroRoleFilters');
+    if (!roleFilters) return;
+    $('hideHeroLabelsBtn')?.remove();
     $('rnHeroIconBorderToggle')?.remove();
     $('rnHeroIconDefault')?.remove();
     $('rnHeroIconAppearanceControls')?.remove();
 
-    const roleFilters = $('heroRoleFilters');
     const key = 'rnPlaybookHeroIconBorderStyle';
     let circular = false;
     try { circular = localStorage.getItem(key) === 'circular'; } catch (_) {}
@@ -449,7 +449,7 @@
       button.id = 'rnHeroIconFrameToggle';
       button.className = 'btn icon-action rn-hero-icon-frame-toggle';
       button.title = 'Toggle circular / default portrait framing';
-      heroLabelsButton.insertAdjacentElement('afterend', button);
+      roleFilters.appendChild(button);
     }
 
     function update() {
@@ -487,7 +487,10 @@
         'body.playbook-mode .board-item.board-hero.hero-icon-only.hero-icon-circular img{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;border-radius:50%!important}' +
         'body.playbook-mode .board-item.board-hero.hero-icon-only.hero-icon-circular .board-hero-fallback{top:0!important;left:0!important;right:0!important;height:100%!important;display:grid!important;place-items:center!important;border-radius:50%!important}' +
         'body.playbook-mode .board-item.board-ability-token.hero-icon-circular .skill-icon{overflow:hidden!important;border-radius:50%!important}' +
-        'body.playbook-mode .board-item.board-ability-token.hero-icon-circular .skill-icon img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}';
+        'body.playbook-mode .board-item.board-ability-token.hero-icon-circular .skill-icon img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}' +
+      'body.playbook-mode .board-item.board-ability-token.board-enemy.hero-icon-circular{border-radius:50%!important;overflow:hidden!important}' +
+      'body.playbook-mode .board-item.board-ability-token.board-enemy.hero-icon-circular .skill-icon{border-radius:50%!important;overflow:hidden!important}' +
+      'body.playbook-mode .board-item.board-ability-token.board-enemy.hero-icon-circular .skill-icon img,body.playbook-mode .board-item.board-ability-token.board-enemy.hero-icon-circular .skill-icon svg{border-radius:50%!important}';
       document.head.appendChild(style);
     }
     update();
@@ -541,6 +544,19 @@
         window.persist?.();
       }
     }
+    function clearGreenModeFromSelection() {
+      const ids = selectedBoardIds();
+      let changed = false;
+      (s()?.playItems || []).forEach(item => {
+        if (ids.has(item.id) && (item.type === 'hero' || item.type === 'ability') &&
+            item.side === 'ally' && item.greenBorder === true) {
+          item.greenBorder = false;
+          changed = true;
+        }
+      });
+      if (changed) { window.renderBoard?.(); window.persist?.(); }
+    }
+
     function syncButton() {
       button.setAttribute('aria-pressed', String(greenMode));
       button.classList.toggle('active', greenMode);
@@ -556,6 +572,7 @@
       button.addEventListener('click', () => {
         if (greenMode) {
           greenMode = false;
+          clearGreenModeFromSelection();
         } else {
           if (typeof window.__rnEnemyModeActive === 'function' && window.__rnEnemyModeActive() && enemyButton) {
             enemyButton.click();
@@ -575,6 +592,7 @@
       enemyButton.addEventListener('click', () => {
         if (suppressGreenResetFromEnemy || !greenMode) return;
         greenMode = false;
+        clearGreenModeFromSelection();
         try { localStorage.setItem(key, '0'); } catch (_) {}
         syncButton();
       }, true);

@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>RIVALSNOTEBOOK · v13.76</title>
+<title>RIVALSNOTEBOOK · v13.77</title>
 <style>
 :root{--bg:#2d333f;--panel:#383f4c;--panel2:#303641;--line:#4b5361;--text:#f3f5f8;--muted:#b8c0cc;--yellow:#f5d54e;--blue:#48a9ed;--red:#f16d5d;--green:#56c77d;--orange:#f3a23c;--shadow:0 12px 30px #0003}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.38 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;max-width:1600px;margin:auto;padding:17px 24px 18px;display:flex;flex-direction:column;gap:13px;min-height:0}
@@ -3248,7 +3248,7 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
   let selectedIds = new Set(state.selectedBoardItem ? [state.selectedBoardItem] : []);
   let moving = null, rotating = null, resizing = null, panning = null, marquee = null;
   let copiedItems = [];
-  let hideAbilityLabels = localStorage.getItem('mrPlaybookHideAbilityLabels') === '1';
+  try{if(localStorage.getItem('rnV1377LogoOnlyDefaultApplied')!=='1'){localStorage.setItem('mrPlaybookHideAbilityLabels','1');localStorage.setItem('rnV1377LogoOnlyDefaultApplied','1');}}catch(_){} let hideAbilityLabels=localStorage.getItem('mrPlaybookHideAbilityLabels')==='1';
   let penModeActive = false, penStyle = 'solid', activeTool = 'select', pendingTextPlacement = false, penStroke = null;
   const storedNumber=(key,fallback)=>{const raw=localStorage.getItem(key);if(raw===null)return fallback;const value=Number(raw);return Number.isFinite(value)?value:fallback;};
   let penThickness = Math.max(.05,Math.min(24,storedNumber('mrPlaybookPenThicknessV2',2.4)));
@@ -3256,7 +3256,7 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
   let penOpacity = Math.max(0,Math.min(1,storedNumber('rnPlaybookOpacity',1)));
   const shapeStyleDefaults={fillOpacity:Math.max(0,Math.min(1,storedNumber('rnPlaybookFillOpacity',1))),borderOpacity:Math.max(0,Math.min(1,storedNumber('rnPlaybookBorderOpacity',1))),borderWidth:Math.max(.05,Math.min(24,storedNumber('rnPlaybookShapeBorderWidth',2.4)))};
   const boardPaint = c => {const v=String(c||'yellow');return /^#[0-9a-f]{6}$/i.test(v)?v:({white:'#f4f7fb',black:'#101820',red:'#ef665c',yellow:'#f1d76b',green:'#79d89e',blue:'#68bdf2'}[v]||'#f1d76b');};
-  let hideHeroLabels = localStorage.getItem('mrPlaybookHideHeroLabels') === '1';
+  let hideHeroLabels=true;try{localStorage.setItem('mrPlaybookHideHeroLabels','1');}catch(_){}
   let imageInsertCenter = null;
 
   const baseRenderBoardItem = renderBoardItem;
@@ -3615,8 +3615,7 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
     const quick=document.createElement('div');quick.className='board-quick-actions';
     if(undo)quick.appendChild(undo);if(redo)quick.appendChild(redo);
     quick.insertAdjacentHTML('beforeend',`
-      <button type="button" class="btn icon-action" id="hideAbilityLabelsBtn" title="Show only ability logos on the board" aria-pressed="false">SKILL LABELS</button>
-      <button type="button" class="btn icon-action" id="hideHeroLabelsBtn" title="Show hero icons without names, side labels or borders" aria-pressed="false">HERO LABELS</button>`);
+      <button type="button" class="btn icon-action" id="hideAbilityLabelsBtn" title="Toggle ability labels and logo-only mode" aria-pressed="false">LOGOS ONLY</button>`);
     oldQuick.replaceWith(quick);
     // Zoom lives on the board surface itself, not in the application toolbar.
     const zoomControls=document.createElement('div');
@@ -7270,7 +7269,7 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
     (state.playItems||[]).forEach(item=>{
       if(ids.has(item.id)&&(item.type==='hero'||item.type==='ability')){
         const side=enemyMode?'enemy':'ally';
-        if(item.side!==side){item.side=side;changed=true;}
+        if(item.side!==side||item.greenBorder===true){item.side=side;item.greenBorder=false;changed=true;}
       }
     });
     if(changed){window.__rnRenderBoard?.();persist();}
@@ -7301,7 +7300,7 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
   newBoardItem=function(type,extra={}){
     const options={...extra};
     if(type==='hero'||type==='ability'){
-      if(enemyMode)options.side='enemy';
+      if(enemyMode){options.side='enemy';options.greenBorder=false;}
       else if(!options.side||options.side==='neutral')options.side='ally';
     }
     if(type==='hero'&&!options.__center&&!Number.isFinite(Number(options.x))&&!Number.isFinite(Number(options.y))){
@@ -7337,6 +7336,7 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
       const item=(state.playItems||[]).find(x=>x.id===el.dataset.boardItem);
       if(!item||!['hero','ability'].includes(item.type)||item.side==='enemy')return;
       item.side='enemy';
+      item.greenBorder=false;
       el.classList.add('board-enemy');el.classList.remove('board-ally');
       if(item.type==='hero'){
         let tag=el.querySelector('.board-side-label');

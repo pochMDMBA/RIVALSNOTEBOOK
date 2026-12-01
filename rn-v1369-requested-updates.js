@@ -614,7 +614,7 @@
       style.id = 'rn-v1369-layer-style';
       style.textContent =
         '.rn-live-layer-controls{display:flex;gap:6px;margin:6px 0 8px}' +
-        '.rn-live-layer-controls .btn{flex:1 1 0;min-width:0;padding:5px 7px;font-size:8px;font-weight:900}' +
+        '.rn-live-layer-controls .btn{flex:1 1 0;min-width:0;padding:5px 4px;font-size:7px;font-weight:900;white-space:nowrap;line-height:1;letter-spacing:0;overflow:hidden;text-overflow:clip}' +
         '.rn-live-layer-controls .btn:disabled{opacity:.4;cursor:not-allowed}' +
         '.rn-layer-live-update{animation:rnLayerLiveUpdate .48s ease-out}' +
         '@keyframes rnLayerLiveUpdate{0%{filter:brightness(1.8)}100%{filter:brightness(1)}}';
@@ -656,7 +656,7 @@
   window.__rnV1370FixLoader = true;
   setTimeout(() => {
     const script = document.createElement('script');
-    script.src = './rn-v1370-requested-fixes.js?v=1376';
+    script.src = './rn-v1370-requested-fixes.js?v=1377';
     script.async = false;
     script.onerror = () => console.error('RIVALSNOTEBOOK v13.70 requested fixes could not be loaded.');
     document.head.appendChild(script);
