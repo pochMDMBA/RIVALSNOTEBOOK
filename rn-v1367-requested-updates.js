@@ -430,9 +430,11 @@
   }
 
   function installCircularFrameToggle() {
+    window.__rnDisableLegacyHeroBorderToggle = true;
     const heroLabelsButton = $('hideHeroLabelsBtn');
     if (!heroLabelsButton) return;
     $('rnHeroIconBorderToggle')?.remove();
+    $('rnHeroIconDefault')?.remove();
     $('rnHeroIconAppearanceControls')?.remove();
 
     const roleFilters = $('heroRoleFilters');
@@ -510,12 +512,15 @@
       button = document.createElement('button');
       button.type = 'button';
       button.id = 'rnGreenAllyPlacementToggle';
-      button.textContent = 'G';
+      button.textContent = 'A';
       button.title = 'Ally modifier: mark selected or clicked hero/skill icons green, and place new icons as green allies';
-      button.setAttribute('aria-label', 'Green Ally modifier');
+      button.setAttribute('aria-label', 'Ally modifier');
       roleFilters.appendChild(button);
     }
     const enemyButton = $('rnEnemyPlacementToggle');
+    if (enemyButton && button.parentElement === roleFilters && button.nextElementSibling !== enemyButton) {
+      enemyButton.insertAdjacentElement('beforebegin', button);
+    }
 
     function selectedBoardIds() {
       const state = s();
@@ -539,10 +544,11 @@
     function syncButton() {
       button.setAttribute('aria-pressed', String(greenMode));
       button.classList.toggle('active', greenMode);
-      button.textContent = 'G';
+      button.textContent = 'A';
       button.title = greenMode
-        ? 'Green Ally modifier is active. New or clicked icons become green allies.'
-        : 'Green Ally modifier: mark selected or clicked hero/skill icons green, and place new icons as green allies';
+        ? 'Ally modifier is active. New or clicked icons become green allies.'
+        : 'Ally modifier: mark selected or clicked hero/skill icons green, and place new icons as green allies';
+      button.setAttribute('aria-label', 'Ally modifier');
     }
 
     if (!button.dataset.rnV1367Bound) {
@@ -560,7 +566,7 @@
         try { localStorage.setItem(key, greenMode ? '1' : '0'); } catch (_) {}
         syncButton();
         if (greenMode) applyGreenModeToSelection();
-        toast(greenMode ? 'Green Ally modifier enabled' : 'Green Ally modifier disabled');
+        toast(greenMode ? 'Ally modifier enabled' : 'Ally modifier disabled');
       });
     }
 
