@@ -280,6 +280,10 @@
 
   function installHeroIconBorderControl() {
     const heroToggle = $('hideHeroLabelsBtn');
+    if (window.__rnDisableLegacyHeroBorderToggle) {
+      $('rnHeroIconBorderToggle')?.remove();
+      return;
+    }
     if (!heroToggle || $('rnHeroIconBorderToggle')) return;
 
     const key = 'rnPlaybookHeroIconBorderStyle';
