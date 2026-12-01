@@ -36,7 +36,6 @@
     if (!group) return '';
     const saved = String(rule[side + 'RepresentativeHero'] || '');
     if (group.members?.includes(saved)) return saved;
-    if (group.members?.includes(group.representativeHero)) return group.representativeHero;
     return group.members?.[0] || '';
   };
   const groupNameForSide = (rule, side) => {
@@ -63,7 +62,7 @@
     const requested = String(raw?.[side + 'RepresentativeHero'] || rule[side + 'RepresentativeHero'] || '');
     rule[side + 'RepresentativeHero'] = group.members?.includes(requested)
       ? requested
-      : (group.members?.includes(group.representativeHero) ? group.representativeHero : (group.members?.[0] || ''));
+      : (group.members?.[0] || '');
   }
 
   function installRepresentativeRulePersistence() {
@@ -207,9 +206,7 @@
       select.appendChild(option);
     });
 
-    const group = type === 'group' ? groups().find(item => String(item.id) === value) : null;
-    const fallback = options.some(item => item.name === group?.representativeHero)
-      ? group.representativeHero : options[0].name;
+    const fallback = options[0].name;
     const chosen = options.some(item => item.name === previous) ? previous : fallback;
     select.value = chosen;
     select.disabled = type === 'hero' || options.length === 1;
@@ -362,10 +359,6 @@
   function decorateRuleCard(card, rule, kind) {
     if (!card || !rule) return;
     card.classList.add('rn-balanced-group-rule-card');
-    const oldTitle = card.querySelector('.group-rule-title');
-    oldTitle?.remove();
-    card.querySelector('.rn-rule-matchup-heading')?.remove();
-
     const source = sideMarkup(rule, 'source');
     const target = sideMarkup(rule, 'target');
     const separator = kind === 'counter' ? '→' : '+';
@@ -374,8 +367,13 @@
       rule.targetType, rule.targetValue, rule.targetRepresentativeHero,
       rule.tier, rule.strength, !!rule.official
     ]);
+    /* Check before removing the current heading. The MutationObserver calls this
+       repeatedly, and the previous order blanked otherwise-unchanged cards. */
     if (card.dataset.rnV1367RuleSignature === signature &&
         card.querySelector('.rn-rule-matchup-heading')) return;
+    const oldTitle = card.querySelector('.group-rule-title');
+    oldTitle?.remove();
+    card.querySelector('.rn-rule-matchup-heading')?.remove();
     let badge = '';
     if (kind === 'counter') {
       const tier = (typeof TIER !== 'undefined' && TIER[rule.tier]) ? TIER[rule.tier] : {label:'Counter',weight:1};

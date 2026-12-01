@@ -501,10 +501,7 @@
 
   function install() {
     removeOfficialEditorCheckbox();
-    installGroupModel();
     installGroupSelectFix();
-    installRepresentativeHeroField();
-    installRepresentativeGroupVisuals();
     installOfficialRenderFilter();
     installOfficialSynergyFilter();
     installHeroIconAppearanceControls();
@@ -529,8 +526,6 @@
       removeOfficialEditorCheckbox();
       installOfficialSynergyFilter();
       installStyles();
-      installRepresentativeHeroField();
-      decorateGroupCards();
       refreshGroupFormControls();
     });
   });
