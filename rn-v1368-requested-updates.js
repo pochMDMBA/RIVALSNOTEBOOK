@@ -452,7 +452,7 @@
   window.__rnV1369PatchLoader = true;
   document.title = String(document.title || '').replace(/v13\.68/i, 'v13.69');
   const script = document.createElement('script');
-  script.src = './rn-v1369-requested-updates.js?v=1370';
+  script.src = './rn-v1369-requested-updates.js?v=1371';
   script.async = false;
   script.onerror = () => console.error('RIVALSNOTEBOOK v13.69 requested updates could not be loaded.');
   document.head.appendChild(script);
