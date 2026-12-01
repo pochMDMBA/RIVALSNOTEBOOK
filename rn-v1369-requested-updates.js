@@ -375,6 +375,8 @@
         'body.playbook-mode #rnTextStyleControls #rnTextNoBoxBtn{grid-column:1 / span 2!important;justify-self:center!important;align-self:center!important;display:grid!important;place-items:center!important;width:34px!important;min-width:34px!important;height:26px!important;min-height:26px!important;margin:2px auto 0!important;padding:3px!important;border:1px solid #718596!important;border-radius:5px!important;background:#273b49!important;color:#e7eef3!important;cursor:pointer!important}' +
         'body.playbook-mode #rnTextStyleControls #rnTextNoBoxBtn svg{display:block!important;width:18px!important;height:18px!important}' +
         'body.playbook-mode #rnTextStyleControls #rnTextNoBoxBtn.active{border-color:#e2c75d!important;background:#4b442d!important;color:#fff0a5!important;box-shadow:0 0 0 1px #e2c75d55!important}' +
+        'body.playbook-mode #rnTextStyleControls #rnTextNoBoxBtn{grid-row:2!important}' +
+        'body.playbook-mode #rnTextStyleControls #rnTextAlignmentControls{grid-column:1/-1!important;grid-row:3!important}' +
         'body.playbook-mode #rnTextStyleControls #rnTextNoBoxBtn:focus-visible{outline:2px solid #e2c75d!important;outline-offset:2px!important}';
       document.head.appendChild(style);
     }
