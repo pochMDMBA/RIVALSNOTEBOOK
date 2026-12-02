@@ -188,8 +188,8 @@
       if (document.visibilityState === 'hidden') stashWorkingBoard();
       else if (getState()?.activePage === 'playbookPage') scheduleRestore();
     });
-    window.addEventListener('pagehide', stashWorkingBoard);
-    window.addEventListener('beforeunload', stashWorkingBoard);
+    window.addEventListener('pagehide', () => stashWorkingBoard());
+    window.addEventListener('beforeunload', () => stashWorkingBoard());
 
     // Explicit Save / Load / New boundaries clear the temporary working copy only
     // after the native action succeeds. A cancelled discard prompt emits no bubble.
