@@ -117,11 +117,13 @@
   }
   function isOfficialTeamUp(record) {
     if (!record) return false;
-    const id = String(record.id || '');
-    const source = String(record.source || '').trim().toLowerCase();
-    return /^r11-b\d+$/.test(id)
-      && (record.official === true || record.official === 'true')
-      && source === 'marvel rivals official team-up page';
+    const id = String(record.id || '').trim();
+    const source = String(record.source || '').trim();
+    return record.official === true || record.official === 'true' ||
+      record.isOfficial === true || record.officialTeamUp === true ||
+      /^r11-b\d+$/i.test(id) ||
+      /^official team-up\b/i.test(source) ||
+      /marvel rivals official team-up page/i.test(source);
   }
   function privateRows(kind) {
     return localRecords(kind)

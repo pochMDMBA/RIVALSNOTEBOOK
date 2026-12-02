@@ -9368,3 +9368,147 @@ body.groups-mode .group-rule-expandable .rn-group-synergy-meta .rn-synergy-stren
   }
 }
 </style>
+
+
+<script id="rn-v13-99-official-teamups-restore">
+(function(){
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  function isOfficialGameTeamUp(record){
+    if (!record || typeof record !== 'object') return false;
+    const id = String(record.id || '').trim();
+    const source = String(record.source || '').trim();
+    return record.official === true || record.official === 'true' ||
+      record.isOfficial === true || record.officialTeamUp === true ||
+      /^r11-b\d+$/i.test(id) ||
+      /^official team-up\b/i.test(source) ||
+      /marvel rivals official team-up page/i.test(source);
+  }
+  window.rnIsOfficialGameTeamUp = isOfficialGameTeamUp;
+
+  function restoreBundledOfficialTeamUps(){
+    let bundled = [];
+    try {
+      bundled = (Array.isArray(DEFAULT_COMBOS) ? DEFAULT_COMBOS : [])
+        .filter(isOfficialGameTeamUp);
+    } catch (_) {}
+    if (!bundled.length || typeof state !== 'object' || !state) return;
+
+    const bundledIds = new Set(bundled.map(record => String(record.id || '')).filter(Boolean));
+    const current = Array.isArray(state.combos) ? state.combos : [];
+    const nonOfficial = current.filter(record => !isOfficialGameTeamUp(record));
+    const additionalOfficial = current.filter(record =>
+      isOfficialGameTeamUp(record) && !bundledIds.has(String(record.id || ''))
+    );
+    state.combos = [...nonOfficial, ...bundled, ...additionalOfficial];
+  }
+
+  function installOfficialToggle(){
+    const actions = document.querySelector('#synergiesPage .rn-synergy-content-toolbar-actions');
+    if (!actions) return;
+    let control = $('rnIncludeOfficialTeamups');
+    if (!control) {
+      const label = document.createElement('label');
+      label.className = 'rn-include-official-teamups';
+      label.htmlFor = 'rnIncludeOfficialTeamups';
+      label.innerHTML =
+        '<input type="checkbox" id="rnIncludeOfficialTeamups">' +
+        '<span>Include Official Team-Ups</span>';
+      const groupControl = actions.querySelector('.rn-include-group-rules');
+      if (groupControl) groupControl.insertAdjacentElement('afterend', label);
+      else actions.prepend(label);
+      control = $('rnIncludeOfficialTeamups');
+    }
+
+    let showOfficial = true;
+    try {
+      const stored = localStorage.getItem('rnIncludeOfficialTeamups');
+      if (stored !== null) showOfficial = stored !== '0' && stored !== 'false';
+    } catch (_) {}
+    control.checked = showOfficial;
+    if (!control.dataset.rnOfficialToggleBound) {
+      control.dataset.rnOfficialToggleBound = '1';
+      control.addEventListener('change', () => {
+        try {
+          localStorage.setItem('rnIncludeOfficialTeamups', control.checked ? '1' : '0');
+        } catch (_) {}
+        window.renderComboResults?.();
+      });
+    }
+  }
+
+  function installOfficialRecommendationFilter(){
+    const original = window.renderComboResults;
+    if (typeof original !== 'function' || original.__rnOfficialRecommendationFilter) return;
+    const wrapped = function(){
+      restoreBundledOfficialTeamUps();
+      const control = $('rnIncludeOfficialTeamups');
+      const originalCombos = state.combos;
+      if (control && !control.checked) {
+        state.combos = originalCombos.filter(record => !isOfficialGameTeamUp(record));
+      }
+      try {
+        return original.apply(this, arguments);
+      } finally {
+        state.combos = originalCombos;
+      }
+    };
+    wrapped.__rnOfficialRecommendationFilter = true;
+    wrapped.__rnOriginal = original;
+    window.renderComboResults = wrapped;
+  }
+
+  function installOfficialReadOnlyCards(){
+    const original = window.comboCardHtml;
+    if (typeof original !== 'function' || original.__rnOfficialReadOnlyCards) return;
+    const wrapped = function(record){
+      if (!isOfficialGameTeamUp(record)) return original.apply(this, arguments);
+      const commentRenderer = window.communityCommentPanelHtml;
+      let markup;
+      try {
+        if (typeof commentRenderer === 'function') window.communityCommentPanelHtml = () => '';
+        markup = original.apply(this, arguments);
+      } finally {
+        if (typeof commentRenderer === 'function') window.communityCommentPanelHtml = commentRenderer;
+      }
+      return String(markup || '')
+        .replace(/<button\b(?=[^>]*class=['"][^'"]*\b(?:vote-btn|edit-btn|rn-post-comment-toggle)\b[^'"]*['"])[^>]*>[\s\S]*?<\/button>/gi, '')
+        .replace(/submitted by/i, 'official source')
+        .replace(/COMMUNITY DESCRIPTION/i, 'OFFICIAL IN-GAME ABILITY');
+    };
+    wrapped.__rnOfficialReadOnlyCards = true;
+    wrapped.__rnOriginal = original;
+    window.comboCardHtml = wrapped;
+  }
+
+  function installStyles(){
+    if ($('rn-v13-99-official-teamups-style')) return;
+    const style = document.createElement('style');
+    style.id = 'rn-v13-99-official-teamups-style';
+    style.textContent = [
+      '#synergiesPage .rn-synergy-content-toolbar-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '#synergiesPage .rn-include-official-teamups{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;border:1px solid #566171;border-radius:4px;background:#333c48;color:#d5dce6;font-size:9px;font-weight:800;white-space:nowrap;cursor:pointer}',
+      '#synergiesPage .rn-include-official-teamups input{width:auto;margin:0;accent-color:#f5d54e}',
+      '#synergiesPage .synergy-post .rn-post-byline{display:flex;align-items:center;gap:4px}'
+    ].join('');
+    document.head.appendChild(style);
+  }
+
+  function install(){
+    installStyles();
+    installOfficialToggle();
+    restoreBundledOfficialTeamUps();
+    installOfficialReadOnlyCards();
+    installOfficialRecommendationFilter();
+    window.renderComboResults?.();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', install, {once:true});
+  } else {
+    install();
+  }
+})();
+</script>
+

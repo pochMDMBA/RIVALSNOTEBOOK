@@ -289,9 +289,11 @@
     next.combos = (Array.isArray(next.combos) ? next.combos : []).filter(record => {
       const id = String(record?.id || '');
       const source = String(record?.source || '').trim().toLowerCase();
-      return /^r11-b\d+$/.test(id)
-        && (record?.official === true || record?.official === 'true')
-        && source === 'marvel rivals official team-up page';
+      return /^r11-b\d+$/i.test(id) ||
+        record?.official === true || record?.official === 'true' ||
+        record?.isOfficial === true || record?.officialTeamUp === true ||
+        /^official team-up\b/i.test(source) ||
+        /marvel rivals official team-up page/i.test(source);
     });
     next.deletedCounterTipIds = [];
     next.deletedComboIds = [];
