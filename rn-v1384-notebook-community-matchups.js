@@ -388,20 +388,93 @@
         if(!row)return;
         card.querySelectorAll('[data-edit-combo],[data-edit-combo-rule],[data-vote-combo-rule]').forEach(button=>button.remove());
         card.querySelectorAll('.rn-notebook-upvote').forEach(button=>button.remove());
-        if(row.legacyBundled){
-          nativeVote?.remove();
-          card.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
-          if(!actionHost.querySelector('[data-rn-action="import"]'))actionHost.appendChild(addToNotebookButton(row,panel.kind));
-          moveSynergySubmitter(card,actionHost,null,row);
-          return;
+
+        // The native Synergies renderer already places the directional up/down
+        // vote stack and comments together in .rn-synergy-community-actions.
+        // The old decorator added a second one-button vote into .rn-post-actions.
+        // Keep the existing vote stack as the only voting control.
+        const description=card.querySelector('.rn-post-description');
+        let communityRow=card.querySelector('.rn-synergy-community-actions,.rn-matchup-community-actions');
+        const legacy=!!row.legacyBundled;
+
+        let importButton=card.querySelector('[data-rn-action="import"]');
+        if(!importButton)importButton=addToNotebookButton(row,panel.kind);
+
+        let deleteButton=card.querySelector('[data-rn-action="delete-submission"]');
+        if(!legacy){
+          if(!deleteButton){
+            const temporaryHost=document.createElement('div');
+            appendSubmissionDeleteButton(temporaryHost,row);
+            deleteButton=temporaryHost.querySelector('[data-rn-action="delete-submission"]');
+          }
+        }else{
+          deleteButton?.remove();
+          deleteButton=null;
         }
-        const sharedVote=communityVoteButton(row,panel.kind);
-        if(nativeVote)nativeVote.replaceWith(sharedVote);
-        else actionHost.insertBefore(sharedVote,actionHost.firstChild);
-        if(!actionHost.querySelector('[data-rn-action="import"]'))actionHost.appendChild(addToNotebookButton(row,panel.kind));
-        appendSubmissionDeleteButton(actionHost,row);
-        bindCommunityThread(card,row,panel.kind,null);
+
+        // Place import/delete controls immediately under the description, as in
+        // Community Counterpicker, rather than in the header/actions line.
+        let submissionActions=card.querySelector('.rn-synergy-community-submit-actions');
+        if(!submissionActions){
+          submissionActions=document.createElement('div');
+          submissionActions.className='rn-synergy-community-submit-actions';
+        }
+        submissionActions.replaceChildren();
+        if(importButton)submissionActions.appendChild(importButton);
+        if(deleteButton)submissionActions.appendChild(deleteButton);
+        if(description){
+          description.insertAdjacentElement('afterend',submissionActions);
+        }else if(communityRow){
+          communityRow.insertAdjacentElement('beforebegin',submissionActions);
+        }else{
+          card.appendChild(submissionActions);
+        }
+
+        // Move points out of the coloured badge and into the bottom vote row as
+        // simple text, matching the Community Counterpicker contribution label.
+        const pointNode=actionHost.querySelector('.rn-post-points')
+          ||communityRow?.querySelector('.rn-post-points,.rn-synergy-contribution-points');
+        const pointText=String(pointNode?.textContent||'').replace(/\\s+/g,' ').trim();
+        pointNode?.remove();
+        communityRow?.querySelectorAll('.rn-synergy-community-points').forEach(node=>node.remove());
+        if(!legacy&&!communityRow){
+          communityRow=document.createElement('div');
+          communityRow.className='rn-matchup-community-actions rn-synergy-community-actions';
+          card.appendChild(communityRow);
+        }
+        if(!legacy&&communityRow){
+          const hasDirectionalStack=!!communityRow.querySelector('.rn-reddit-vote-stack,[data-rn-vote-direction],.rn-reddit-vote');
+          if(!hasDirectionalStack){
+            communityRow.insertBefore(communityVoteButton(row,panel.kind),communityRow.firstChild);
+          }
+          if(pointText){
+            const points=document.createElement('span');
+            points.className='rn-synergy-community-points';
+            points.textContent=pointText;
+            communityRow.appendChild(points);
+          }
+        }else if(legacy){
+          card.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
+        }
+
         moveSynergySubmitter(card,actionHost,null,row);
+        // Remove the old header-level controls, including the duplicate upvote.
+        actionHost.querySelectorAll(
+          '[data-rn-action="vote"],[data-vote-combo],[data-vote-combo-rule],.rn-post-vote,.vote-btn,.rn-reddit-vote-stack'
+        ).forEach(node=>node.remove());
+        actionHost.remove();
+
+        // Keep the public comment panel immediately after the vote row so its
+        // existing Community toggle continues to target the correct discussion.
+        const commentPanel=communityRow?.nextElementSibling?.matches?.('[data-community-comment-panel]')
+          ?communityRow.nextElementSibling
+          :card.querySelector('[data-community-comment-panel]');
+        const submitter=card.querySelector('.rn-notebook-synergy-submitter');
+        if(submitter){
+          if(commentPanel)commentPanel.insertAdjacentElement('afterend',submitter);
+          else if(communityRow)communityRow.insertAdjacentElement('afterend',submitter);
+        }
+        if(!legacy)bindCommunityThread(card,row,panel.kind,null);
         return;
       }
 
@@ -443,7 +516,7 @@
           actionPair.className='rn-notebook-synergy-edit-actions';
           editButton.insertAdjacentElement('beforebegin',actionPair);
         }
-        actionPair.append(submitButton,editButton);
+        actionPair.append(editButton,submitButton);
       }else{
         actionHost.appendChild(submitButton);
       }
@@ -739,8 +812,25 @@
 
           const entryHeader = document.createElement('div');
           entryHeader.className = 'rn-synergy-team-entry-header';
-          const categoryEdit = card.querySelector('.rn-post-actions .rn-post-category-edit');
-          if (categoryEdit) entryHeader.appendChild(categoryEdit);
+          let categoryEdit = card.querySelector('.rn-post-actions .rn-post-category-edit');
+          if (!categoryEdit) {
+            categoryEdit = document.createElement('span');
+            categoryEdit.className = 'rn-post-category-edit';
+          }
+          if (!isOfficialTeamUp(item.record)) {
+            const editButton = categoryEdit.querySelector('[data-edit-combo],[data-edit-combo-rule],.edit-btn');
+            const submitButton = card.querySelector('[data-rn-action="submit"]')
+              || makeButton('submit',item.record.id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+            let actionPair = categoryEdit.querySelector('.rn-notebook-synergy-edit-actions');
+            if (!actionPair) {
+              actionPair = document.createElement('span');
+              actionPair.className = 'rn-notebook-synergy-edit-actions';
+              categoryEdit.appendChild(actionPair);
+            }
+            if (editButton && !actionPair.contains(editButton)) actionPair.appendChild(editButton);
+            if (submitButton && !actionPair.contains(submitButton)) actionPair.appendChild(submitButton);
+          }
+          entryHeader.appendChild(categoryEdit);
 
           const identity = document.createElement('div');
           identity.className = 'rn-synergy-team-identity';
@@ -1146,8 +1236,8 @@
       '.rn-notebook-inline-action.rn-notebook-delete{border-color:#a85a5a;background:#522f35;color:#ffe3e5}' +
       '.rn-notebook-inline-action.rn-notebook-submit,.rn-notebook-inline-action.rn-notebook-import{border-color:#65aa90;background:#214b40;color:#d7fff0}' +
       '.rn-notebook-synergy-edit-actions{display:inline-flex!important;flex-direction:row!important;direction:ltr!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:5px!important;vertical-align:middle!important}' +
-      '.rn-notebook-synergy-edit-actions>.rn-notebook-submit{order:0!important}' +
-      '.rn-notebook-synergy-edit-actions>.edit-btn{order:1!important}' +
+      '.rn-notebook-synergy-edit-actions>.edit-btn{order:0!important}' +
+      '.rn-notebook-synergy-edit-actions>.rn-notebook-submit{order:1!important}' +
       '.rn-notebook-synergy-edit-actions .edit-btn,.rn-notebook-synergy-edit-actions .rn-notebook-submit{display:inline-flex!important;align-items:center!important;white-space:nowrap!important;margin:0!important}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
       '.rn-notebook-inline-head[hidden]{display:none!important}' +
@@ -1155,6 +1245,9 @@
       '#synergiesPage .synergy-post .rn-post-category-edit{display:inline-flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important;white-space:nowrap!important}' +
       '#synergiesPage .synergy-post .rn-post-category-edit .rn-notebook-submit{margin:0!important;min-height:23px!important;padding:4px 8px!important;white-space:nowrap!important}' +
       '#synergiesPage .synergy-post .rn-post-actions{align-items:center!important}' +
+      '#synergiesPage .rn-synergy-community-submit-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;gap:6px!important;width:100%!important;margin:6px 0 0!important;padding:0!important}' +
+      '#synergiesPage .rn-synergy-community-submit-actions .rn-notebook-inline-action{min-height:24px!important;margin:0!important;padding:5px 9px!important}' +
+      '#synergiesPage .rn-synergy-community-actions .rn-synergy-community-points{display:inline!important;flex:0 0 auto!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#f0d98a!important;font-size:8px!important;font-weight:950!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-synergy-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#aebbc7!important;font-size:8px!important;line-height:1.3!important;text-align:left!important}' +
       '#synergiesPage #allyLineup .team-slot.filled{overflow:visible!important}' +
       '#synergiesPage #allyLineup .team-slot.filled .slot-portrait{flex:0 0 40px!important;width:39px!important;height:40px!important}' +
