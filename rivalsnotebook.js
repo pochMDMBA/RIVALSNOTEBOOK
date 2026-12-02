@@ -254,6 +254,7 @@
       schemaVersion: 1, syncRevision:workspaceMutationRevision,
       enemy: safeClone(state.enemy || []), ally: safeClone(state.ally || []),
       counterTips: safeClone(state.counterTips || []), combos: safeClone(state.combos || []),
+      deletedCounterTipIds: safeClone(state.deletedCounterTipIds || []), deletedComboIds: safeClone(state.deletedComboIds || []),
       groups: safeClone(state.groups || []), groupRules: safeClone(state.groupRules || []),
       comboRules: safeClone(state.comboRules || []), plays: safeClone(playbook.plays || state.plays || []),
       activePlayId: Object.prototype.hasOwnProperty.call(playbook, 'activePlayId') ? playbook.activePlayId : (state.activePlayId || null),
@@ -279,8 +280,10 @@
       if (Number.isFinite(Number(data.syncRevision))) workspaceMutationRevision=Number(data.syncRevision)||0;
       if (Array.isArray(data.enemy)) state.enemy = data.enemy.filter(n => HEROES.some(h => h.name === n));
       if (Array.isArray(data.ally)) state.ally = data.ally.filter(n => HEROES.some(h => h.name === n));
-      if (Array.isArray(data.counterTips)) state.counterTips = window.rnMergeBuiltInRecords(DEFAULT_COUNTER_TIPS, data.counterTips, normalizeTips);
-      if (Array.isArray(data.combos)) state.combos = window.rnMergeBuiltInRecords(DEFAULT_COMBOS, data.combos, normalizeCombos);
+      state.deletedCounterTipIds = Array.isArray(data.deletedCounterTipIds) ? [...new Set(data.deletedCounterTipIds.map(String).filter(Boolean))] : [];
+      state.deletedComboIds = Array.isArray(data.deletedComboIds) ? [...new Set(data.deletedComboIds.map(String).filter(Boolean))] : [];
+      if (Array.isArray(data.counterTips)) state.counterTips = window.rnMergeBuiltInRecords(DEFAULT_COUNTER_TIPS, data.counterTips, normalizeTips, state.deletedCounterTipIds);
+      if (Array.isArray(data.combos)) state.combos = window.rnMergeBuiltInRecords(DEFAULT_COMBOS, data.combos, normalizeCombos, state.deletedComboIds);
       if (Array.isArray(data.groups)) state.groups = normalizeGroups(data.groups);
       if (Array.isArray(data.groupRules)) state.groupRules = normalizeGroupRules(data.groupRules);
       if (Array.isArray(data.comboRules)) state.comboRules = normalizeComboRules(data.comboRules);
@@ -297,11 +300,13 @@
     const builtCombos = new Set(DEFAULT_COMBOS.map(x => x.id));
     return !!((snapshot.groups || []).length || (snapshot.groupRules || []).length || (snapshot.comboRules || []).length ||
       (snapshot.plays || []).length || (snapshot.playItems || []).length || (snapshot.enemy || []).length || (snapshot.ally || []).length ||
-      (snapshot.counterTips || []).some(x => !builtTips.has(x.id)) || (snapshot.combos || []).some(x => !builtCombos.has(x.id)));
+      (snapshot.counterTips || []).some(x => !builtTips.has(x.id)) || (snapshot.combos || []).some(x => !builtCombos.has(x.id)) ||
+      (snapshot.deletedCounterTipIds || []).length || (snapshot.deletedComboIds || []).length);
   }
   function emptyWorkspaceSnapshot() {
     return {
       schemaVersion: 1, syncRevision:0, enemy: [], ally: [], counterTips: safeClone(DEFAULT_COUNTER_TIPS), combos: safeClone(DEFAULT_COMBOS),
+      deletedCounterTipIds: [], deletedComboIds: [],
       groups: [], groupRules: [], comboRules: [], plays: [], activePlayId: null, playName: 'Untitled Play', playItems: [], pendingPocketLink: null
     };
   }
@@ -889,11 +894,17 @@
       if(result.error)return result;
       let ownedIds=new Set();
       if(currentUser&&keys.length){
-        const ownership=await Promise.all(keys.map(key=>sb.rpc('my_community_matchup_comment_ids',{p_thread_key:key})));
-        ownership.forEach(item=>{
-          if(item.error){console.warn('[RIVALSNOTEBOOK] Comment ownership lookup:',item.error);return;}
-          (item.data||[]).forEach(row=>ownedIds.add(String(row.comment_id||row.id||'')));
-        });
+        const batched=await sb.rpc('my_community_matchup_comment_ids',{p_thread_keys:keys});
+        if(!batched.error){
+          (batched.data||[]).forEach(row=>ownedIds.add(String(row.comment_id||row.id||'')));
+        }else{
+          // Compatibility with the original single-thread ownership RPC.
+          const ownership=await Promise.all(keys.map(key=>sb.rpc('my_community_matchup_comment_ids',{p_thread_key:key})));
+          ownership.forEach(item=>{
+            if(item.error){console.warn('[RIVALSNOTEBOOK] Comment ownership lookup:',item.error);return;}
+            (item.data||[]).forEach(row=>ownedIds.add(String(row.comment_id||row.id||'')));
+          });
+        }
       }
       return {
         data:(result.data||[]).map(row=>({...row,can_delete:ownedIds.has(String(row.id))})),
