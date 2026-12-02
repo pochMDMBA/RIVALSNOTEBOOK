@@ -311,6 +311,23 @@ create table if not exists public.community_matchups (
 create index if not exists community_matchups_type_created_idx
   on public.community_matchups(content_type, created_at desc);
 
+-- Admin checks are based on the authenticated, verified Supabase Auth email.
+create or replace function public.is_rn_community_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select exists (
+    select 1 from auth.users u
+    where u.id = auth.uid()
+      and lower(coalesce(u.email, '')) = 'pocholoansay@gmail.com'
+      and u.email_confirmed_at is not null
+  );
+$;
+revoke all on function public.is_rn_community_admin() from public, anon;
+grant execute on function public.is_rn_community_admin() to authenticated;
 alter table public.community_matchups enable row level security;
 drop policy if exists "Community matchups are publicly readable" on public.community_matchups;
 create policy "Community matchups are publicly readable" on public.community_matchups
@@ -324,6 +341,9 @@ create policy "Members can update their own matchups" on public.community_matchu
 drop policy if exists "Members can delete their own matchups" on public.community_matchups;
 create policy "Members can delete their own matchups" on public.community_matchups
   for delete to authenticated using (owner_id = auth.uid());
+drop policy if exists "Community admins can delete any matchup" on public.community_matchups;
+create policy "Community admins can delete any matchup" on public.community_matchups
+  for delete to authenticated using (public.is_rn_community_admin());
 
 revoke all on public.community_matchups from anon, authenticated;
 grant select on public.community_matchups to anon, authenticated;
@@ -440,6 +460,12 @@ create policy "Members can delete their own community matchup comments"
   on public.community_matchup_comments
   for delete to authenticated
   using (owner_id = auth.uid());
+drop policy if exists "Community admins can delete any matchup comments"
+  on public.community_matchup_comments;
+create policy "Community admins can delete any matchup comments"
+  on public.community_matchup_comments
+  for delete to authenticated
+  using (public.is_rn_community_admin());
 
 grant delete on public.community_matchup_comments to authenticated;
 
@@ -455,7 +481,7 @@ as $$
   select c.id
   from public.community_matchup_comments c
   where c.thread_key = p_thread_key
-    and c.owner_id = auth.uid();
+    and (c.owner_id = auth.uid() or public.is_rn_community_admin());
 $$;
 
 revoke all on function public.my_community_matchup_comment_ids(text) from public;
@@ -472,7 +498,7 @@ as $
   select c.id
   from public.community_matchup_comments c
   where c.thread_key = any(coalesce(p_thread_keys, array[]::text[]))
-    and c.owner_id = auth.uid();
+    and (c.owner_id = auth.uid() or public.is_rn_community_admin());
 $;
 
 revoke all on function public.my_community_matchup_comment_ids(text[]) from public;
@@ -487,6 +513,9 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
+  delete from public.community_votes
+  where content_type = old.content_type
+    and content_id = old.id::text;
   delete from public.community_matchup_comments
   where thread_key in (
     'community-matchup:' || old.id::text,
