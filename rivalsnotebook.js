@@ -22,6 +22,7 @@
   let voteChannel = null;
   let groupChannel = null;
   let matchupChannel = null;
+  let communityCommentsChannel = null;
   let knownVotes = new Map();
   let myVotes = new Set();
   let myVoteDirections = new Map();
@@ -800,11 +801,25 @@
     refreshVotes: async () => await refreshCommunityVotes(false)
   };
 
+  function ensureCommunityCommentsRealtime() {
+    if (!sb || communityCommentsChannel) return;
+    communityCommentsChannel = sb.channel('rn-community-matchup-comments')
+      .on('postgres_changes', {
+        event:'*',
+        schema:'public',
+        table:'community_matchup_comments'
+      }, () => {
+        window.dispatchEvent(new Event('rn-community-comments-changed'));
+      })
+      .subscribe();
+  }
+
   // Public discussion for community matchups. Reads are public; posting requires an account.
   window.__rnCommunityCommentsApi = {
     isConfigured: () => !!(hasConfig() && sb),
     isSignedIn: () => !!currentUser,
     load: async threadKey => {
+      ensureCommunityCommentsRealtime();
       if (!sb) return {data:null,error:{message:'Connect a Supabase project to load community comments.'}};
       const thread = String(threadKey || '').trim().slice(0,500);
       if (!thread) return {data:null,error:{message:'The discussion thread is missing.'}};
@@ -815,6 +830,7 @@
         .limit(100);
     },
     loadCounts: async threadKeys => {
+      ensureCommunityCommentsRealtime();
       if (!sb) return {data:null,error:{message:'Connect a Supabase project to load community comment counts.'}};
       const keys = [...new Set((threadKeys || []).map(value => String(value || '').trim()).filter(Boolean))];
       const counts = Object.fromEntries(keys.map(key => [key,0]));
@@ -830,6 +846,7 @@
       return {data:counts,error:null};
     },
     add: async (threadKey, body) => {
+      ensureCommunityCommentsRealtime();
       if (!requireAccount('comment on a community entry')) {
         return {data:null,error:{message:'Sign in is required to comment.'}};
       }
