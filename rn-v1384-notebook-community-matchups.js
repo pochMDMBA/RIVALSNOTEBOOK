@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v13.96: Community-only comment writing and deletion controls. */
+/* RIVALSNOTEBOOK v13.98: notebook actions, attribution and Community cleanup. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -116,16 +116,18 @@
     return !!fingerprints && !fingerprints.has(recordFingerprint(record));
   }
   function isOfficialTeamUp(record) {
-    return !!record && (
-      record.official === true || record.official === 'true' ||
-      record.isOfficial === true || record.officialTeamUp === true
-    );
+    if (!record) return false;
+    const source = String(record.source || '');
+    return record.official === true || record.official === 'true' ||
+      record.isOfficial === true || record.officialTeamUp === true ||
+      /^Official Team-Up\\b/i.test(source) ||
+      /Marvel Rivals official Team-Up page/i.test(source);
   }
   function privateRows(kind) {
     return localRecords(kind)
       .filter(record => !isBundledDefaultRecord(record,kind))
       .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
-      .filter(record => importedFilters[kind] || !record.importedFromCommunity)
+      .filter(record => kind === 'counter_tip' || importedFilters[kind] || !record.importedFromCommunity)
       .filter(record => matchesSelectedHero(record,kind))
       .slice()
       .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
@@ -160,6 +162,7 @@
   }
   function communityRows(panel) {
     return (panel.rows || [])
+      .filter(row => !(panel.kind === 'synergy' && isOfficialTeamUp(row.payload || {})))
       .filter(row => matchesSelectedHero(row.payload || {},panel.kind))
       .slice()
       .sort((a,b) =>
@@ -337,13 +340,19 @@
   }
   function moveSynergySubmitter(card,actionHost,record,row) {
     if(!card||!actionHost)return;
-    const lines=[...card.querySelectorAll('.rn-post-byline')];
-    let byline=lines.shift();
-    if(!byline){byline=document.createElement('div');byline.className='rn-post-byline';}
-    lines.forEach(node=>node.remove());
-    const name=String(record?.submittedByName||record?.communitySubmitterName||row?.submitted_by_name||'Community member').trim();
-    byline.textContent='Submitted by '+name;
-    byline.classList.add('rn-notebook-synergy-submitter');
+    // The native card header may already display an attribution, and older versions
+    // could leave an additional attribution element behind. Remove all of them first.
+    card.querySelectorAll(
+      '.rn-post-byline,.rn-submitted-by,.rn-counter-submitted-by,.rn-post-source-attribution'
+    ).forEach(node=>node.remove());
+
+    const rawName = row
+      ? row.submitted_by_name
+      : (record?.submittedByName || record?.communitySubmitterName || '');
+    const name = String(rawName || 'Community member').trim();
+    const byline = document.createElement('div');
+    byline.className = 'rn-post-byline rn-notebook-synergy-submitter';
+    byline.textContent = 'Submitted by ' + name;
     byline.setAttribute('data-rn-submitter-line','true');
     const actionRow=card.querySelector('.rn-post-actions')||actionHost;
     actionRow.insertAdjacentElement('afterend',byline);
@@ -406,6 +415,16 @@
 
       const record=findPrivateRecord(panel.kind,id);
       if(!record)return;
+      if(isOfficialTeamUp(record)){
+        card.querySelectorAll(
+          '[data-edit-combo],[data-edit-combo-rule],[data-vote-combo],[data-vote-combo-rule],' +
+          '[data-rn-action="submit"],[data-rn-action="vote"],[data-community-comment-toggle],' +
+          '[data-community-comment-panel],.rn-notebook-upvote'
+        ).forEach(button=>button.remove());
+        card.querySelectorAll('.rn-post-byline,.rn-submitted-by,.rn-post-source-attribution')
+          .forEach(node=>node.remove());
+        return;
+      }
       makeNotebookCommentsReadOnly(card);
       const published=publishedRowForPrivateRecord(panel,id,record);
       card.querySelectorAll('.rn-notebook-upvote').forEach(button=>button.remove());
@@ -416,12 +435,25 @@
         bindCommunityThread(card,published,panel.kind,record);
       }
 
-      const editButton=card.querySelector('[data-edit-combo]');
-      if(!card.querySelector('[data-rn-action="submit"]')){
-        const submitButton=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
-        submitButton.classList.add('rn-notebook-submit-near-edit');
-        if(editButton)editButton.insertAdjacentElement('afterend',submitButton);
-        else actionHost.appendChild(submitButton);
+      let editButton=card.querySelector('.rn-post-category-edit [data-edit-combo],.rn-post-category-edit [data-edit-combo-rule]');
+      if(!editButton) editButton=card.querySelector('[data-edit-combo],.edit-btn');
+      let submitButton=card.querySelector('[data-rn-action="submit"]');
+      const existingSubmitButtons=[...card.querySelectorAll('[data-rn-action="submit"]')];
+      if(!submitButton){
+        submitButton=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+      }
+      existingSubmitButtons.slice(1).forEach(button=>button.remove());
+      submitButton.classList.add('rn-notebook-submit-near-edit');
+      if(editButton){
+        let actionPair=card.querySelector('.rn-notebook-synergy-edit-actions');
+        if(!actionPair){
+          actionPair=document.createElement('span');
+          actionPair.className='rn-notebook-synergy-edit-actions';
+          editButton.insertAdjacentElement('beforebegin',actionPair);
+        }
+        actionPair.append(editButton,submitButton);
+      }else{
+        actionHost.appendChild(submitButton);
       }
       moveSynergySubmitter(card,actionHost,record,published);
     });
@@ -569,7 +601,9 @@
       button.setAttribute('aria-selected',String(active));
     });
     const filter = panel.bar.querySelector('[data-rn-notebook-filter]');
-    if (filter) {
+    if (panel.kind === 'counter_tip') {
+      filter?.remove();
+    } else if (filter) {
       filter.hidden = panel.view !== 'mine';
       const input = filter.querySelector('input');
       if (input) input.checked = !!importedFilters[panel.kind];
@@ -594,7 +628,9 @@
         '<button type="button" data-rn-notebook-view="mine" role="tab" aria-selected="false">MY NOTEBOOK</button>' +
         '<button type="button" class="active" data-rn-notebook-view="community" role="tab" aria-selected="true">' +
         (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>' +
-        '<label class="rn-notebook-filter" data-rn-notebook-filter><input type="checkbox" data-rn-notebook-imported> <span>Include Imported from Community</span></label>';
+        (kind === 'synergy'
+          ? '<label class="rn-notebook-filter" data-rn-notebook-filter><input type="checkbox" data-rn-notebook-imported> <span>Include Imported from Community</span></label>'
+          : '');
       panel.bar.addEventListener('click',async event => {
         const tab = event.target.closest('[data-rn-notebook-view]');
         if (!tab) return;
@@ -805,6 +841,8 @@
       '.rn-notebook-inline-action:disabled{opacity:.55;cursor:default}' +
       '.rn-notebook-inline-action.rn-notebook-delete{border-color:#a85a5a;background:#522f35;color:#ffe3e5}' +
       '.rn-notebook-inline-action.rn-notebook-submit,.rn-notebook-inline-action.rn-notebook-import{border-color:#65aa90;background:#214b40;color:#d7fff0}' +
+      '.rn-notebook-synergy-edit-actions{display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:5px!important;vertical-align:middle!important}' +
+      '.rn-notebook-synergy-edit-actions .edit-btn,.rn-notebook-synergy-edit-actions .rn-notebook-submit{display:inline-flex!important;align-items:center!important;white-space:nowrap!important;margin:0!important}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
       '.rn-notebook-inline-head[hidden]{display:none!important}' +
       '.rn-notebook-inline-action.rn-notebook-import.already-in-notebook{border-color:#7d927e;background:#35483d;color:#d5e6d6;opacity:.92}' +
