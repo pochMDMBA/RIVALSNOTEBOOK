@@ -316,7 +316,7 @@
     if(!green&&!red){
       ['border','border-color','background','background-color','box-shadow','outline'].forEach(p=>element.style.removeProperty(p));
       element.classList.remove('board-green','board-enemy','board-ally');
-      element.style.setProperty('border','1.5px solid #80909d','important');
+      element.style.setProperty('border','0px solid transparent','important');
       element.style.setProperty('border-radius',element.classList.contains('hero-icon-circular')?'50%':'7px','important');
       element.style.setProperty('background','transparent','important');
       element.style.setProperty('box-shadow','none','important');
