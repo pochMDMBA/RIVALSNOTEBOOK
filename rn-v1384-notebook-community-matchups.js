@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v13.91: legacy comment aliases and durable delete/sync handling. */
+/* RIVALSNOTEBOOK v13.92: grouped Counterpicker discussion sync and legacy thread aliases. */
 (() => {
   'use strict';
   if (window.__rnV1391NativeNotebookTabsLoaded) return;
