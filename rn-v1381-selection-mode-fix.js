@@ -71,7 +71,7 @@
         .map(element => element.dataset.boardItem)
         .filter(Boolean);
     }
-    if (!ids.length) return 'none';
+    if (!ids.length) return null;
 
     const byId = new Map((current.playItems || []).map(item => [String(item.id), item]));
     const selected = ids.map(id => byId.get(String(id))).filter(Boolean);
@@ -91,6 +91,9 @@
   function syncModeToSelection() {
     syncQueued = false;
     const mode = getSelectedMode();
+    // An empty selection does not mean neutral mode. Keep the user's last A/E
+    // placement mode so the next hero or skill placed from the roster uses it.
+    if (mode === null) return;
     const setAlly = window.__rnSetGreenAllyMode;
     const setEnemy = window.__rnSetEnemyMode;
 
