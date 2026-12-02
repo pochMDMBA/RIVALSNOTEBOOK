@@ -542,6 +542,289 @@
       });
     });
   }
+  function renderPrivateSynergyGroups(panel,privateRecords,officialRecords,cardRenderer) {
+    const records = [...privateRecords,...officialRecords];
+    if (!records.length) {
+      return '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
+    }
+    if (typeof cardRenderer !== 'function') {
+      return '<div class="empty-state">The original Synergy card renderer is not available. Refresh the page.</div>';
+    }
+
+    const staging = document.createElement('div');
+    const stagingList = document.createElement('div');
+    stagingList.className = 'combo-list rn-notebook-private-synergy-staging';
+    staging.appendChild(stagingList);
+
+    const selected = new Set(selectedHeroes('synergy').map(identityText));
+    const entriesByCard = new Map();
+
+    records.forEach(record => {
+      const holder = document.createElement('div');
+      holder.innerHTML = String(cardRenderer(record) || '');
+      const card = holder.querySelector('.synergy-post,.synergy-match-card');
+      if (!card) return;
+
+      const a = String(record.a || '').trim();
+      const b = String(record.b || '').trim();
+      const aSelected = selected.has(identityText(a));
+      const bSelected = selected.has(identityText(b));
+      if (!a || !b || (!aSelected && !bSelected)) return;
+
+      const teamMember = bSelected && !aSelected ? b : a;
+      const suggestion = bSelected && !aSelected ? a : b;
+      card.dataset.rnSynergyTeamMember = teamMember;
+      card.dataset.rnSynergySuggestion = suggestion;
+      card.dataset.rnSynergyContributionPoints = String(
+        typeof synergyPoints === 'function'
+          ? Math.max(0,Math.round(Number(synergyPoints(record)) || 0))
+          : Math.max(0,Math.round(Number(record.points) || 0))
+      );
+      card.dataset.rnOfficialTeamup = isOfficialTeamUp(record) ? 'true' : 'false';
+      stagingList.appendChild(card);
+      entriesByCard.set(card,{record,teamMember,suggestion});
+    });
+
+    // Apply the normal My Notebook actions to ordinary entries before their
+    // pair cards are grouped into suggested-hero cards.
+    decorateSynergyCards(
+      {kind:'synergy',mount:staging,rows:panel.rows || []},
+      privateRecords,
+      false
+    );
+
+    // Official built-ins share the same grouped-card layout, but are strictly
+    // read-only and never expose Community, vote, comment, edit or submit actions.
+    for (const [card,entryData] of entriesByCard) {
+      if (!isOfficialTeamUp(entryData.record)) continue;
+      card.querySelectorAll(
+        '.rn-notebook-inline-action,[data-rn-action],' +
+        '.vote-btn,.rn-post-vote,.rn-reddit-vote-stack,[data-rn-vote-direction],' +
+        '[data-vote-combo],[data-vote-combo-rule],[data-edit-combo],[data-edit-combo-rule],' +
+        '.edit-btn,[data-community-comment-toggle],[data-community-comment-panel],' +
+        '.rn-post-comment-toggle,.rn-notebook-synergy-submitter,.rn-submitted-by'
+      ).forEach(node => node.remove());
+      card.querySelectorAll('.rn-synergy-community-actions,.rn-matchup-community-actions').forEach(row => {
+        [...row.children].forEach(child => {
+          if (!child.classList.contains('rn-post-points')) child.remove();
+        });
+      });
+      card.querySelectorAll('.rn-post-byline,.rn-post-source-attribution')
+        .forEach(node => node.remove());
+    }
+
+    const groups = new Map();
+    for (const [card,entryData] of entriesByCard) {
+      const key = identityText(entryData.suggestion);
+      if (!key) continue;
+      const points = Math.max(0,Math.round(Number(card.dataset.rnSynergyContributionPoints) || 0));
+      if (!groups.has(key)) {
+        groups.set(key,{
+          suggestion:entryData.suggestion,
+          entries:[],
+          totalPoints:0,
+          firstCard:card
+        });
+      }
+      const group = groups.get(key);
+      group.entries.push({card,record:entryData.record,teamMember:entryData.teamMember,points});
+      group.totalPoints += points;
+    }
+
+    const roles = ['Vanguard','Duelist','Strategist'];
+    const byRole = new Map(roles.map(role => [role,[]]));
+    const roleForSuggestion = name => {
+      const suggestedRole = hero(name)?.role;
+      if (typeof roleColumnForRole === 'function') return roleColumnForRole(suggestedRole);
+      const normalized = String(suggestedRole || '').toLowerCase();
+      return normalized === 'vanguard' ? 'Vanguard' :
+        (normalized === 'strategist' || normalized === 'support') ? 'Strategist' : 'Duelist';
+    };
+    [...groups.values()].forEach(group => {
+      const role = roleForSuggestion(group.suggestion);
+      (byRole.get(role) || byRole.get('Duelist')).push(group);
+    });
+
+    const compareGroups = (a,b) =>
+      b.totalPoints - a.totalPoints ||
+      String(a.suggestion).localeCompare(String(b.suggestion));
+    byRole.forEach(roleGroups => {
+      roleGroups.sort(compareGroups);
+      roleGroups.forEach(group => group.entries.sort((a,b) =>
+        b.points - a.points || String(a.teamMember).localeCompare(String(b.teamMember))
+      ));
+    });
+
+    const avatarFor = (card,index,name,className) => {
+      const avatars = [...card.querySelectorAll('.rn-post-avatar-pair .rn-post-pair-avatar')];
+      const source = avatars[index] || avatars[0];
+      if (source) {
+        const clone = source.cloneNode(true);
+        clone.classList.add(className);
+        return clone;
+      }
+      const result = document.createElement('span');
+      result.className = 'rn-post-pair-avatar ' + className;
+      const itemHero = hero(name);
+      if (itemHero?.img) {
+        const image = document.createElement('img');
+        image.src = itemHero.img;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.onerror = function(){ this.parentElement.classList.add('broken'); this.remove(); };
+        result.appendChild(image);
+      }
+      const initials = String(name || '?').split(/\s+/).map(word => word[0]).slice(0,2).join('');
+      const fallback = document.createElement('span');
+      fallback.textContent = initials;
+      result.appendChild(fallback);
+      return result;
+    };
+
+    const columns = roles.map(role => {
+      const groupsForRole = byRole.get(role) || [];
+      const roleClass = typeof roleColumnClass === 'function' ? roleColumnClass(role) : role.toLowerCase();
+      const stack = document.createElement('div');
+      stack.className = 'rn-role-card-stack';
+
+      if (!groupsForRole.length) {
+        const empty = document.createElement('div');
+        empty.className = 'rn-role-empty';
+        empty.textContent = 'No suggestions';
+        stack.appendChild(empty);
+      }
+
+      groupsForRole.forEach(group => {
+        const parent = document.createElement('article');
+        parent.className = 'combo-card synergy-match-card rn-reddit-post rn-synergy-suggestion-post';
+        parent.dataset.suggestionHero = group.suggestion;
+
+        const header = document.createElement('div');
+        header.className = 'rn-synergy-suggestion-header';
+        header.appendChild(avatarFor(group.firstCard,1,group.suggestion,'rn-synergy-suggestion-avatar'));
+
+        const title = document.createElement('div');
+        title.className = 'rn-synergy-suggestion-title';
+        title.textContent = group.suggestion;
+        header.appendChild(title);
+
+        const meta = document.createElement('div');
+        meta.className = 'rn-synergy-header-meta';
+        const total = document.createElement('span');
+        total.className = 'rn-post-points rn-synergy-total-points';
+        const totalValue = document.createElement('strong');
+        totalValue.textContent = String(group.totalPoints);
+        const totalLabel = document.createElement('span');
+        totalLabel.textContent = 'PTS';
+        total.append(totalValue,totalLabel);
+        meta.appendChild(total);
+
+        const hide = document.createElement('button');
+        hide.type = 'button';
+        hide.className = 'rn-synergy-collapse-control';
+        hide.setAttribute('aria-expanded','true');
+        hide.title = 'Hide teammate synergy details';
+        hide.textContent = 'HIDE';
+        meta.appendChild(hide);
+        header.appendChild(meta);
+        parent.appendChild(header);
+
+        const list = document.createElement('div');
+        list.className = 'rn-synergy-team-list';
+
+        group.entries.forEach(item => {
+          const card = item.card;
+          const entry = document.createElement('section');
+          entry.className = 'rn-synergy-team-entry';
+          if (isOfficialTeamUp(item.record)) entry.classList.add('rn-official-teamup-entry');
+
+          const entryHeader = document.createElement('div');
+          entryHeader.className = 'rn-synergy-team-entry-header';
+          const categoryEdit = card.querySelector('.rn-post-actions .rn-post-category-edit');
+          if (categoryEdit) entryHeader.appendChild(categoryEdit);
+
+          const identity = document.createElement('div');
+          identity.className = 'rn-synergy-team-identity';
+          const withLabel = document.createElement('span');
+          withLabel.className = 'reason-vs rn-synergy-with-label';
+          withLabel.textContent = 'WITH';
+          identity.appendChild(withLabel);
+          identity.appendChild(avatarFor(card,0,item.teamMember,'rn-synergy-team-avatar'));
+          const teammateName = document.createElement('strong');
+          teammateName.className = 'rn-synergy-team-name';
+          teammateName.textContent = item.teamMember;
+          identity.appendChild(teammateName);
+          entryHeader.appendChild(identity);
+          entry.appendChild(entryHeader);
+
+          const description = card.querySelector('.rn-post-description');
+          if (description) {
+            description.querySelector('.rn-post-section-label')?.remove();
+            description.classList.add('rn-synergy-entry-description');
+            entry.appendChild(description);
+          }
+
+          const submittedBy = card.querySelector('.rn-notebook-synergy-submitter,.rn-submitted-by');
+          if (submittedBy) {
+            submittedBy.classList.add('rn-synergy-submitted-by');
+            entry.appendChild(submittedBy);
+          }
+
+          const originalActions = card.querySelector('.rn-post-actions');
+          const communityRow = card.querySelector('.rn-synergy-community-actions,.rn-matchup-community-actions');
+          const pointsNode = originalActions?.querySelector('.rn-post-points');
+          if (pointsNode && communityRow && !communityRow.contains(pointsNode)) {
+            pointsNode.classList.add('rn-synergy-contribution-points');
+            communityRow.appendChild(pointsNode);
+          }
+          if (communityRow) entry.appendChild(communityRow);
+
+          const commentPanel = communityRow?.nextElementSibling?.matches?.('[data-community-comment-panel]')
+            ? communityRow.nextElementSibling
+            : card.querySelector('[data-community-comment-panel]');
+          if (commentPanel && !isOfficialTeamUp(item.record)) entry.appendChild(commentPanel);
+
+          const pocketFooter = card.querySelector('.combo-foot');
+          if (pocketFooter) {
+            pocketFooter.classList.add('rn-synergy-entry-footer');
+            entry.appendChild(pocketFooter);
+          }
+
+          list.appendChild(entry);
+        });
+
+        parent.appendChild(list);
+        stack.appendChild(parent);
+      });
+
+      const column = document.createElement('section');
+      column.className = 'rn-role-column rn-synergy-role-column';
+      column.dataset.role = role.toLowerCase();
+      const heading = document.createElement('div');
+      heading.className = 'rn-role-column-head';
+      const pill = document.createElement('span');
+      pill.className = 'role-pill ' + roleClass;
+      pill.textContent = role;
+      const count = document.createElement('span');
+      count.className = 'rn-role-column-count';
+      count.textContent = groupsForRole.length + (groupsForRole.length === 1 ? ' PICK' : ' PICKS');
+      heading.append(pill,count);
+      column.append(heading,stack);
+      return column;
+    });
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'rn-role-columns rn-synergy-columns rn-synergy-role-columns';
+    columns.forEach(column => wrapper.appendChild(column));
+
+    const help = document.createElement('div');
+    help.className = 'small-help';
+    help.textContent = 'Suggested heroes are grouped by role and ranked by their combined synergy points. Official Team-Ups are included in the same cards and use a 100-point base; each upvote adds 5 points.';
+
+    staging.replaceChildren(wrapper,help);
+    return staging.innerHTML;
+  }
+
   function renderUsingNativeCards(panel,rows,isCommunity) {
     const s = stateRef();
     const renderer = nativeRenderers[panel.kind];
@@ -570,134 +853,17 @@
       : records;
 
     if (isPrivateSynergy) {
-      const cardRenderer = window.comboCardHtml;
-      const privateCards = typeof cardRenderer === 'function'
-        ? privateSynergies.map(record => cardRenderer(record)).join('')
-        : '';
-      const privateMarkup = privateCards
-        ? '<div class="combo-list rn-notebook-private-synergies">' + privateCards + '</div>'
-        : '';
-      const selected = new Set((s.ally || []).map(name => String(name).trim().toLowerCase()));
+      const selected = new Set((s.ally || []).map(identityText));
       const relevantOfficial = officialTeamUps.filter(record =>
-        selected.has(String(record.a || '').trim().toLowerCase()) ||
-        selected.has(String(record.b || '').trim().toLowerCase())
+        selected.has(identityText(record.a)) || selected.has(identityText(record.b))
       );
-      let officialMarkup = '';
-      if (relevantOfficial.length) {
-        // Build the same suggested-hero cards used by normal Synergies.
-        // One card groups each recommended hero, with the selected ally shown
-        // in each read-only OFFICIAL TEAM-UP entry beneath it.
-        const roles = ['Vanguard','Duelist','Strategist'];
-        const groupsBySuggestion = new Map();
-        relevantOfficial.forEach(record => {
-          const a = String(record.a || '');
-          const b = String(record.b || '');
-          const aSelected = selected.has(a.trim().toLowerCase());
-          const bSelected = selected.has(b.trim().toLowerCase());
-          const teamMember = bSelected && !aSelected ? b : a;
-          const suggestion = bSelected && !aSelected ? a : b;
-          const key = suggestion.trim().toLowerCase();
-          if (!key || !teamMember) return;
-          const points = typeof synergyPoints === 'function'
-            ? Math.max(0,Math.round(Number(synergyPoints(record)) || 0))
-            : 100 + 5 * (Number(record.votes) || 0);
-          if (!groupsBySuggestion.has(key)) {
-            groupsBySuggestion.set(key,{
-              suggestion,
-              entries:[],
-              totalPoints:0
-            });
-          }
-          const group = groupsBySuggestion.get(key);
-          group.entries.push({record,teamMember,points});
-          group.totalPoints += points;
-        });
-
-        const byRole = new Map(roles.map(role => [role,[]]));
-        const roleForSuggestion = name => {
-          const suggestedRole = hero(name)?.role;
-          if (typeof roleColumnForRole === 'function') return roleColumnForRole(suggestedRole);
-          const normalized = String(suggestedRole || '').toLowerCase();
-          return normalized === 'vanguard' ? 'Vanguard' :
-            (normalized === 'strategist' || normalized === 'support') ? 'Strategist' : 'Duelist';
-        };
-        [...groupsBySuggestion.values()].forEach(group => {
-          const role = roleForSuggestion(group.suggestion);
-          (byRole.get(role) || byRole.get('Duelist')).push(group);
-        });
-        const compare = (a,b) =>
-          b.totalPoints - a.totalPoints ||
-          String(a.suggestion).localeCompare(String(b.suggestion));
-        byRole.forEach(entries => {
-          entries.sort(compare);
-          entries.forEach(group => group.entries.sort((a,b) =>
-            b.points - a.points ||
-            String(a.teamMember).localeCompare(String(b.teamMember))
-          ));
-        });
-
-        const avatarMarkup = (name,className) => {
-          const itemHero = hero(name);
-          const image = itemHero?.img
-            ? "<img src='" + esc(itemHero.img) + "' alt='' loading='lazy' onerror=\"this.parentElement.classList.add('broken');this.remove()\">"
-            : "";
-          const initials = String(name || '?').split(/\s+/).map(word => word[0]).slice(0,2).join('');
-          return "<span class='rn-post-pair-avatar " + className + "'>" +
-            image + "<span>" + esc(initials) + "</span></span>";
-        };
-        const columns = roles.map(role => {
-          const entries = byRole.get(role) || [];
-          const roleClass = typeof roleColumnClass === 'function' ? roleColumnClass(role) : role.toLowerCase();
-          const cards = entries.map(group => {
-            const suggestionAvatar = avatarMarkup(group.suggestion,'rn-synergy-suggestion-avatar');
-            const teamEntries = group.entries.map(item => {
-              const teammateAvatar = avatarMarkup(item.teamMember,'rn-synergy-team-avatar');
-              return "<section class='rn-synergy-team-entry'>" +
-                "<div class='rn-synergy-team-entry-header'>" +
-                  "<div class='rn-synergy-entry-right'>" +
-                    "<div class='rn-synergy-entry-meta'><span class='combo-official rn-synergy-entry-category'>OFFICIAL TEAM-UP</span></div>" +
-                    "<div class='rn-synergy-team-identity'><span class='reason-vs rn-synergy-with-label'>WITH</span>" +
-                      teammateAvatar + "<strong class='rn-synergy-team-name'>" + esc(item.teamMember) + "</strong>" +
-                    "</div>" +
-                  "</div>" +
-                "</div>" +
-                "<div class='rn-synergy-entry-description'><div class='combo-reason'>" + esc(item.record.reason || '') + "</div></div>" +
-                "<div class='rn-synergy-community-actions'>" +
-                  "<span class='rn-post-points rn-synergy-contribution-points'><strong>" + item.points + "</strong><span>PTS</span></span>" +
-                "</div>" +
-              "</section>";
-            }).join('');
-            return "<article class='combo-card synergy-match-card rn-reddit-post rn-synergy-suggestion-post rn-official-teamup-suggestion-post' data-suggestion-hero='" +
-              esc(group.suggestion) + "'>" +
-              "<div class='rn-synergy-suggestion-header'>" +
-                suggestionAvatar +
-                "<div class='rn-synergy-suggestion-title'>" + esc(group.suggestion) + "</div>" +
-                "<div class='rn-synergy-header-meta'>" +
-                  "<span class='rn-post-points rn-synergy-total-points'><strong>" + group.totalPoints + "</strong><span>PTS</span></span>" +
-                  "<button type='button' class='rn-synergy-collapse-control' aria-expanded='true' title='Hide official Team-Up details'>HIDE</button>" +
-                "</div>" +
-              "</div>" +
-              "<div class='rn-synergy-team-list'>" + teamEntries + "</div>" +
-            "</article>";
-          }).join('');
-          return "<section class='rn-role-column rn-synergy-role-column' data-role='" + role.toLowerCase() + "'>" +
-            "<div class='rn-role-column-head'><span class='role-pill " + roleClass + "'>" + role + "</span>" +
-            "<span class='rn-role-column-count'>" + entries.length + " " + (entries.length === 1 ? "PICK" : "PICKS") + "</span></div>" +
-            "<div class='rn-role-card-stack'>" +
-            (cards || "<div class='rn-role-empty'>No suggestions</div>") +
-            "</div></section>";
-        }).join('');
-        officialMarkup =
-          "<section class='rn-official-teamups-normal-section'>" +
-          "<div class='rn-official-teamups-role-heading'>OFFICIAL IN-GAME TEAM-UPS</div>" +
-          "<div class='rn-role-columns rn-synergy-columns rn-synergy-role-columns'>" + columns + "</div></section>";
-      }
-      if (!privateMarkup && !officialMarkup) {
-        panel.mount.innerHTML = '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
-      } else {
-        panel.mount.innerHTML = privateMarkup + officialMarkup;
-      }
-    } else {
+      panel.mount.innerHTML = renderPrivateSynergyGroups(
+        panel,
+        privateSynergies,
+        relevantOfficial,
+        window.comboCardHtml
+      );
+    }    } else {
       try {
         if (panel.kind === 'synergy') {
           s.combos = records.filter(record => !isOfficialTeamUp(record));
@@ -718,8 +884,8 @@
       }
     }
 
-    if (panel.kind === 'synergy') decorateSynergyCards(panel,rows,isCommunity);
-    else decorateCounterCards(panel,rows,isCommunity);
+    if (panel.kind === 'synergy' && !isPrivateSynergy) decorateSynergyCards(panel,rows,isCommunity);
+    else if (panel.kind !== 'synergy') decorateCounterCards(panel,rows,isCommunity);
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);
     window.__rnLoadOpenCommunityComments?.(panel.mount);
   }
