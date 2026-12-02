@@ -773,7 +773,7 @@
       }
       const payload = JSON.parse(JSON.stringify(record));
       ['votes','myVote','myVoteDirection','importedFromCommunity','communitySourceId',
-        'communitySubmitterName'].forEach(key => { delete payload[key]; });
+        'communitySubmitterName','communityMatchupId','communityThreadKey','submittedByName','submittedByEmail'].forEach(key => { delete payload[key]; });
       const row = {
         owner_id:currentUser.id,
         content_type:kind,
