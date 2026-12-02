@@ -1,8 +1,8 @@
-/* RIVALSNOTEBOOK v13.94: shared Community votes and owner/admin moderation. */
+/* RIVALSNOTEBOOK v13.96: Community-only comment writing and deletion controls. */
 (() => {
   'use strict';
-  if (window.__rnV1394NativeNotebookTabsLoaded) return;
-  window.__rnV1394NativeNotebookTabsLoaded = true;
+  if (window.__rnV1396NativeNotebookTabsLoaded) return;
+  window.__rnV1396NativeNotebookTabsLoaded = true;
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -137,6 +137,14 @@
     const button = makeButton('delete-submission',row.id,'DELETE SUBMISSION','rn-notebook-delete');
     button.title = 'Delete this public Community submission';
     host.appendChild(button);
+  }
+  function makeNotebookCommentsReadOnly(card) {
+    if (!card) return;
+    card.querySelectorAll('[data-community-comment-panel]').forEach(panel => {
+      panel.setAttribute('data-community-comment-readonly','true');
+      panel.querySelector('[data-community-comment-form]')?.remove();
+      panel.querySelectorAll('[data-community-comment-delete]').forEach(button => button.remove());
+    });
   }
   function importedLocalId(kind,rowId) {
     return (kind === 'synergy' ? 'combo-community-' : 'tip-community-') + String(rowId);
@@ -322,6 +330,7 @@
 
       const record=findPrivateRecord(panel.kind,id);
       if(!record)return;
+      makeNotebookCommentsReadOnly(card);
       const published=publishedRowForPrivateRecord(panel,id,record);
       card.querySelectorAll('.rn-notebook-upvote').forEach(button=>button.remove());
       if(published){
@@ -329,7 +338,6 @@
         if(nativeVote)nativeVote.replaceWith(sharedVote);
         else if(!actionHost.querySelector('[data-rn-action="vote"]'))actionHost.insertBefore(sharedVote,actionHost.firstChild);
         bindCommunityThread(card,published,panel.kind,record);
-        appendSubmissionDeleteButton(actionHost,published);
       }
 
       const editButton=card.querySelector('[data-edit-combo]');
@@ -370,6 +378,7 @@
         if(topRow&&postActions)postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
         if(threadRow)bindCommunityThread(card,threadRow,panel.kind,null,relatedRows);
       }else{
+        makeNotebookCommentsReadOnly(card);
         if(topRow&&postActions){
           const sharedVote=communityVoteButton(topRow,panel.kind);
           if(topVote)topVote.replaceWith(sharedVote);
@@ -413,7 +422,6 @@
             else reasonActions.appendChild(sharedVote);
             legacyVotes.slice(1).forEach(button=>button.remove());
           }
-          appendSubmissionDeleteButton(host,published);
           return;
         }
         if(!host.querySelector('[data-rn-action="submit"]')){
@@ -688,9 +696,9 @@
     }
   }
   function installStyles() {
-    if ($('rn-v1394-native-notebook-styles')) return;
+    if ($('rn-v1396-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1394-native-notebook-styles';
+    style.id = 'rn-v1396-native-notebook-styles';
     style.textContent =
       '.rn-notebook-inline-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
@@ -717,12 +725,12 @@
   }
   function wrapRenderer(name,kind) {
     const original = window[name];
-    if (typeof original !== 'function' || original.__rnV1394NativeNotebook) return;
+    if (typeof original !== 'function' || original.__rnV1396NativeNotebook) return;
     const wrapped = function() {
       const panel = ensureMount(kind);
       if (panel) renderPanel(panel);
     };
-    wrapped.__rnV1394NativeNotebook = true;
+    wrapped.__rnV1396NativeNotebook = true;
     wrapped.__rnNativeOriginal = original;
     window[name] = wrapped;
   }
@@ -732,8 +740,8 @@
     if (!$('counterResults') || !$('comboResults')) return false;
     ['counter_tip','synergy'].forEach(kind => {
       const panel = ensureMount(kind);
-      if (panel && !panel.mount.__rnV1394ClickHandler) {
-        panel.mount.__rnV1394ClickHandler = true;
+      if (panel && !panel.mount.__rnV1396ClickHandler) {
+        panel.mount.__rnV1396ClickHandler = true;
         panel.mount.addEventListener('click',event => handleAction(event,panel),true);
       }
     });
@@ -749,13 +757,13 @@
   boot();
 
   const priorRender = window.render;
-  if (typeof priorRender === 'function' && !priorRender.__rnV1394NativeNotebookRender) {
+  if (typeof priorRender === 'function' && !priorRender.__rnV1396NativeNotebookRender) {
     const wrapped = function() {
       const result = priorRender.apply(this,arguments);
       renderAll();
       return result;
     };
-    wrapped.__rnV1394NativeNotebookRender = true;
+    wrapped.__rnV1396NativeNotebookRender = true;
     window.render = wrapped;
   }
   window.addEventListener('rn-account-state-changed',() => {
