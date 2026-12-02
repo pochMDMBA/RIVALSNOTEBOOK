@@ -1,6 +1,6 @@
 # RIVALSNOTEBOOK
 
-**Current deployment package: v13.64.** Increased Counterpicker matchup description size, restored the Include Group Rules filter, and cleaned author labels so matchup entries display only the actual submitter username.
+**Current deployment package: v13.84.** Added private My Notebook and public Community directories for Synergies and Counterpicker, community import / submission actions, display-name attribution and the imported-entry filter. Group rule cards retain a four-column desktop width when fewer than four cards are present.
 
 **v13.30 baseline:** Replaced the six Competitive Domination cover thumbnails with clean crops from the latest unannotated `marvelrivals.gg/maps/` screenshot. All 18 Domination 2D layout URLs and the separate cover/tactical map asset registries are retained. Saved Plays are restricted to one map and its complete Point/Submap plus 2D view set; changing maps from an active saved play prompts to start a new play.
 
@@ -8,7 +8,7 @@ RIVALSNOTEBOOK is the renamed Marvel Rivals counter-pick, synergy, hero-group an
 
 ## Important: what is ready, and what still needs your project
 
-The application code, SQL schema, login UI, private workspace sync, public group directory, global vote handling, share-link flow and Realtime notebook sync are included. Cross-account services become active after you connect your own Supabase project and deploy this folder to Vercel. I cannot activate a Supabase database or publish a Vercel site without access to your projects and credentials.
+The application code, SQL schema, login UI, private workspace sync, public group and matchup directories, global vote handling, share-link flow and Realtime notebook sync are included. Cross-account services become active after you connect your own Supabase project and deploy this folder to Vercel. I cannot activate a Supabase database or publish a Vercel site without access to your projects and credentials.
 
 The app still works locally without a backend connection. My Groups and app data use browser storage until an account backend is connected.
 
@@ -25,13 +25,13 @@ The schema enables row-level security. Private workspaces are account-scoped, Co
 
 ## 1A. Fixing “Could not find the table in the schema cache”
 
-The app depends on the public tables `notebooks` and `community_groups` (plus their related tables). A `PGRST205` error means the connected Supabase Data API cannot see the table. The browser cannot safely create database tables itself.
+The app depends on the public tables `notebooks`, `community_groups` and `community_matchups` (plus their related tables). A `PGRST205` error means the connected Supabase Data API cannot see the table. The browser cannot safely create database tables itself.
 
 Follow these steps in order. Do not skip the project-match check.
 
 1. **Open the Supabase project used by the live website.** In this package, open `config.js`. Read the `supabaseUrl`, which looks like `https://abcdefghijk.supabase.co`. The part before `.supabase.co` is the project reference. Open that exact project in the Supabase Dashboard. If you use the in-app **SIGN IN → CONNECT SUPABASE PROJECT** settings instead, check the URL saved there as well.
-2. **Expose the `public` schema.** In the Supabase Dashboard, open **Integrations → Data API → Settings**. Under **Exposed schemas**, make sure `public` is present, then click **Save**. Depending on the Dashboard layout, this setting may appear under **Project Settings → Data API**. If the Dashboard has an **Exposed tables** list, make sure `notebooks` and `community_groups` are enabled too.
-3. **Run the full database setup.** Open **SQL Editor → New query** in the same project. Open this package's `supabase/schema.sql`, copy the entire file, paste it into the editor, and click **Run**. Do not run only the last `NOTIFY` line. Wait for the SQL Editor to report success. This script creates `public.notebooks`, `public.community_groups`, their related tables, RLS policies, grants, triggers and the notebook-join function. It is idempotent and safe to run again.
+2. **Expose the `public` schema.** In the Supabase Dashboard, open **Integrations → Data API → Settings**. Under **Exposed schemas**, make sure `public` is present, then click **Save**. Depending on the Dashboard layout, this setting may appear under **Project Settings → Data API**. If the Dashboard has an **Exposed tables** list, make sure `notebooks`, `community_groups` and `community_matchups` are enabled too.
+3. **Run the full database setup.** Open **SQL Editor → New query** in the same project. Open this package's `supabase/schema.sql`, copy the entire file, paste it into the editor, and click **Run**. Do not run only the last `NOTIFY` line. Wait for the SQL Editor to report success. This script creates `public.notebooks`, `public.community_groups`, `public.community_matchups`, their related tables, RLS policies, grants, triggers and the notebook-join function. It is idempotent and safe to run again.
 4. **Verify the tables.** In SQL Editor, create another query, paste the entire contents of `supabase/verify_schema.sql`, and click **Run**. The first result should show a non-NULL name in every table column, especially `notebooks` and `community_groups`. The final block should report that the core tables exist. If either is NULL or the query raises a missing-table error, the schema setup did not finish successfully. Check the SQL Editor's error output from step 3 and run the full script again after correcting the reported issue.
 5. **Reload the Data API cache.** Run this as a separate SQL query and click **Run**:
 
@@ -49,6 +49,12 @@ Do not create these tables manually in the Table Editor with a different structu
 After deploying v13.37, open the SQL Editor in the same Supabase project used by `config.js` and run the complete `supabase/migrations/20261126_community_vote_directions.sql` file. This adds an account-owned vote direction, permits net scores below zero, and updates the public score trigger. Existing community votes are preserved as upvotes. New installations already receive the updated structure from `supabase/schema.sql`.
 
 The migration is required for downvotes. Until it is applied, existing upvotes continue to work, while a downvote action asks you to apply the migration.
+
+## 1C. Enable public Synergy and Counterpicker notebooks (v13.84)
+
+For an existing Supabase project, run the complete `supabase/migrations/20261202_community_matchups.sql` file in the SQL Editor. This creates the public `community_matchups` directory with owner-only publishing/editing policies and public read access. Community votes reuse `community_votes` and `community_vote_totals`, so the existing voting migration remains applicable. New installations receive this table from `supabase/schema.sql`.
+
+After applying the migration, refresh the website. In Synergies and Counterpicker, the private notebook has no vote controls; public cards can be upvoted and imported into the local/account workspace. Imported entries can be shown or hidden with **Include Imported from Community**.
 
 ## 2. Connect the app to Supabase
 
@@ -97,7 +103,7 @@ After sign-in, RIVALSNOTEBOOK loads the account's `user_workspaces` record and s
 
 Upvotes require an account. Each account can have one vote per content item. The app stores individual votes in `community_votes` and maintains public aggregate totals in `community_vote_totals`. Aggregate counts are readable by everyone, including signed-out visitors, while voter IDs are not exposed through the app's read policy. Realtime updates refresh vote totals while the app is open.
 
-The built-in counter tips and synergies use stable IDs, so their vote totals are shared across all accounts. Custom locally-authored tips and synergies are still in the owner's private workspace unless separately made into community content in a future update.
+The built-in counter tips and synergies use stable IDs, so their vote totals are shared across all accounts. Custom locally-authored tips and synergies stay in the owner's private workspace until submitted from My Notebook to the public community directory.
 
 ### My Groups and Community Groups
 
@@ -123,6 +129,8 @@ The current collaboration layer synchronizes the notebook document state after a
 6. From account A, open Playbook → Collaborate → Create Share Link.
 7. Open the link in account B. Confirm B joins and can move or add an object on the board; verify the change appears in account A.
 8. Confirm account B cannot see A's private My Groups unless A explicitly submits them to Community Groups.
+9. From My Notebook - Synergies and My Notebook - Counterpicker, submit a custom entry. Confirm it appears in the matching Community directory with the submitter display name and an upvote control.
+10. Import a public entry into the private notebook. Confirm it remains hidden until Include Imported from Community is checked, and confirm private cards have no vote controls.
 
 ## Files
 
@@ -130,12 +138,15 @@ The current collaboration layer synchronizes the notebook document state after a
 - `assets/maps/` — ten full tactical maps and their cover thumbnails in broadly supported JPEG format.
 - `map-library.json` — map names, modes, and asset paths.
 - `rivalsnotebook.css` — RIVALSNOTEBOOK brand and community styling.
-- `rivalsnotebook.js` — Supabase Auth, private data sync, votes, Community Groups and collaboration.
+- `rivalsnotebook.js` — Supabase Auth, private data sync, Community Groups, Community Synergies / Counterpicker, votes and collaboration.
+- `rn-v1384-notebook-community-matchups.js` — private matchup notebooks, public community cards, imports, submissions and four-column Groups card sizing.
 - `config.js` — public Supabase URL and publishable/anon key configuration.
 - `supabase/schema.sql` — database tables, RLS policies, triggers, Realtime publication setup and schema-cache reload.
 - `supabase/verify_schema.sql` — checks that every required public table exists, then reloads the Data API schema cache.
+- `supabase/migrations/20261202_community_matchups.sql` — enables public Synergy and Counterpicker submissions.
 - `SUPABASE_SETUP_STEPS.md` — step-by-step troubleshooting for the missing Community Groups / notebooks table error.
-- `V6_RELEASE_NOTES.md` — this release’s UI, portrait and packaging changes.
+- `V13.84_RELEASE_NOTES.md` — this release's notebook, community and Groups layout changes.
+- `V6_RELEASE_NOTES.md` — earlier UI, portrait and packaging changes.
 - `package.json` — Vercel CLI convenience scripts.
 - `vercel.json` — static Vercel deployment configuration.
 

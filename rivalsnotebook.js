@@ -21,6 +21,7 @@
   let notebookChannel = null;
   let voteChannel = null;
   let groupChannel = null;
+  let matchupChannel = null;
   let knownVotes = new Map();
   let myVotes = new Set();
   let myVoteDirections = new Map();
@@ -743,6 +744,61 @@
   };
   window.__rnVoteCommunity = (type, id, direction) => toggleCommunityVote(type, id, direction);
 
+  // Shared Supabase API for the Synergy and Counterpicker public notebooks.
+  function communitySubmitterDisplayName() {
+    const metadata = currentUser?.user_metadata || {};
+    const email = String(currentUser?.email || '').trim();
+    const candidate = metadata.display_name || metadata.displayName || metadata.username
+      || metadata.user_name || metadata.preferred_username || metadata.full_name
+      || metadata.name || email.split('@')[0] || 'Community member';
+    return String(candidate).trim().slice(0,48) || 'Community member';
+  }
+  window.__rnCommunityMatchupsApi = {
+    isConfigured: () => !!(hasConfig() && sb),
+    currentUserId: () => String(currentUser?.id || ''),
+    load: async kind => {
+      if (!sb) return {data:null,error:{message:'Connect a Supabase project to browse the public community directory.'}};
+      return await sb.from('community_matchups')
+        .select('id,owner_id,content_type,source_id,payload,submitted_by_name,created_at,updated_at')
+        .eq('content_type',kind)
+        .order('created_at',{ascending:false})
+        .limit(300);
+    },
+    publish: async (kind, record) => {
+      if (!requireAccount('submit to the community')) {
+        return {data:null,error:{message:'Sign in is required to submit to the community.'}};
+      }
+      if (!['synergy','counter_tip'].includes(kind) || !record?.id) {
+        return {data:null,error:{message:'The notebook entry is missing a valid record ID or content type.'}};
+      }
+      const payload = JSON.parse(JSON.stringify(record));
+      ['votes','myVote','myVoteDirection','importedFromCommunity','communitySourceId',
+        'communitySubmitterName'].forEach(key => { delete payload[key]; });
+      const row = {
+        owner_id:currentUser.id,
+        content_type:kind,
+        source_id:String(record.id),
+        payload,
+        submitted_by_name:communitySubmitterDisplayName(),
+        updated_at:new Date().toISOString()
+      };
+      return await sb.from('community_matchups')
+        .upsert(row,{onConflict:'owner_id,content_type,source_id'})
+        .select('id,owner_id,content_type,source_id,payload,submitted_by_name,created_at,updated_at')
+        .single();
+    },
+    voteSummary: (kind,id) => ({
+      count:Number(knownVotes.get(voteKey(kind,id)) || 0),
+      direction:Number(myVoteDirections.get(voteKey(kind,id)) || 0)
+    }),
+    vote: async (kind,id) => {
+      if (!requireAccount('upvote a community entry')) return false;
+      await toggleCommunityVote(kind,id,1);
+      return true;
+    },
+    refreshVotes: async () => await refreshCommunityVotes(false)
+  };
+
   // Replace browser-local counters with account-backed directional community votes.
   window.voteItem = async function(kind, id) {
     const list = kind === 'counter' ? state.counterTips : state.combos;
@@ -1085,6 +1141,9 @@
       .subscribe();
     groupChannel = sb.channel('rivalsnotebook:community-groups')
       .on('postgres_changes',{event:'*',schema:'public',table:'community_groups'},()=>{ if (groupView==='community') loadCommunityGroups(); })
+      .subscribe();
+    matchupChannel = sb.channel('rivalsnotebook:community-matchups')
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_matchups'},()=>window.dispatchEvent(new CustomEvent('rn-community-matchups-changed')))
       .subscribe();
   }
 
