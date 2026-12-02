@@ -1,8 +1,8 @@
-/* RIVALSNOTEBOOK v13.89: shared identity and streamlined My Notebook controls. */
+/* RIVALSNOTEBOOK v13.90: canonical Community comment thread binding and legacy record matching. */
 (() => {
   'use strict';
-  if (window.__rnV1389NativeNotebookTabsLoaded) return;
-  window.__rnV1389NativeNotebookTabsLoaded = true;
+  if (window.__rnV1390NativeNotebookTabsLoaded) return;
+  window.__rnV1390NativeNotebookTabsLoaded = true;
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -134,17 +134,48 @@
       || String(record.id || '') === uniqueId
     ) || (mine && localRecords(kind).some(record => String(record.id || '') === String(row.source_id || '')));
   }
+  function identityText(value) {
+    return String(value ?? '').trim().replace(/\s+/g,' ').toLocaleLowerCase();
+  }
+  function samePublishedContent(kind,record,row) {
+    const payload=row?.payload&&typeof row.payload==='object'?row.payload:{};
+    if(kind==='synergy') {
+      const localPair=[identityText(record?.a),identityText(record?.b)].sort().join('|||');
+      const publicPair=[identityText(payload.a),identityText(payload.b)].sort().join('|||');
+      return !!(identityText(record?.a)&&identityText(record?.b))
+        && localPair===publicPair
+        && identityText(record?.reason)===identityText(payload.reason);
+    }
+    return identityText(record?.hero)===identityText(payload.hero)
+      && identityText(record?.against)===identityText(payload.against)
+      && identityText(record?.tier)===identityText(payload.tier)
+      && identityText(record?.reason)===identityText(payload.reason);
+  }
   function publishedRowForPrivateRecord(panel,recordId,record) {
     const id=String(record?.id||recordId||'');
     const prefix=panel.kind==='synergy'?'combo-community-':'tip-community-';
     const idCommunity=id.startsWith(prefix)?id.slice(prefix.length):'';
     const sourceId=String(record?.communitySourceId||record?.communityMatchupId||idCommunity||'');
     const ownerId=communityApi.currentUserId();
-    return (panel.rows||[]).find(row =>
-      String(row.content_type||panel.kind)===String(panel.kind) &&
-      ((sourceId && String(row.id)===sourceId) ||
-       (ownerId && String(row.owner_id)===ownerId && String(row.source_id)===String(recordId)))
-    ) || null;
+    const rows=(panel.rows||[]).filter(row=>String(row.content_type||panel.kind)===String(panel.kind));
+    const direct=rows.find(row =>
+      (sourceId && String(row.id)===sourceId) ||
+      (ownerId && String(row.owner_id)===ownerId && String(row.source_id)===String(recordId))
+    );
+    if(direct)return direct;
+    // Legacy local copies may not retain the Community UUID. Only link an
+    // exact content match from this same account when the match is unique.
+    if(!ownerId||!record)return null;
+    const matches=rows.filter(row=>
+      String(row.owner_id)===ownerId && samePublishedContent(panel.kind,record,row)
+    );
+    if(matches.length!==1)return null;
+    const match=matches[0];
+    record.communityMatchupId=String(match.id);
+    record.communitySourceId=String(match.id);
+    record.communityThreadKey='community-matchup:'+String(match.id);
+    window.persist?.();
+    return match;
   }
   function bindCommunityThread(card,row) {
     if(!card||!row?.id)return;
@@ -158,6 +189,8 @@
     if(panel) {
       panel.setAttribute('data-community-comment-panel',key);
       panel.setAttribute('data-comment-thread',key);
+      const form=panel.querySelector('[data-community-comment-form]');
+      if(form)form.setAttribute('data-comment-thread',key);
     }
   }
   function moveSynergySubmitter(card,actionHost,record,row) {
@@ -535,9 +568,9 @@
     }
   }
   function installStyles() {
-    if ($('rn-v1389-native-notebook-styles')) return;
+    if ($('rn-v1390-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1389-native-notebook-styles';
+    style.id = 'rn-v1390-native-notebook-styles';
     style.textContent =
       '.rn-notebook-inline-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
@@ -563,12 +596,12 @@
   }
   function wrapRenderer(name,kind) {
     const original = window[name];
-    if (typeof original !== 'function' || original.__rnV1389NativeNotebook) return;
+    if (typeof original !== 'function' || original.__rnV1390NativeNotebook) return;
     const wrapped = function() {
       const panel = ensureMount(kind);
       if (panel) renderPanel(panel);
     };
-    wrapped.__rnV1389NativeNotebook = true;
+    wrapped.__rnV1390NativeNotebook = true;
     wrapped.__rnNativeOriginal = original;
     window[name] = wrapped;
   }
@@ -578,8 +611,8 @@
     if (!$('counterResults') || !$('comboResults')) return false;
     ['counter_tip','synergy'].forEach(kind => {
       const panel = ensureMount(kind);
-      if (panel && !panel.mount.__rnV1389ClickHandler) {
-        panel.mount.__rnV1389ClickHandler = true;
+      if (panel && !panel.mount.__rnV1390ClickHandler) {
+        panel.mount.__rnV1390ClickHandler = true;
         panel.mount.addEventListener('click',event => handleAction(event,panel),true);
       }
     });
@@ -595,13 +628,13 @@
   boot();
 
   const priorRender = window.render;
-  if (typeof priorRender === 'function' && !priorRender.__rnV1389NativeNotebookRender) {
+  if (typeof priorRender === 'function' && !priorRender.__rnV1390NativeNotebookRender) {
     const wrapped = function() {
       const result = priorRender.apply(this,arguments);
       renderAll();
       return result;
     };
-    wrapped.__rnV1389NativeNotebookRender = true;
+    wrapped.__rnV1390NativeNotebookRender = true;
     window.render = wrapped;
   }
   window.addEventListener('rn-account-state-changed',() => {
