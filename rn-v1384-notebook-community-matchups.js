@@ -126,7 +126,7 @@
   function privateRows(kind) {
     return localRecords(kind)
       .filter(record => String(record.source || '') !== 'Player-submitted mechanics tip')
-      .filter(record => !/^rn-v135-c\\d+$/i.test(String(record.id || '')))
+      .filter(record => !/^rn-v135-c\d+$/i.test(String(record.id || '')))
       .filter(record => !isBundledDefaultRecord(record,kind))
       .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
       .filter(record => kind === 'counter_tip' || importedFilters[kind] || !record.importedFromCommunity)
