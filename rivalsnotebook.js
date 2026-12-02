@@ -289,7 +289,7 @@
     next.combos = (Array.isArray(next.combos) ? next.combos : []).filter(record => {
       const id = String(record?.id || '');
       const source = String(record?.source || '').trim().toLowerCase();
-      return /^r11-b\\d+$/.test(id)
+      return /^r11-b\d+$/.test(id)
         && (record?.official === true || record?.official === 'true')
         && source === 'marvel rivals official team-up page';
     });
