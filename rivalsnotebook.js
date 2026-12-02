@@ -18,6 +18,7 @@
   let notebookTimer = null;
   let workspaceSaveQueue = Promise.resolve();
   let workspaceSaveRevision = 0;
+  let workspaceMutationRevision = 0;
   let applyingRemote = false;
   let activeNotebook = null;
   let notebookChannel = null;
@@ -250,7 +251,7 @@
   function workspaceSnapshot() {
     const playbook = window.__rnGetPlaybookPersistSnapshot?.() || {};
     return {
-      schemaVersion: 1,
+      schemaVersion: 1, syncRevision:workspaceMutationRevision,
       enemy: safeClone(state.enemy || []), ally: safeClone(state.ally || []),
       counterTips: safeClone(state.counterTips || []), combos: safeClone(state.combos || []),
       groups: safeClone(state.groups || []), groupRules: safeClone(state.groupRules || []),
@@ -275,6 +276,7 @@
     if (!data || typeof data !== 'object') return;
     applyingRemote = true;
     try {
+      if (Number.isFinite(Number(data.syncRevision))) workspaceMutationRevision=Number(data.syncRevision)||0;
       if (Array.isArray(data.enemy)) state.enemy = data.enemy.filter(n => HEROES.some(h => h.name === n));
       if (Array.isArray(data.ally)) state.ally = data.ally.filter(n => HEROES.some(h => h.name === n));
       if (Array.isArray(data.counterTips)) state.counterTips = window.rnMergeBuiltInRecords(DEFAULT_COUNTER_TIPS, data.counterTips, normalizeTips);
@@ -299,7 +301,7 @@
   }
   function emptyWorkspaceSnapshot() {
     return {
-      schemaVersion: 1, enemy: [], ally: [], counterTips: safeClone(DEFAULT_COUNTER_TIPS), combos: safeClone(DEFAULT_COMBOS),
+      schemaVersion: 1, syncRevision:0, enemy: [], ally: [], counterTips: safeClone(DEFAULT_COUNTER_TIPS), combos: safeClone(DEFAULT_COMBOS),
       groups: [], groupRules: [], comboRules: [], plays: [], activePlayId: null, playName: 'Untitled Play', playItems: [], pendingPocketLink: null
     };
   }
@@ -393,10 +395,17 @@
 
     const savedPendingImport = readPendingLocalImport(userId);
     if (data?.data && Object.keys(data.data).length) {
-      const backupIsNewer = !!(
+      const localRevision=Number(localBackup?.data?.syncRevision)||0;
+      const cloudRevision=Number(data?.data?.syncRevision)||0;
+      const hasRevisionMarker=!!(localBackup?.data&&Object.prototype.hasOwnProperty.call(localBackup.data,'syncRevision'));
+      const backupIsNewer=!!(
         localBackup?.data &&
-        localBackup.modifiedAt &&
-        Date.parse(localBackup.modifiedAt) > Date.parse(data.updated_at || '1970-01-01T00:00:00Z')
+        (hasRevisionMarker
+          ? (localRevision>cloudRevision ||
+             (localRevision===cloudRevision && localBackup.modifiedAt &&
+              Date.parse(localBackup.modifiedAt)>Date.parse(data.updated_at||'1970-01-01T00:00:00Z')))
+          : (localBackup.modifiedAt &&
+             Date.parse(localBackup.modifiedAt)>Date.parse(data.updated_at||'1970-01-01T00:00:00Z')))
       );
       if (backupIsNewer) {
         pendingLocalImport = null;
@@ -1183,6 +1192,7 @@
     window.persist = function() {
       originalPersist();
       if (!applyingRemote) {
+        workspaceMutationRevision += 1;
         if (sb && currentUser) storeAccountBackup(currentUser.id, workspaceSnapshot());
         scheduleCloudSave();
       }
