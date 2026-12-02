@@ -1951,7 +1951,7 @@ initData();bindPlaybook();render();renderPlaybook();
     vSkill('ability','RMB','Hazardous Hijinks - Duelist','1057_105744'),
     vSkill('ability','E','Slice and Dice!','1057_105761'),
     vSkill('ability','E','Lock and Load!','1057_105762'),
-    vSkill('ability','SHIFT','Deadpool In Your Area - Duelist','1057_105751'),
+    vSkill('ability','E','Deadpool In Your Area - Duelist','1057_105751'),
     vSkill('ability','F','Upgrade!','1057_105711'),
     vSkill('mobility','SPACE','Bunny Hop','1057_105702'),
     vSkill('ultimate','Q','Skill Issue','1057_105771'),
@@ -3654,8 +3654,6 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
     board.appendChild(zoomControls);
     ['boardZoomOutBtn','boardZoomInBtn'].forEach(id=>{const button=$(id);button.addEventListener('pointerdown',e=>{e.stopPropagation();});button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setZoom(zoom+(id==='boardZoomInBtn'?ZOOM_STEP:-ZOOM_STEP));});});
     const zoomInput=$('boardZoomValue');if(zoomInput){zoomInput.addEventListener('pointerdown',e=>e.stopPropagation());zoomInput.addEventListener('click',e=>e.stopPropagation());zoomInput.addEventListener('change',()=>setZoom((Number(zoomInput.value)||100)/100));zoomInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();setZoom((Number(zoomInput.value)||100)/100);zoomInput.blur();}});}
-
-    });
   }
 
   const hideHeroBtn=$('hideHeroLabelsBtn');
@@ -7278,7 +7276,7 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
   if(roleFilters&&!enemyButton){
     enemyButton=document.createElement('button');
     enemyButton.type='button';enemyButton.id='rnEnemyPlacementToggle';enemyButton.textContent='E';
-    enemyButton.title='Enemy modifier: mark selected or clicked hero/skill icons as enemies, and place new icons as enemies';
+    enemyButton.title='Enemy modifier: new icons follow this mode; select an existing item and press E to change its side.';
     enemyButton.setAttribute('aria-label','Enemy modifier');
     roleFilters.appendChild(enemyButton);
   }
@@ -7309,7 +7307,7 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
       enemyMode=!enemyMode;
       localStorage.setItem('rnPlaybookEnemyMode',enemyMode?'1':'0');
       syncEnemyButton();
-      // If a hero or skill is already selected, E changes its side immediately.
+      // Pressing E is the explicit action that changes an already-selected hero or skill.
       applyEnemyModeToSelection();
       toast(enemyMode?'Enemy modifier enabled':'Enemy modifier disabled');
     });
