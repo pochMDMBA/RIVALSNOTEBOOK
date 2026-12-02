@@ -1135,7 +1135,7 @@
     const style = document.createElement('style');
     style.id = 'rn-v1400-synergy-corrections-styles';
     style.textContent =
-      '.rn-notebook-inline-head{box-sizing:border-box!important;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding-top:9px!important;border-top:1px solid rgba(235,242,248,.72)!important}' +
+      '.rn-notebook-inline-head{box-sizing:border-box!important;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding-top:0!important;border-top:0!important}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
       '.rn-notebook-tabs button{min-height:27px;padding:5px 9px;border:1px solid #536574;border-radius:5px;background:#202b35;color:#b8c6d1;font-size:8px;font-weight:900;letter-spacing:.045em;cursor:pointer}' +
       '.rn-notebook-tabs button.active{border-color:#d5b75d;background:#4a432e;color:#ffe9a4;box-shadow:inset 0 0 0 1px #e0c35b22}' +
