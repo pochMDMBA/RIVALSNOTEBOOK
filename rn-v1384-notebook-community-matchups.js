@@ -81,8 +81,37 @@
       ? String(record.a || '') + ' ' + String(record.b || '')
       : String(record.hero || '') + ' ' + String(record.against || '');
   }
+  const bundledDefaultMaps = {synergy:null,counter_tip:null};
+  function bundledDefaultMap(kind) {
+    if (bundledDefaultMaps[kind]) return bundledDefaultMaps[kind];
+    const defaults = kind === 'synergy' ? DEFAULT_COMBOS : DEFAULT_COUNTER_TIPS;
+    const normalizer = kind === 'synergy' ? normalizeCombos : normalizeTips;
+    const normalized = typeof window.rnMergeBuiltInRecords === 'function'
+      ? window.rnMergeBuiltInRecords(defaults, [], normalizer, [])
+      : normalizer(defaults);
+    bundledDefaultMaps[kind] = new Map((normalized || []).map(record => [String(record.id), record]));
+    return bundledDefaultMaps[kind];
+  }
+  function recordFingerprint(record) {
+    const copy = {...(record || {})};
+    delete copy.votes;
+    delete copy.myVote;
+    delete copy.myVoteDirection;
+    return JSON.stringify(Object.keys(copy).sort().map(key => [key, copy[key]]));
+  }
+  function isBundledDefaultRecord(record,kind) {
+    const base = bundledDefaultMap(kind).get(String(record?.id || ''));
+    return !!base && recordFingerprint(record) === recordFingerprint(base);
+  }
+  function isOfficialTeamUp(record) {
+    return !!record && (
+      record.official === true || record.official === 'true' ||
+      record.isOfficial === true || record.officialTeamUp === true
+    );
+  }
   function privateRows(kind) {
     return localRecords(kind)
+      .filter(record => !isBundledDefaultRecord(record,kind))
       .filter(record => isCustomRecord(record,kind))
       .filter(record => importedFilters[kind] || !record.importedFromCommunity)
       .filter(record => matchesSelectedHero(record,kind))
@@ -447,9 +476,14 @@
       groupRules:s.groupRules
     };
     const records = isCommunity ? rows.map(row => normalizeCommunityRecord(row,panel.kind)) : rows;
+    // Official in-game Team-Ups remain part of the global Synergies reference list
+    // in either notebook view. They are not private user-created submissions.
+    const officialTeamUps = panel.kind === 'synergy'
+      ? (saved.combos || []).filter(isOfficialTeamUp)
+      : [];
     try {
       if (panel.kind === 'synergy') {
-        s.combos = records;
+        s.combos = [...records.filter(record => !isOfficialTeamUp(record)), ...officialTeamUps];
         s.comboRules = [];
       } else {
         s.counterTips = records;
@@ -491,7 +525,7 @@
     const mount = mountFor(kind);
     if (!mount) return null;
     const panel = panels[kind] || (panels[kind] = {
-      kind, mount, view:'mine', rows:[], loading:false, error:'', loadToken:0, bar:null, header:null
+      kind, mount, view:'community', rows:[], loading:false, error:'', loadToken:0, bar:null, header:null
     });
     panel.mount = mount;
     if (!panel.header) panel.header = relatedHeader(mount);
@@ -501,8 +535,8 @@
       panel.bar.innerHTML =
         '<div class="rn-notebook-tabs" role="tablist" aria-label="' +
         (kind === 'synergy' ? 'Synergies' : 'Counterpicker') + ' views">' +
-        '<button type="button" class="active" data-rn-notebook-view="mine" role="tab" aria-selected="true">MY NOTEBOOK</button>' +
-        '<button type="button" data-rn-notebook-view="community" role="tab" aria-selected="false">' +
+        '<button type="button" data-rn-notebook-view="mine" role="tab" aria-selected="false">MY NOTEBOOK</button>' +
+        '<button type="button" class="active" data-rn-notebook-view="community" role="tab" aria-selected="true">' +
         (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>' +
         '<label class="rn-notebook-filter" data-rn-notebook-filter><input type="checkbox" data-rn-notebook-imported> <span>Include Imported from Community</span></label>';
       panel.bar.addEventListener('click',async event => {
@@ -576,7 +610,7 @@
     renderPanel(panel);
     if (!communityApi.isConfigured()) {
       panel.loading = false;
-      panel.error = 'Connect a Supabase project in SIGN IN to browse and vote in the public community.';
+      panel.error = 'Community features are temporarily unavailable. Please try again later.';
       renderPanel(panel);
       return;
     }
@@ -585,9 +619,8 @@
       if (panel.loadToken !== token) return;
       if (result?.error) {
         const detail = String(result.error.message || result.error);
-        panel.error = /community_matchups|schema cache|does not exist|PGRST205/i.test(detail)
-          ? 'The community matchup table is not set up yet. Run supabase/migrations/20261202_community_matchups.sql in the connected Supabase project, then refresh.'
-          : 'Could not load community entries: ' + detail;
+        console.warn('[RIVALSNOTEBOOK] Community submissions could not be loaded:', detail);
+        panel.error = 'Community submissions are temporarily unavailable. Please refresh and try again.';
         panel.rows = [];
       } else {
         panel.rows = Array.isArray(result?.data) ? result.data : [];
@@ -595,8 +628,9 @@
       }
     } catch (error) {
       if (panel.loadToken !== token) return;
+      console.warn('[RIVALSNOTEBOOK] Community loading failed:', error);
       panel.rows = [];
-      panel.error = 'Could not load community entries: ' + String(error?.message || error);
+      panel.error = 'Community submissions are temporarily unavailable. Please refresh and try again.';
     }
     panel.loading = false;
     renderPanel(panel);
