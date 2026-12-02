@@ -717,23 +717,25 @@
   function renderPanel(panel) {
     const {kind,mount,bar,header,view} = panel;
     const selected = hasSelectedHero(kind);
-    if (!selected) {
-      mount.hidden = true;
-      mount.style.display = 'none';
-      mount.innerHTML = '';
-      bar.hidden = true;
-      bar.style.display = 'none';
-      if (header) header.style.display = 'none';
-      return;
-    }
+
+    // Keep recommendation headings, filters, add actions and notebook tabs visible
+    // even when the user has cleared the relevant hero lineup.
     mount.hidden = false;
     mount.style.display = '';
     bar.hidden = false;
     bar.style.display = '';
     if (header) header.style.display = '';
+    updateTabBar(panel);
+
+    if (!selected) {
+      mount.innerHTML = kind === 'synergy'
+        ? '<div class="empty-state"><strong>Select an allied hero to begin.</strong><br>Choose an allied hero to see matching saved and Community synergies.</div>'
+        : '<div class="empty-state"><strong>Select an enemy hero to begin.</strong><br>Choose an enemy hero to see matching saved and Community counter picks.</div>';
+      return;
+    }
+
     // The existing toolbar controls duplicate these tab actions and stay out of the way.
     document.querySelectorAll('.rn-include-group-rules,#synergyCount').forEach(node => { node.style.display = 'none'; });
-    updateTabBar(panel);
     if (view === 'mine') {
       const rows = privateRows(kind);
       renderUsingNativeCards(panel,rows,false);
