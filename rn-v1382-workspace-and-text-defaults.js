@@ -9,6 +9,7 @@
   const DEFAULTS_MARKER = 'rnV1382TextDefaultsApplied';
   let captureBusy = false;
   let restoreQueued = false;
+  let pendingSaveAsOrigin = null;
 
   const clone = value => {
     try { return JSON.parse(JSON.stringify(value ?? null)); }
@@ -55,6 +56,10 @@
 
       const ctx = context();
       if (!ctx) return false;
+      if (pendingSaveAsOrigin && pendingSaveAsOrigin.key !== ctx.key) {
+        removeDraftKey(pendingSaveAsOrigin.key);
+        pendingSaveAsOrigin = null;
+      }
       const payload = {
         version: 1,
         owner: ctx.owner,
@@ -149,6 +154,21 @@
   }
 
   function installWorkingBoardSession() {
+    // Save As is confirmed asynchronously. Only queue the old-context cleanup after
+    // the user confirms, then clear it when the Save As handler persists its new play.
+    const originalDialog = window.__rnOpenPlayDialog;
+    if (typeof originalDialog === 'function' && !originalDialog.__rnV1382SaveAsTracked) {
+      const wrappedDialog = async function (config = {}) {
+        const saveAsOrigin = config?.title === 'Save as a new play' ? context() : null;
+        const answer = await originalDialog.apply(this, arguments);
+        if (saveAsOrigin && answer?.ok) pendingSaveAsOrigin = saveAsOrigin;
+        return answer;
+      };
+      wrappedDialog.__rnV1382SaveAsTracked = true;
+      wrappedDialog.__rnV1382Original = originalDialog;
+      window.__rnOpenPlayDialog = wrappedDialog;
+    }
+
     const originalPersist = window.persist;
     if (typeof originalPersist === 'function' && !originalPersist.__rnV1382WorkingDraft) {
       const wrappedPersist = function (...args) {
@@ -196,7 +216,7 @@
     const eventContexts = new WeakMap();
     document.addEventListener('click', event => {
       const target = event.target instanceof Element ? event.target : null;
-      const button = target?.closest?.('#savePlayBtn,#rnSaveAsPlayBtn,#loadPlayBtn,#newPlayBtn,#deletePlayBtn');
+      const button = target?.closest?.('#savePlayBtn,#loadPlayBtn,#newPlayBtn,#deletePlayBtn');
       if (!button) return;
       eventContexts.set(event, {
         buttonId: button.id,
@@ -215,7 +235,7 @@
         setTimeout(() => {
           const current = getState();
           if (!current) return;
-          if (action.buttonId === 'savePlayBtn' || action.buttonId === 'rnSaveAsPlayBtn') {
+          if (action.buttonId === 'savePlayBtn') {
             clearContext(action.before);
             clearContext(context());
             return;
@@ -326,7 +346,11 @@
         if (type === 'text') {
           const defaults = window.__rnGetTextStyleDefaults?.() || {};
           if (options.fillColor == null) options.fillColor = defaults.fillColor || '#000000';
-          if (options.fillOpacity == null) options.fillOpacity = Number.isFinite(Number(defaults.fillOpacity)) ? Number(defaults.fillOpacity) : 0.3;
+          const defaultFillOpacity = Number.isFinite(Number(defaults.fillOpacity)) ? Number(defaults.fillOpacity) : 0.3;
+          // The legacy inline text creator explicitly passes 0.94 as its old default.
+          if (options.fillOpacity == null || (Math.abs(Number(options.fillOpacity) - 0.94) < 0.0001 && Math.abs(defaultFillOpacity - 0.94) > 0.0001)) {
+            options.fillOpacity = defaultFillOpacity;
+          }
           if (options.borderColor == null) options.borderColor = defaults.borderColor || '#000000';
           if (options.textColor == null) options.textColor = defaults.textColor || '#ffffff';
           if (options.noFill == null) options.noFill = defaults.noFill === true;
@@ -340,6 +364,59 @@
       wrapped.__rnV1382TextDefaults = true;
       wrapped.__rnV1382Original = originalNew;
       window.newBoardItem = wrapped;
+    }
+
+    const applyEditorAppearance = editor => {
+      const current = getState();
+      const item = window.__rnActiveTextItem ||
+        (current?.playItems || []).find(candidate => candidate.type === 'text' &&
+          String(candidate.id) === String(current.selectedBoardItem || ''));
+      if (!editor?.isConnected || item?.type !== 'text') return editor;
+
+      const defaults = window.__rnGetTextStyleDefaults?.() || {};
+      const hex = value => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : '#000000';
+      const rgba = (value, alpha) => {
+        const color = hex(value);
+        const number = parseInt(color.slice(1), 16);
+        const opacity = Math.max(0, Math.min(1, Number(alpha)));
+        return 'rgba(' + ((number >> 16) & 255) + ',' + ((number >> 8) & 255) + ',' + (number & 255) + ',' + opacity + ')';
+      };
+      const fillColor = item.fillColor || defaults.fillColor || '#000000';
+      const fillOpacity = item.fillOpacity == null
+        ? (Number(defaults.fillOpacity) || 0.3)
+        : Number(item.fillOpacity);
+      const borderColor = item.borderColor || defaults.borderColor || '#000000';
+      const textColor = item.textColor || defaults.textColor || '#ffffff';
+      editor.classList.toggle('rn-text-no-fill', !!item.noFill);
+      editor.classList.toggle('rn-text-no-border', !!item.noBorder);
+      editor.style.backgroundColor = item.noFill ? 'transparent' : rgba(fillColor, fillOpacity);
+      editor.style.border = item.noBorder ? 'none' :
+        Math.max(0.5, Math.min(8, Number(item.borderWidth) || 1)) + 'px solid ' +
+        rgba(borderColor, item.borderOpacity == null ? 1 : Number(item.borderOpacity));
+      editor.style.color = textColor;
+      editor.style.fontSize = String(Number(item.fontSize) || Number(defaults.fontSize) || 20) + 'px';
+      editor.style.textAlign = item.textAlign || defaults.textAlign || 'center';
+      return editor;
+    };
+
+    const originalShowEditor = window.__rnShowInlineTextEditor;
+    if (typeof originalShowEditor === 'function' && !originalShowEditor.__rnV1382TextDefaults) {
+      const wrappedShowEditor = function () {
+        return applyEditorAppearance(originalShowEditor.apply(this, arguments));
+      };
+      wrappedShowEditor.__rnV1382TextDefaults = true;
+      wrappedShowEditor.__rnV1382Original = originalShowEditor;
+      window.__rnShowInlineTextEditor = wrappedShowEditor;
+    }
+
+    const originalEditEditor = window.__rnEditBoardTextItem;
+    if (typeof originalEditEditor === 'function' && !originalEditEditor.__rnV1382TextDefaults) {
+      const wrappedEditEditor = function () {
+        return applyEditorAppearance(originalEditEditor.apply(this, arguments));
+      };
+      wrappedEditEditor.__rnV1382TextDefaults = true;
+      wrappedEditEditor.__rnV1382Original = originalEditEditor;
+      window.__rnEditBoardTextItem = wrappedEditEditor;
     }
   }
 
