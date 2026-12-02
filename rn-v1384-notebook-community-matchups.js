@@ -545,7 +545,10 @@
   function renderPrivateSynergyGroups(panel,privateRecords,officialRecords,cardRenderer) {
     const records = [...privateRecords,...officialRecords];
     if (!records.length) {
-      return '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
+      return window.rnEmptyRecommendationColumns?.(
+        'synergy',
+        'Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.'
+      ) || '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
     }
     if (typeof cardRenderer !== 'function') {
       return '<div class="empty-state">The original Synergy card renderer is not available. Refresh the page.</div>';
@@ -955,9 +958,11 @@
     updateTabBar(panel);
 
     if (!selected) {
-      mount.innerHTML = kind === 'synergy'
-        ? '<div class="empty-state"><strong>Select an allied hero to begin.</strong><br>Choose an allied hero to see matching saved and Community synergies.</div>'
-        : '<div class="empty-state"><strong>Select an enemy hero to begin.</strong><br>Choose an enemy hero to see matching saved and Community counter picks.</div>';
+      const message = kind === 'synergy'
+        ? '<strong>Select an allied hero to begin.</strong><br>Choose an allied hero to see matching saved and Community synergies.'
+        : '<strong>Select an enemy hero to begin.</strong><br>Choose an enemy hero to see matching saved and Community counter picks.';
+      mount.innerHTML = window.rnEmptyRecommendationColumns?.(kind,message)
+        || '<div class="empty-state">' + message + '</div>';
       return;
     }
 
@@ -969,17 +974,21 @@
       return;
     }
     if (panel.loading) {
-      mount.innerHTML = '<div class="empty-state">Loading public community entries…</div>';
+      mount.innerHTML = window.rnEmptyRecommendationColumns?.(kind,'Loading public community entries…')
+        || '<div class="empty-state">Loading public community entries…</div>';
       return;
     }
     if (panel.error) {
-      mount.innerHTML = '<div class="empty-state">' + esc(panel.error) + '</div>';
+      mount.innerHTML = window.rnEmptyRecommendationColumns?.(kind,esc(panel.error))
+        || '<div class="empty-state">' + esc(panel.error) + '</div>';
       return;
     }
     const rows = communityRows(panel);
     if (!rows.length) {
-      mount.innerHTML = '<div class="empty-state">No community entries match the selected hero' +
-        (kind === 'synergy' ? ' lineup.' : ' matchup.') + '</div>';
+      const message = 'No community entries match the selected hero' +
+        (kind === 'synergy' ? ' lineup.' : ' matchup.');
+      mount.innerHTML = window.rnEmptyRecommendationColumns?.(kind,message)
+        || '<div class="empty-state">' + message + '</div>';
       return;
     }
     renderUsingNativeCards(panel,rows,true);
@@ -1126,7 +1135,7 @@
     const style = document.createElement('style');
     style.id = 'rn-v1400-synergy-corrections-styles';
     style.textContent =
-      '.rn-notebook-inline-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}' +
+      '.rn-notebook-inline-head{box-sizing:border-box!important;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding-top:9px!important;border-top:1px solid rgba(235,242,248,.72)!important}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
       '.rn-notebook-tabs button{min-height:27px;padding:5px 9px;border:1px solid #536574;border-radius:5px;background:#202b35;color:#b8c6d1;font-size:8px;font-weight:900;letter-spacing:.045em;cursor:pointer}' +
       '.rn-notebook-tabs button.active{border-color:#d5b75d;background:#4a432e;color:#ffe9a4;box-shadow:inset 0 0 0 1px #e0c35b22}' +
