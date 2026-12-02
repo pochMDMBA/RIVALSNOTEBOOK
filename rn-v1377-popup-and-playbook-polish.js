@@ -197,5 +197,14 @@
   script.src = './rn-v1379-requested-fixes.js?v=1379';
   script.async = false;
   script.onerror = () => console.error('RIVALSNOTEBOOK v13.79 requested fixes could not be loaded.');
+  script.addEventListener('load', () => {
+    if (window.__rnV1380RequestedFixesLoader) return;
+    window.__rnV1380RequestedFixesLoader = true;
+    const latest = document.createElement('script');
+    latest.src = './rn-v1380-requested-fixes.js?v=1380';
+    latest.async = false;
+    latest.onerror = () => console.error('RIVALSNOTEBOOK v13.80 requested fixes could not be loaded.');
+    document.head.appendChild(latest);
+  }, {once:true});
   document.head.appendChild(script);
 })();
