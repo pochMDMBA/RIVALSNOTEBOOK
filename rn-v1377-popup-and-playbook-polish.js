@@ -189,7 +189,7 @@
   }
 })();
 
-/* Load the v13.79 logo-only bounds and Group picker selection fixes last. */
+/* Load the v13.79 group picker, v13.80 circular logos, and v13.81 selection-mode fixes last. */
 (() => {
   if (window.__rnV1379RequestedFixesLoader) return;
   window.__rnV1379RequestedFixesLoader = true;
