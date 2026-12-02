@@ -890,26 +890,22 @@
         .select('id,thread_key,author_name,body,created_at')
         .in('thread_key',keys)
         .order('created_at',{ascending:true})
-        .limit(300);
+        .limit(500);
       if(result.error)return result;
-      let ownedIds=new Set();
-      if(currentUser&&keys.length){
-        const batched=await sb.rpc('my_community_matchup_comment_ids',{p_thread_keys:keys});
-        if(!batched.error){
-          (batched.data||[]).forEach(row=>ownedIds.add(String(row.comment_id||row.id||'')));
-        }else{
-          // Compatibility with the original single-thread ownership RPC.
-          const ownership=await Promise.all(keys.map(key=>sb.rpc('my_community_matchup_comment_ids',{p_thread_key:key})));
-          ownership.forEach(item=>{
-            if(item.error){console.warn('[RIVALSNOTEBOOK] Comment ownership lookup:',item.error);return;}
-            (item.data||[]).forEach(row=>ownedIds.add(String(row.comment_id||row.id||'')));
-          });
-        }
+      return {data:(result.data||[]).map(row=>({...row,can_delete:false})),error:null};
+    },
+    loadOwnedIds: async threadKeys => {
+      ensureCommunityCommentsRealtime();
+      if(!sb)return {data:null,error:{message:'Connect a Supabase project to check comment ownership.'}};
+      if(!currentUser)return {data:[],error:null};
+      const keys=[...new Set((threadKeys||[]).map(value=>String(value||'').trim()).filter(Boolean))];
+      if(!keys.length)return {data:[],error:null};
+      let result=await sb.rpc('my_community_matchup_comment_ids',{p_thread_keys:keys});
+      if(result.error&&keys.length===1){
+        result=await sb.rpc('my_community_matchup_comment_ids',{p_thread_key:keys[0]});
       }
-      return {
-        data:(result.data||[]).map(row=>({...row,can_delete:ownedIds.has(String(row.id))})),
-        error:null
-      };
+      if(result.error)return {data:null,error:result.error};
+      return {data:(result.data||[]).map(row=>String(row.comment_id||row.id||'')),error:null};
     },
     loadCounts: async threadKeys => {
       ensureCommunityCommentsRealtime();
@@ -933,18 +929,22 @@
       const thread=String(threadKey||'').trim().slice(0,500);
       const message=String(body||'').trim().slice(0,500);
       if(!thread||!message)return {data:null,error:{message:'Write a comment before posting.'}};
-      return await sb.from('community_matchup_comments').insert({
+      const result=await sb.from('community_matchup_comments').insert({
         thread_key:thread,owner_id:currentUser.id,
         author_name:communitySubmitterDisplayName(),body:message
       }).select('id,thread_key,author_name,body,created_at').single();
+      if(!result.error)window.dispatchEvent(new Event('rn-community-comments-changed'));
+      return result;
     },
     remove: async commentId => {
       ensureCommunityCommentsRealtime();
       if(!requireAccount('delete your comment'))return {data:null,error:{message:'Sign in is required to delete a comment.'}};
       const id=String(commentId||'').trim();
       if(!id)return {data:null,error:{message:'The comment ID is missing.'}};
-      return await sb.from('community_matchup_comments').delete()
+      const result=await sb.from('community_matchup_comments').delete()
         .eq('id',id).select('id').maybeSingle();
+      if(!result.error&&result.data?.id)window.dispatchEvent(new Event('rn-community-comments-changed'));
+      return result;
     }
   };
 
