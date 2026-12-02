@@ -4,12 +4,12 @@ The message `Could not find the table 'public.community_groups' in the schema ca
 
 ## Step 1: Identify the correct Supabase project
 
-1. Open the RIVALSNOTEBOOK project files in GitHub.
-2. Open `config.js`. The two values are intentionally blank until the project owner configures them.
-3. Set `supabaseUrl` to the Supabase project URL. It looks like `https://YOUR_PROJECT_REF.supabase.co`.
-4. Set `supabaseAnonKey` to that project's publishable key (or legacy anon key).
-5. Open the Supabase Dashboard and select the project with that same project reference.
-6. Commit the configured `config.js` and allow Vercel to redeploy. The in-app **Connect Supabase Project** panel is hidden in v13.38, so configure the client here instead.
+1. Open the deployed RIVALSNOTEBOOK website and select **SIGN IN**.
+2. In the account window, open **CONNECT SUPABASE PROJECT**. When no project is configured, v13.96 automatically opens and scrolls to these settings when you select **CREATE ACCOUNT** or **SIGN IN**.
+3. In the Supabase Dashboard, select the project you want RIVALSNOTEBOOK to use and copy its Project URL and publishable key (or legacy anon key).
+4. Paste the Project URL into **PROJECT URL** and the publishable/anon key into **PUBLISHABLE / ANON KEY**. These are project connection details, separate from the email, display name and password used to register an individual RIVALSNOTEBOOK account.
+5. Select **SAVE CONNECTION**. The app stores these public client settings in this browser and reloads. Return to **SIGN IN → CREATE ACCOUNT** to register.
+6. To configure every visitor's browser through the deployment instead, place the same Project URL and publishable/anon key in `config.js` and redeploy. The repository copy is intentionally blank by default.
 
 Never put the Supabase `service_role` key in `config.js`, HTML, JavaScript or any browser-visible file.
 
