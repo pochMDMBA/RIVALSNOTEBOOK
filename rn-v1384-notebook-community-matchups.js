@@ -548,8 +548,6 @@
       '.rn-notebook-inline-action{display:inline-flex;align-items:center;justify-content:center;min-height:24px;margin:2px 3px 2px 0;padding:4px 7px;border:1px solid #657887;border-radius:5px;background:#304451;color:#e4edf3;font-size:7px;font-weight:950;letter-spacing:.035em;line-height:1.2;cursor:pointer;white-space:normal}' +
       '.rn-notebook-inline-action:disabled{opacity:.55;cursor:default}' +
       '.rn-notebook-inline-action.rn-notebook-submit,.rn-notebook-inline-action.rn-notebook-import{border-color:#65aa90;background:#214b40;color:#d7fff0}' +
-      '.rn-notebook-inline-action.rn-notebook-upvote{border-color:#b69a4c;background:#51452a;color:#ffe7a0;border-radius:999px}' +
-      '.rn-notebook-inline-action.rn-notebook-upvote.voted{border-color:#77d6c5;background:#1d625b;color:#eafffb}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
       '.rn-notebook-inline-head[hidden]{display:none!important}' +
       '.rn-notebook-inline-action.rn-notebook-import.already-in-notebook{border-color:#7d927e;background:#35483d;color:#d5e6d6;opacity:.92}' +
