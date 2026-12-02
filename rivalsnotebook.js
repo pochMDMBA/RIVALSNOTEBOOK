@@ -1161,7 +1161,7 @@
                 v1367.onerror = () => console.error('RIVALSNOTEBOOK v13.67 requested updates could not be loaded.');
                 v1367.onload = () => {
                   const v1368 = document.createElement('script');
-                  v1368.src = './rn-v1368-requested-updates.js?v=1378';
+                  v1368.src = './rn-v1368-requested-updates.js?v=1383';
                   v1368.async = false;
                   v1368.onerror = () => console.error('RIVALSNOTEBOOK v13.68 requested updates could not be loaded.');
                   document.head.appendChild(v1368);
