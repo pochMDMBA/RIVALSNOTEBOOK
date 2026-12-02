@@ -1,8 +1,8 @@
-/* RIVALSNOTEBOOK v13.86: keep the native Synergy and Counterpicker cards; add notebook/community actions around them. */
+/* RIVALSNOTEBOOK v13.87: keep the native Synergy and Counterpicker cards; add notebook/community actions around them. */
 (() => {
   'use strict';
-  if (window.__rnV1386NativeNotebookTabsLoaded) return;
-  window.__rnV1386NativeNotebookTabsLoaded = true;
+  if (window.__rnV1387NativeNotebookTabsLoaded) return;
+  window.__rnV1387NativeNotebookTabsLoaded = true;
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -122,10 +122,39 @@
     button.textContent = label;
     return button;
   }
+  function importedLocalId(kind,rowId) {
+    return (kind === 'synergy' ? 'combo-community-' : 'tip-community-') + String(rowId);
+  }
   function alreadyImported(row,kind) {
     const mine = communityApi.currentUserId() === String(row.owner_id || '');
-    return localRecords(kind).some(record => String(record.communitySourceId || '') === String(row.id))
-      || (mine && localRecords(kind).some(record => String(record.id || '') === String(row.source_id || '')));
+    const uniqueId = importedLocalId(kind,row.id);
+    return localRecords(kind).some(record =>
+      String(record.communitySourceId || '') === String(row.id)
+      || String(record.id || '') === uniqueId
+    ) || (mine && localRecords(kind).some(record => String(record.id || '') === String(row.source_id || '')));
+  }
+  function moveSynergySubmitter(card,actionHost) {
+    const byline = card.querySelector('.rn-post-header .rn-post-byline');
+    if (!byline || !actionHost) return;
+    byline.classList.add('rn-notebook-synergy-submitter');
+    actionHost.insertAdjacentElement('afterend',byline);
+  }
+  function addToNotebookButton(row,kind) {
+    const imported = alreadyImported(row,kind);
+    const button = makeButton('import',row.id,'ADD TO MY NOTEBOOK','rn-notebook-import');
+    button.dataset.rnAlreadyImported = imported ? 'true' : 'false';
+    if (imported) {
+      button.classList.add('already-in-notebook');
+      button.title = 'Already in My Notebook. Click to see a reminder.';
+    }
+    return button;
+  }
+  function communityVoteButton(row,kind) {
+    const vote = communityApi.voteSummary(kind,row.id);
+    const button = makeButton('vote',row.id,'▲ ' + Math.max(0,Math.trunc(Number(vote.count)||0)) + ' UPVOTES','rn-notebook-upvote');
+    button.setAttribute('aria-pressed',String(Number(vote.direction) === 1));
+    if (Number(vote.direction) === 1) button.classList.add('voted');
+    return button;
   }
   function decorateSynergyCards(panel,rows,isCommunity) {
     const mount = panel.mount;
@@ -134,23 +163,55 @@
       const idButton = card.querySelector('[data-edit-combo],[data-vote-combo]');
       const id = idButton?.dataset.editCombo || idButton?.dataset.voteCombo || '';
       const actionHost = card.querySelector('.rn-post-actions');
-      if (!id || !actionHost || actionHost.querySelector('[data-rn-action="submit"],[data-rn-action="import"]')) return;
+      if (!id || !actionHost) return;
+      moveSynergySubmitter(card,actionHost);
       if (!isCommunity) {
-        actionHost.appendChild(makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit'));
+        if (actionHost.querySelector('[data-rn-action="submit"]')) return;
+        const submitButton = makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+        const editButton = actionHost.querySelector('[data-edit-combo]');
+        if (editButton) editButton.insertAdjacentElement('afterend',submitButton);
+        else actionHost.appendChild(submitButton);
         return;
       }
       const row = rowById.get(id);
-      if (!row) return;
+      if (!row || actionHost.querySelector('[data-rn-action="import"]')) return;
       card.querySelectorAll('[data-vote-combo],[data-edit-combo],[data-edit-combo-rule]').forEach(button => button.remove());
-      const vote = communityApi.voteSummary(panel.kind,row.id);
-      const voteButton = makeButton('vote',row.id,'▲ ' + Math.max(0,Math.trunc(Number(vote.count)||0)) + ' UPVOTES','rn-notebook-upvote');
-      voteButton.setAttribute('aria-pressed',String(Number(vote.direction) === 1));
-      if (Number(vote.direction) === 1) voteButton.classList.add('voted');
-      actionHost.insertBefore(voteButton,actionHost.firstChild);
-      const imported = alreadyImported(row,panel.kind);
-      const importButton = makeButton('import',row.id,imported ? 'IN MY NOTEBOOK' : 'IMPORT TO NOTEBOOK','rn-notebook-import');
-      importButton.disabled = imported;
-      actionHost.appendChild(importButton);
+      actionHost.insertBefore(communityVoteButton(row,panel.kind),actionHost.firstChild);
+      actionHost.appendChild(addToNotebookButton(row,panel.kind));
+    });
+  }
+  function decorateCounterCards(panel,rows,isCommunity) {
+    const mount = panel.mount;
+    const rowById = new Map(rows.map(row => [String(row.id),row]));
+    mount.querySelectorAll('.counter-post,.pick-card.counter-suggestion').forEach(card => {
+      const postActions = card.querySelector('.rn-post-actions');
+      if (isCommunity && postActions) {
+        const legacyPostVote = postActions.querySelector('[data-vote-counter],[data-vote-groupcounter]');
+        const topId = legacyPostVote?.dataset.voteCounter || '';
+        const topRow = rowById.get(String(topId));
+        legacyPostVote?.remove();
+        if (topRow) postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
+      }
+
+      card.querySelectorAll('.reason').forEach(reason => {
+        const legacyVote = reason.querySelector('[data-vote-counter],[data-vote-groupcounter]');
+        const editButton = reason.querySelector('[data-edit-counter],[data-edit-generated-counter]');
+        const id = editButton?.dataset.editCounter || legacyVote?.dataset.voteCounter || '';
+        const row = rowById.get(String(id));
+        const host = reason.querySelector('.reason-bottom-actions') || reason;
+        if (isCommunity) {
+          reason.querySelectorAll('[data-vote-counter],[data-vote-groupcounter],[data-edit-counter],[data-edit-generated-counter]').forEach(button => button.remove());
+          if (!row || host.querySelector('[data-rn-action="import"]')) return;
+          if (legacyVote) host.appendChild(communityVoteButton(row,panel.kind));
+          host.appendChild(addToNotebookButton(row,panel.kind));
+          return;
+        }
+        if (!id || host.querySelector('[data-rn-action="submit"]')) return;
+        const submitButton = makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+        const currentEdit = host.querySelector('[data-edit-counter]');
+        if (currentEdit) currentEdit.insertAdjacentElement('afterend',submitButton);
+        else host.appendChild(submitButton);
+      });
     });
   }
   function decorateCounterCards(panel,rows,isCommunity) {
@@ -355,12 +416,11 @@
   function importCommunityRecord(panel,rowId) {
     const row = (panel.rows || []).find(item => String(item.id) === String(rowId));
     if (!row || !row.payload || typeof row.payload !== 'object') return;
-    if (alreadyImported(row,panel.kind)) { notify('This entry is already in your notebook.'); renderPanel(panel); return; }
+    if (alreadyImported(row,panel.kind)) { notify('Already in My Notebook.'); return; }
     const s = stateRef();
     if (!s) return;
     const copy = Object.assign({},row.payload);
-    copy.id = (panel.kind === 'synergy' ? 'combo-community-' : 'tip-community-')
-      + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8);
+    copy.id = importedLocalId(panel.kind,row.id);
     copy.importedFromCommunity = true;
     copy.communitySourceId = String(row.id);
     copy.communitySubmitterName = String(row.submitted_by_name || 'Community member');
@@ -377,7 +437,7 @@
     window.persist?.();
     window.render?.();
     renderPanel(panel);
-    notify('Imported to My Notebook. Enable Include Imported from Community to display it.');
+    notify('Added to My Notebook. Enable Include Imported from Community to display it.');
   }
   async function submitPrivateRecord(panel,id,button) {
     const record = findPrivateRecord(panel.kind,id);
@@ -419,9 +479,9 @@
     }
   }
   function installStyles() {
-    if ($('rn-v1386-native-notebook-styles')) return;
+    if ($('rn-v1387-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1386-native-notebook-styles';
+    style.id = 'rn-v1387-native-notebook-styles';
     style.textContent =
       '.rn-notebook-inline-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
@@ -435,28 +495,34 @@
       '.rn-notebook-inline-action.rn-notebook-upvote{border-color:#b69a4c;background:#51452a;color:#ffe7a0;border-radius:999px}' +
       '.rn-notebook-inline-action.rn-notebook-upvote.voted{border-color:#77d6c5;background:#1d625b;color:#eafffb}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
-      '.rn-notebook-inline-head[hidden]{display:none!important}';
+      '.rn-notebook-inline-head[hidden]{display:none!important}' +
+      '.rn-notebook-inline-action.rn-notebook-import.already-in-notebook{border-color:#7d927e;background:#35483d;color:#d5e6d6;opacity:.92}' +
+      '.rn-notebook-synergy-submitter{display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:wrap!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#aebbc7!important;font-size:8px!important;line-height:1.3!important}' +
+      'body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start!important;align-content:start!important;justify-items:stretch!important;gap:8px!important}' +
+      'body.groups-mode #groupRulesManagerList .group-rules-grid>.group-rule-card,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid>.group-rule-card{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;justify-self:stretch!important;align-self:start!important}' +
+      '@media(max-width:900px){body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}' +
+      '@media(max-width:520px){body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{grid-template-columns:minmax(0,1fr)!important}}';
     document.head.appendChild(style);
   }
   function wrapRenderer(name,kind) {
     const original = window[name];
-    if (typeof original !== 'function' || original.__rnV1386NativeNotebook) return;
+    if (typeof original !== 'function' || original.__rnV1387NativeNotebook) return;
     const wrapped = function() {
       const panel = ensureMount(kind);
       if (panel) renderPanel(panel);
     };
-    wrapped.__rnV1386NativeNotebook = true;
+    wrapped.__rnV1387NativeNotebook = true;
     wrapped.__rnNativeOriginal = original;
     window[name] = wrapped;
   }
   function install() {
-    if (!$('rn-v1383-four-group-rule-cards')) return false;
+    if (typeof nativeRenderers.synergy !== 'function' || typeof nativeRenderers.counter_tip !== 'function') return false;
     installStyles();
     if (!$('counterResults') || !$('comboResults')) return false;
     ['counter_tip','synergy'].forEach(kind => {
       const panel = ensureMount(kind);
-      if (panel && !panel.mount.__rnV1386ClickHandler) {
-        panel.mount.__rnV1386ClickHandler = true;
+      if (panel && !panel.mount.__rnV1387ClickHandler) {
+        panel.mount.__rnV1387ClickHandler = true;
         panel.mount.addEventListener('click',event => handleAction(event,panel),true);
       }
     });
@@ -471,13 +537,13 @@
   boot();
 
   const priorRender = window.render;
-  if (typeof priorRender === 'function' && !priorRender.__rnV1386NativeNotebookRender) {
+  if (typeof priorRender === 'function' && !priorRender.__rnV1387NativeNotebookRender) {
     const wrapped = function() {
       const result = priorRender.apply(this,arguments);
       renderAll();
       return result;
     };
-    wrapped.__rnV1386NativeNotebookRender = true;
+    wrapped.__rnV1387NativeNotebookRender = true;
     window.render = wrapped;
   }
   window.addEventListener('rn-account-state-changed',() => {
