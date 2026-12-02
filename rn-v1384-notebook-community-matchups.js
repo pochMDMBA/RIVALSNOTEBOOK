@@ -111,6 +111,10 @@
     const fingerprints = bundledDefaultMap(kind).get(String(record?.id || ''));
     return !!fingerprints && fingerprints.has(recordFingerprint(record));
   }
+  function isChangedBundledDefaultRecord(record,kind) {
+    const fingerprints = bundledDefaultMap(kind).get(String(record?.id || ''));
+    return !!fingerprints && !fingerprints.has(recordFingerprint(record));
+  }
   function isOfficialTeamUp(record) {
     return !!record && (
       record.official === true || record.official === 'true' ||
@@ -120,11 +124,39 @@
   function privateRows(kind) {
     return localRecords(kind)
       .filter(record => !isBundledDefaultRecord(record,kind))
-      .filter(record => isCustomRecord(record,kind))
+      .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
       .filter(record => importedFilters[kind] || !record.importedFromCommunity)
       .filter(record => matchesSelectedHero(record,kind))
       .slice()
       .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
+  }
+  function legacyCommunityRows(kind) {
+    // v13.5 player-submitted counter tips predate the shared Community table.
+    // Keep them in the public Community view, never in a member's private notebook.
+    if (kind !== 'counter_tip' || !Array.isArray(DEFAULT_COUNTER_TIPS)) return [];
+    return DEFAULT_COUNTER_TIPS
+      .filter(record => record && String(record.source || '') === 'Player-submitted mechanics tip')
+      .map(record => ({
+        id:String(record.id),
+        owner_id:null,
+        content_type:kind,
+        source_id:String(record.id),
+        payload:Object.assign({},record),
+        submitted_by_name:'Community contributor',
+        created_at:'',
+        legacyBundled:true
+      }));
+  }
+  function combineCommunityRows(kind,remoteRows) {
+    const rows = Array.isArray(remoteRows) ? remoteRows.slice() : [];
+    const sourceIds = new Set(rows.flatMap(row => [
+      String(row?.source_id || ''),
+      String(row?.payload?.id || '')
+    ]).filter(Boolean));
+    legacyCommunityRows(kind).forEach(row => {
+      if (!sourceIds.has(String(row.source_id))) rows.push(row);
+    });
+    return rows;
   }
   function communityRows(panel) {
     return (panel.rows || [])
@@ -355,6 +387,13 @@
         if(!row)return;
         card.querySelectorAll('[data-edit-combo],[data-edit-combo-rule],[data-vote-combo-rule]').forEach(button=>button.remove());
         card.querySelectorAll('.rn-notebook-upvote').forEach(button=>button.remove());
+        if(row.legacyBundled){
+          nativeVote?.remove();
+          card.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
+          if(!actionHost.querySelector('[data-rn-action="import"]'))actionHost.appendChild(addToNotebookButton(row,panel.kind));
+          moveSynergySubmitter(card,actionHost,null,row);
+          return;
+        }
         const sharedVote=communityVoteButton(row,panel.kind);
         if(nativeVote)nativeVote.replaceWith(sharedVote);
         else actionHost.insertBefore(sharedVote,actionHost.firstChild);
@@ -412,8 +451,12 @@
 
       if(isCommunity){
         topVote?.remove();
-        if(topRow&&postActions)postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
-        if(threadRow)bindCommunityThread(card,threadRow,panel.kind,null,relatedRows);
+        const liveTopRow = topRow && !topRow.legacyBundled
+          ? topRow
+          : relatedRows.find(row => !row.legacyBundled) || null;
+        if(liveTopRow&&postActions)postActions.insertBefore(communityVoteButton(liveTopRow,panel.kind),postActions.firstChild);
+        if(liveTopRow)bindCommunityThread(card,liveTopRow,panel.kind,null,relatedRows.filter(row => !row.legacyBundled));
+        else card.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
       }else{
         makeNotebookCommentsReadOnly(card);
         if(topRow&&postActions){
@@ -437,6 +480,11 @@
           legacyVotes.forEach(button=>button.remove());
           reason.querySelectorAll('[data-edit-counter],[data-edit-generated-counter]').forEach(button=>button.remove());
           if(!row)return;
+          if(row.legacyBundled){
+            reason.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
+            if(!host.querySelector('[data-rn-action="import"]'))host.appendChild(addToNotebookButton(row,panel.kind));
+            return;
+          }
           // The card header already carries the top matchup's vote control.
           if(reasonActions&&String(row.id)!==String(topRow?.id||'')){
             reasonActions.appendChild(communityVoteButton(row,panel.kind));
@@ -486,7 +534,7 @@
     const records = isCommunity ? rows.map(row => normalizeCommunityRecord(row,panel.kind)) : rows;
     // Official in-game Team-Ups remain part of the global Synergies reference list
     // in either notebook view. They are not private user-created submissions.
-    const officialTeamUps = panel.kind === 'synergy'
+    const officialTeamUps = panel.kind === 'synergy' && !isCommunity
       ? (saved.combos || []).filter(isOfficialTeamUp)
       : [];
     try {
@@ -617,8 +665,11 @@
     panel.error = '';
     renderPanel(panel);
     if (!communityApi.isConfigured()) {
+      panel.rows = combineCommunityRows(panel.kind,[]);
       panel.loading = false;
-      panel.error = 'Community features are temporarily unavailable. Please try again later.';
+      panel.error = panel.rows.length
+        ? ''
+        : 'Community features are temporarily unavailable. Please try again later.';
       renderPanel(panel);
       return;
     }
@@ -631,14 +682,16 @@
         panel.error = 'Community submissions are temporarily unavailable. Please refresh and try again.';
         panel.rows = [];
       } else {
-        panel.rows = Array.isArray(result?.data) ? result.data : [];
+        panel.rows = combineCommunityRows(panel.kind,Array.isArray(result?.data) ? result.data : []);
         panel.error = '';
       }
     } catch (error) {
       if (panel.loadToken !== token) return;
       console.warn('[RIVALSNOTEBOOK] Community loading failed:', error);
-      panel.rows = [];
-      panel.error = 'Community submissions are temporarily unavailable. Please refresh and try again.';
+      panel.rows = combineCommunityRows(panel.kind,[]);
+      panel.error = panel.rows.length
+        ? ''
+        : 'Community submissions are temporarily unavailable. Please refresh and try again.';
     }
     panel.loading = false;
     renderPanel(panel);
