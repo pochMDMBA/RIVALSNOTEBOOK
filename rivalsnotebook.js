@@ -455,21 +455,21 @@
         const { error } = await sb.from('user_workspaces').upsert(payload, { onConflict:'user_id' });
         if (error) {
           console.warn('Workspace save:', error);
-          if (revision === workspaceSaveRevision) {
+          if (revision === workspaceSaveRevision && (Number(snapshot.syncRevision) || 0) === workspaceMutationRevision) {
             storeAccountBackup(userId, snapshot);
             setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'SYNC ISSUE', '');
             message(databaseErrorHelp(error) + '\n\nYour latest changes are kept locally and will be retried.');
           }
           return false;
         }
-        if (revision === workspaceSaveRevision) {
+        if (revision === workspaceSaveRevision && (Number(snapshot.syncRevision) || 0) === workspaceMutationRevision) {
           clearAccountBackup(userId);
           setLiveStatus('ACCOUNT SYNC ON', 'connected');
         }
         return true;
       } catch (error) {
         console.warn('Workspace save:', error);
-        if (revision === workspaceSaveRevision) {
+        if (revision === workspaceSaveRevision && (Number(snapshot.syncRevision) || 0) === workspaceMutationRevision) {
           storeAccountBackup(userId, snapshot);
           setLiveStatus('SYNC ISSUE', '');
           message((error?.message || 'Workspace save failed.') + '\n\nYour latest changes are kept locally and will be retried.');
