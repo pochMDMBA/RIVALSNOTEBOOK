@@ -20,7 +20,7 @@ drop policy if exists "Members can post their own community matchup comments" on
 create policy "Members can post their own community matchup comments" on public.community_matchup_comments
   for insert to authenticated with check (owner_id = auth.uid());
 revoke all on public.community_matchup_comments from anon, authenticated;
-grant select on public.community_matchup_comments to anon, authenticated;
+grant select (id, thread_key, author_name, body, created_at) on public.community_matchup_comments to anon, authenticated;
 grant insert (thread_key, owner_id, author_name, body) on public.community_matchup_comments to authenticated;
 
 do $$
