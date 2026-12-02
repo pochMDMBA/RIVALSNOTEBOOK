@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>RIVALSNOTEBOOK · v13.78</title>
+<title>RIVALSNOTEBOOK · v13.80</title>
 <style>
 :root{--bg:#2d333f;--panel:#383f4c;--panel2:#303641;--line:#4b5361;--text:#f3f5f8;--muted:#b8c0cc;--yellow:#f5d54e;--blue:#48a9ed;--red:#f16d5d;--green:#56c77d;--orange:#f3a23c;--shadow:0 12px 30px #0003}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.38 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;max-width:1600px;margin:auto;padding:17px 24px 18px;display:flex;flex-direction:column;gap:13px;min-height:0}
@@ -1930,25 +1930,54 @@ initData();bindPlaybook();render();renderPlaybook();
       vSkill('mobility','SHIFT','Spirit Sanctuary','1060_106061'), vSkill('ultimate','Q','Kumiho Unleashed','1060_106071')
     ]
   };
-  // Deadpool has three role-specific hero entries sharing one portrait. Keep both kit
-  // variations available in the hover tray and label each skill so the correct ability can be selected.
-  const DEADPOOL_MULTIROLE_SKILLS = [
-    vSkill('primary','LMB','Duelist · Dual Desert Eagles','1057_105721'),
-    vSkill('primary','LMB','Duelist · Kick@$$ Katana','1057_105724'),
+  // Keep Deadpool's three kits separate. Common icons are reused only where the ability itself is shared.
+  const DEADPOOL_VANGUARD_SKILLS = [
+    vSkill('primary','LMB','Dual Desert Eagles - Vanguard','1057_105721'),
+    vSkill('primary','LMB','Kick@$$ Katana - Vanguard','1057_105724'),
     vSkill('secondary','RMB','Magical Unicorn Shield!','1057_105746'),
-    vSkill('secondary','RMB','Headshot!','1057_105741'),
-    vSkill('ability','RMB','Hazardous Hijinks','1057_105744'),
-    vSkill('ability','E','Slice and Dice!','1057_105761'),
-    vSkill('ability','E','Lock and Load!','1057_105762'),
-    vSkill('ability','SHIFT','Deadpool in Your Area','1057_105751'),
+    vSkill('ability','RMB','Hazardous Hijinks - Vanguard','1057_105744'),
+    vSkill('ability','E','Deadpool In Your Area - Vanguard','1057_105751'),
+    vSkill('mobility','SPACE','Bunny Bounce','1057_105702'),
     vSkill('ability','F','Upgrade!','1057_105711'),
-    vSkill('mobility','SPACE','Bunny Hop','1057_105702'),
-    vSkill('ultimate','Q','Duelist · Pwnage Pound','1057_105771'),
-    vSkill('ultimate','Q','Strategist · Final Exam','1057_105773'),
+    vSkill('ultimate','Q','The Ban Hammer','1057_105771'),
+    vSkill('ultimate','Q','The Big Test','1057_105773'),
     vSkill('ability','PASSIVE','Healing Factor','1057_105701'),
     vSkill('ability','PASSIVE','Maximum Flair','1057_105703')
   ];
-  Object.assign(VANGUARD_SKILLS, DUELIST_SKILLS, STRATEGIST_SKILLS, {Deadpool: DEADPOOL_MULTIROLE_SKILLS,'Deadpool V':DEADPOOL_MULTIROLE_SKILLS,'Deadpool D':DEADPOOL_MULTIROLE_SKILLS,'Deadpool S':DEADPOOL_MULTIROLE_SKILLS});
+  const DEADPOOL_DUELIST_SKILLS = [
+    vSkill('primary','LMB','Dual Desert Eagles - Duelist','1057_105721'),
+    vSkill('primary','LMB','Kick@$$ Katana - Duelist','1057_105724'),
+    vSkill('secondary','RMB','Headshot! - Duelist','1057_105741'),
+    vSkill('ability','RMB','Hazardous Hijinks - Duelist','1057_105744'),
+    vSkill('ability','E','Slice and Dice!','1057_105761'),
+    vSkill('ability','E','Lock and Load!','1057_105762'),
+    vSkill('ability','SHIFT','Deadpool In Your Area - Duelist','1057_105751'),
+    vSkill('ability','F','Upgrade!','1057_105711'),
+    vSkill('mobility','SPACE','Bunny Hop','1057_105702'),
+    vSkill('ultimate','Q','Skill Issue','1057_105771'),
+    vSkill('ultimate','Q','Pop Quiz!','1057_105773'),
+    vSkill('ability','PASSIVE','Healing Factor','1057_105701'),
+    vSkill('ability','PASSIVE','Maximum Flair','1057_105703')
+  ];
+  const DEADPOOL_STRATEGIST_SKILLS = [
+    vSkill('primary','LMB','Dual Desert Eagles - Strategist','1057_105721'),
+    vSkill('primary','LMB','Kick@$$ Katana - Strategist','1057_105724'),
+    vSkill('secondary','RMB','Bouncing Bobblehead - Strategist','1057_105741'),
+    vSkill('ability','RMB','Healing Hijinks - Strategist','1057_105744'),
+    vSkill('ability','E','Deadpool In Your Area - Strategist','1057_105751'),
+    vSkill('ability','F','Upgrade!','1057_105711'),
+    vSkill('mobility','SPACE','Healing Hop','1057_105702'),
+    vSkill('ultimate','Q','Pwnage Pound','1057_105771'),
+    vSkill('ultimate','Q','Final Exam','1057_105773'),
+    vSkill('ability','PASSIVE','Healing Factor','1057_105701'),
+    vSkill('ability','PASSIVE','Maximum Flair','1057_105703')
+  ];
+  Object.assign(VANGUARD_SKILLS, DUELIST_SKILLS, STRATEGIST_SKILLS, {
+    Deadpool: DEADPOOL_DUELIST_SKILLS,
+    'Deadpool V': DEADPOOL_VANGUARD_SKILLS,
+    'Deadpool D': DEADPOOL_DUELIST_SKILLS,
+    'Deadpool S': DEADPOOL_STRATEGIST_SKILLS
+  });
 
   const heroSkills = h => {
     if (h.name === 'Peni Parker') return [
@@ -3248,7 +3277,7 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
   let selectedIds = new Set(state.selectedBoardItem ? [state.selectedBoardItem] : []);
   let moving = null, rotating = null, resizing = null, panning = null, marquee = null;
   let copiedItems = [];
-  try{if(localStorage.getItem('rnV1377LogoOnlyDefaultApplied')!=='1'){localStorage.setItem('mrPlaybookHideAbilityLabels','1');localStorage.setItem('rnV1377LogoOnlyDefaultApplied','1');}}catch(_){} let hideAbilityLabels=localStorage.getItem('mrPlaybookHideAbilityLabels')==='1';
+  try{localStorage.setItem('mrPlaybookHideAbilityLabels','1');localStorage.setItem('rnV1380LogoOnlyDefaultApplied','1');}catch(_){} let hideAbilityLabels=true;
   let penModeActive = false, penStyle = 'solid', activeTool = 'select', pendingTextPlacement = false, penStroke = null;
   const storedNumber=(key,fallback)=>{const raw=localStorage.getItem(key);if(raw===null)return fallback;const value=Number(raw);return Number.isFinite(value)?value:fallback;};
   let penThickness = Math.max(.05,Math.min(24,storedNumber('mrPlaybookPenThicknessV2',2.4)));
@@ -3614,8 +3643,7 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
     const undo=$('boardUndoBtn'),redo=$('boardRedoBtn');
     const quick=document.createElement('div');quick.className='board-quick-actions';
     if(undo)quick.appendChild(undo);if(redo)quick.appendChild(redo);
-    quick.insertAdjacentHTML('beforeend',`
-      <button type="button" class="btn icon-action" id="hideAbilityLabelsBtn" title="Toggle ability labels and logo-only mode" aria-pressed="false">LOGOS ONLY</button>`);
+
     oldQuick.replaceWith(quick);
     // Zoom lives on the board surface itself, not in the application toolbar.
     const zoomControls=document.createElement('div');
@@ -3626,15 +3654,10 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
     board.appendChild(zoomControls);
     ['boardZoomOutBtn','boardZoomInBtn'].forEach(id=>{const button=$(id);button.addEventListener('pointerdown',e=>{e.stopPropagation();});button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setZoom(zoom+(id==='boardZoomInBtn'?ZOOM_STEP:-ZOOM_STEP));});});
     const zoomInput=$('boardZoomValue');if(zoomInput){zoomInput.addEventListener('pointerdown',e=>e.stopPropagation());zoomInput.addEventListener('click',e=>e.stopPropagation());zoomInput.addEventListener('change',()=>setZoom((Number(zoomInput.value)||100)/100));zoomInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();setZoom((Number(zoomInput.value)||100)/100);zoomInput.blur();}});}
-    $('hideAbilityLabelsBtn').addEventListener('click',()=>{
-      hideAbilityLabels=!hideAbilityLabels;localStorage.setItem('mrPlaybookHideAbilityLabels',hideAbilityLabels?'1':'0');
-      $('hideAbilityLabelsBtn').setAttribute('aria-pressed',String(hideAbilityLabels));
-      $('hideAbilityLabelsBtn').textContent=hideAbilityLabels?'LOGOS ONLY':'SKILL LABELS';
-      renderBoard();
+
     });
   }
-  const hideBtn=$('hideAbilityLabelsBtn');
-  if(hideBtn){hideBtn.setAttribute('aria-pressed',String(hideAbilityLabels));hideBtn.textContent=hideAbilityLabels?'LOGOS ONLY':'SKILL LABELS';}
+
   const hideHeroBtn=$('hideHeroLabelsBtn');
   if(hideHeroBtn){
     hideHeroBtn.setAttribute('aria-pressed',String(hideHeroLabels));
@@ -7324,28 +7347,6 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
     return baseNewBoardItem(type,options);
   };
   window.newBoardItem=newBoardItem;
-
-  // While E is active, clicking an existing hero or skill converts it to an enemy
-  // without consuming the click; normal selection and dragging still work.
-  if(boardForEnemy&&!boardForEnemy.dataset.rnEnemyModifierBound){
-    boardForEnemy.dataset.rnEnemyModifierBound='1';
-    boardForEnemy.addEventListener('pointerdown',event=>{
-      if(!enemyMode||event.button!==0)return;
-      const el=event.target.closest?.('.board-item');
-      if(!el)return;
-      const item=(state.playItems||[]).find(x=>x.id===el.dataset.boardItem);
-      if(!item||!['hero','ability'].includes(item.type)||item.side==='enemy')return;
-      item.side='enemy';
-      item.greenBorder=false;
-      el.classList.add('board-enemy');el.classList.remove('board-ally');
-      if(item.type==='hero'){
-        let tag=el.querySelector('.board-side-label');
-        if(!tag){tag=document.createElement('span');tag.className='board-side-label';el.appendChild(tag);}
-        tag.textContent='ENEMY';
-      }
-      persist();
-    },true);
-  }
 
   // Use one stage-relative coordinate path for hero and skill drops. Stage coordinates
   // account for zoom and pan, and remain unbounded so no invisible inset blocks placement.
