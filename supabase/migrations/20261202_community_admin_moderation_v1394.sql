@@ -19,8 +19,11 @@ $$;
 revoke all on function public.is_rn_community_admin() from public, anon;
 grant execute on function public.is_rn_community_admin() to authenticated;
 
--- Keep regular owner deletion and add admin moderation for public submissions.
+-- Keep owner deletion and add admin moderation for public submissions.
 alter table public.community_matchups enable row level security;
+drop policy if exists "Members can delete their own matchups" on public.community_matchups;
+create policy "Members can delete their own matchups" on public.community_matchups
+  for delete to authenticated using (owner_id = auth.uid());
 drop policy if exists "Community admins can delete any matchup" on public.community_matchups;
 create policy "Community admins can delete any matchup" on public.community_matchups
   for delete to authenticated using (public.is_rn_community_admin());
@@ -28,6 +31,12 @@ grant delete on public.community_matchups to authenticated;
 
 -- Owners may delete their comments; admins may moderate any Community comment.
 alter table public.community_matchup_comments enable row level security;
+drop policy if exists "Members can delete their own community matchup comments"
+  on public.community_matchup_comments;
+create policy "Members can delete their own community matchup comments"
+  on public.community_matchup_comments
+  for delete to authenticated
+  using (owner_id = auth.uid());
 drop policy if exists "Community admins can delete any matchup comments"
   on public.community_matchup_comments;
 create policy "Community admins can delete any matchup comments"
