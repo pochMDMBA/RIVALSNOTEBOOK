@@ -577,46 +577,120 @@
       const privateMarkup = privateCards
         ? '<div class="combo-list rn-notebook-private-synergies">' + privateCards + '</div>'
         : '';
-      const selected = new Set((s.ally || []).map(name => String(name)));
+      const selected = new Set((s.ally || []).map(name => String(name).trim().toLowerCase()));
       const relevantOfficial = officialTeamUps.filter(record =>
-        selected.has(String(record.a || '')) || selected.has(String(record.b || ''))
+        selected.has(String(record.a || '').trim().toLowerCase()) ||
+        selected.has(String(record.b || '').trim().toLowerCase())
       );
       let officialMarkup = '';
       if (relevantOfficial.length) {
-        // Use the same suggested-hero aggregation as regular Synergies:
-        // pair entries are grouped under the recommended teammate and placed
-        // in the matching Vanguard / Duelist / Strategist column.
-        const staging = document.createElement('div');
-        staging.id = 'rn-official-teamup-staging';
-        panel.mount.appendChild(staging);
-        try {
-          if (typeof window.renderComboCards === 'function') {
-            window.renderComboCards(relevantOfficial,staging.id,'official');
-          } else if (typeof cardRenderer === 'function') {
-            staging.innerHTML = '<div class="combo-list">' +
-              relevantOfficial.map(record => cardRenderer(record)).join('') + '</div>';
+        // Build the same suggested-hero cards used by normal Synergies.
+        // One card groups each recommended hero, with the selected ally shown
+        // in each read-only OFFICIAL TEAM-UP entry beneath it.
+        const roles = ['Vanguard','Duelist','Strategist'];
+        const groupsBySuggestion = new Map();
+        relevantOfficial.forEach(record => {
+          const a = String(record.a || '');
+          const b = String(record.b || '');
+          const aSelected = selected.has(a.trim().toLowerCase());
+          const bSelected = selected.has(b.trim().toLowerCase());
+          const teamMember = bSelected && !aSelected ? b : a;
+          const suggestion = bSelected && !aSelected ? a : b;
+          const key = suggestion.trim().toLowerCase();
+          if (!key || !teamMember) return;
+          const points = typeof synergyPoints === 'function'
+            ? Math.max(0,Math.round(Number(synergyPoints(record)) || 0))
+            : 100 + 5 * (Number(record.votes) || 0);
+          if (!groupsBySuggestion.has(key)) {
+            groupsBySuggestion.set(key,{
+              suggestion,
+              entries:[],
+              totalPoints:0
+            });
           }
+          const group = groupsBySuggestion.get(key);
+          group.entries.push({record,teamMember,points});
+          group.totalPoints += points;
+        });
 
-          // Official built-ins are read-only. Keep their official label and
-          // point total, but remove every interactive Community / edit action.
-          staging.querySelectorAll(
-            '.edit-btn,[data-edit-combo],[data-edit-combo-rule],' +
-            '[data-rn-action="submit"],.rn-notebook-submit,' +
-            '.vote-btn,[data-vote-combo],[data-vote-combo-rule],.rn-reddit-vote-stack,' +
-            '[data-rn-vote-direction],.rn-post-comment-toggle,[data-community-comment-toggle],' +
-            '[data-community-comment-panel]'
-          ).forEach(node => node.remove());
+        const byRole = new Map(roles.map(role => [role,[]]));
+        const roleForSuggestion = name => {
+          const suggestedRole = hero(name)?.role;
+          if (typeof roleColumnForRole === 'function') return roleColumnForRole(suggestedRole);
+          const normalized = String(suggestedRole || '').toLowerCase();
+          return normalized === 'vanguard' ? 'Vanguard' :
+            (normalized === 'strategist' || normalized === 'support') ? 'Strategist' : 'Duelist';
+        };
+        [...groupsBySuggestion.values()].forEach(group => {
+          const role = roleForSuggestion(group.suggestion);
+          (byRole.get(role) || byRole.get('Duelist')).push(group);
+        });
+        const compare = (a,b) =>
+          b.totalPoints - a.totalPoints ||
+          String(a.suggestion).localeCompare(String(b.suggestion));
+        byRole.forEach(entries => {
+          entries.sort(compare);
+          entries.forEach(group => group.entries.sort((a,b) =>
+            b.points - a.points ||
+            String(a.teamMember).localeCompare(String(b.teamMember))
+          ));
+        });
 
-          if (staging.innerHTML.trim()) {
-            officialMarkup =
-              '<section class="rn-official-teamups-normal-section">' +
-              '<div class="rn-official-teamups-role-heading">OFFICIAL IN-GAME TEAM-UPS</div>' +
-              staging.innerHTML +
-              '</section>';
-          }
-        } finally {
-          staging.remove();
-        }
+        const avatarMarkup = (name,className) => {
+          const itemHero = hero(name);
+          const image = itemHero?.img
+            ? "<img src='" + esc(itemHero.img) + "' alt='' loading='lazy' onerror=\"this.parentElement.classList.add('broken');this.remove()\">"
+            : "";
+          const initials = String(name || '?').split(/\s+/).map(word => word[0]).slice(0,2).join('');
+          return "<span class='rn-post-pair-avatar " + className + "'>" +
+            image + "<span>" + esc(initials) + "</span></span>";
+        };
+        const columns = roles.map(role => {
+          const entries = byRole.get(role) || [];
+          const roleClass = typeof roleColumnClass === 'function' ? roleColumnClass(role) : role.toLowerCase();
+          const cards = entries.map(group => {
+            const suggestionAvatar = avatarMarkup(group.suggestion,'rn-synergy-suggestion-avatar');
+            const teamEntries = group.entries.map(item => {
+              const teammateAvatar = avatarMarkup(item.teamMember,'rn-synergy-team-avatar');
+              return "<section class='rn-synergy-team-entry'>" +
+                "<div class='rn-synergy-team-entry-header'>" +
+                  "<div class='rn-synergy-entry-right'>" +
+                    "<div class='rn-synergy-entry-meta'><span class='combo-official rn-synergy-entry-category'>OFFICIAL TEAM-UP</span></div>" +
+                    "<div class='rn-synergy-team-identity'><span class='reason-vs rn-synergy-with-label'>WITH</span>" +
+                      teammateAvatar + "<strong class='rn-synergy-team-name'>" + esc(item.teamMember) + "</strong>" +
+                    "</div>" +
+                  "</div>" +
+                "</div>" +
+                "<div class='rn-synergy-entry-description'><div class='combo-reason'>" + esc(item.record.reason || '') + "</div></div>" +
+                "<div class='rn-synergy-community-actions'>" +
+                  "<span class='rn-post-points rn-synergy-contribution-points'><strong>" + item.points + "</strong><span>PTS</span></span>" +
+                "</div>" +
+              "</section>";
+            }).join('');
+            return "<article class='combo-card synergy-match-card rn-reddit-post rn-synergy-suggestion-post rn-official-teamup-suggestion-post' data-suggestion-hero='" +
+              esc(group.suggestion) + "'>" +
+              "<div class='rn-synergy-suggestion-header'>" +
+                suggestionAvatar +
+                "<div class='rn-synergy-suggestion-title'>" + esc(group.suggestion) + "</div>" +
+                "<div class='rn-synergy-header-meta'>" +
+                  "<span class='rn-post-points rn-synergy-total-points'><strong>" + group.totalPoints + "</strong><span>PTS</span></span>" +
+                  "<button type='button' class='rn-synergy-collapse-control' aria-expanded='true' title='Hide official Team-Up details'>HIDE</button>" +
+                "</div>" +
+              "</div>" +
+              "<div class='rn-synergy-team-list'>" + teamEntries + "</div>" +
+            "</article>";
+          }).join('');
+          return "<section class='rn-role-column rn-synergy-role-column' data-role='" + role.toLowerCase() + "'>" +
+            "<div class='rn-role-column-head'><span class='role-pill " + roleClass + "'>" + role + "</span>" +
+            "<span class='rn-role-column-count'>" + entries.length + " " + (entries.length === 1 ? "PICK" : "PICKS") + "</span></div>" +
+            "<div class='rn-role-card-stack'>" +
+            (cards || "<div class='rn-role-empty'>No suggestions</div>") +
+            "</div></section>";
+        }).join('');
+        officialMarkup =
+          "<section class='rn-official-teamups-normal-section'>" +
+          "<div class='rn-official-teamups-role-heading'>OFFICIAL IN-GAME TEAM-UPS</div>" +
+          "<div class='rn-role-columns rn-synergy-columns rn-synergy-role-columns'>" + columns + "</div></section>";
       }
       if (!privateMarkup && !officialMarkup) {
         panel.mount.innerHTML = '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
@@ -912,7 +986,14 @@
       'body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start!important;align-content:start!important;justify-items:stretch!important;gap:8px!important}' +
       'body.groups-mode #groupRulesManagerList .group-rules-grid>.group-rule-card,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid>.group-rule-card{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;justify-self:stretch!important;align-self:start!important}' +
       '@media(max-width:900px){body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}' +
-      '@media(max-width:520px){body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{grid-template-columns:minmax(0,1fr)!important}}';
+      '@media(max-width:520px){body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{grid-template-columns:minmax(0,1fr)!important}}' +
+      '#synergiesPage .rn-synergy-content-toolbar{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:12px!important;min-height:34px!important}' +
+      '#synergiesPage .rn-synergy-content-toolbar-title{display:flex!important;align-items:center!important;align-self:center!important;margin:0!important;padding:0!important;line-height:1.2!important;white-space:nowrap!important}' +
+      '#synergiesPage .rn-synergy-content-toolbar-actions,#synergiesPage #synergyAddMount{display:flex!important;align-items:center!important;align-self:center!important;gap:8px!important;margin:0 0 0 auto!important;min-width:0!important}' +
+      '#synergiesPage #synergyAddMount>label{display:inline-flex!important;align-items:center!important;align-self:center!important;margin:0!important;line-height:1.1!important}' +
+      '#synergiesPage #synergyAddMount>label input{margin:0!important;align-self:center!important}' +
+      '#synergiesPage #synergyAddMount>button{align-self:center!important;margin:0!important}' +
+      '@media(max-width:1050px){#synergiesPage .rn-synergy-content-toolbar{flex-wrap:wrap!important}#synergiesPage .rn-synergy-content-toolbar-actions,#synergiesPage #synergyAddMount{justify-content:flex-start!important;margin-left:0!important}}';
     document.head.appendChild(style);
   }
   function wrapRenderer(name,kind) {
