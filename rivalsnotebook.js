@@ -248,12 +248,35 @@
     syncPlaybookAccountControls();
   }
 
+  function workspaceRecordsForStorage(records, defaults, normalizer) {
+    const baselineRows = typeof window.rnMergeBuiltInRecords === 'function'
+      ? window.rnMergeBuiltInRecords(defaults, [], normalizer, [])
+      : normalizer(defaults);
+    const baselineById = new Map((baselineRows || []).map(record => [String(record.id), record]));
+    const fingerprint = record => {
+      const copy = {...(record || {})};
+      // Vote data is global / account-derived, so it should never make a bundled
+      // public record look like a private notebook edit.
+      delete copy.votes;
+      delete copy.myVote;
+      delete copy.myVoteDirection;
+      return JSON.stringify(Object.keys(copy).sort().map(key => [key, copy[key]]));
+    };
+    return (Array.isArray(records) ? records : []).filter(record => {
+      if (!record || !record.id) return false;
+      const bundled = baselineById.get(String(record.id));
+      // Persist newly-authored entries and genuine edits to a bundled entry only.
+      return !bundled || fingerprint(record) !== fingerprint(bundled);
+    });
+  }
+
   function workspaceSnapshot() {
     const playbook = window.__rnGetPlaybookPersistSnapshot?.() || {};
     return {
       schemaVersion: 1, syncRevision:workspaceMutationRevision,
       enemy: safeClone(state.enemy || []), ally: safeClone(state.ally || []),
-      counterTips: safeClone(state.counterTips || []), combos: safeClone(state.combos || []),
+      counterTips: safeClone(workspaceRecordsForStorage(state.counterTips, DEFAULT_COUNTER_TIPS, normalizeTips)),
+      combos: safeClone(workspaceRecordsForStorage(state.combos, DEFAULT_COMBOS, normalizeCombos)),
       deletedCounterTipIds: safeClone(state.deletedCounterTipIds || []), deletedComboIds: safeClone(state.deletedComboIds || []),
       groups: safeClone(state.groups || []), groupRules: safeClone(state.groupRules || []),
       comboRules: safeClone(state.comboRules || []), plays: safeClone(playbook.plays || state.plays || []),
@@ -305,7 +328,7 @@
   }
   function emptyWorkspaceSnapshot() {
     return {
-      schemaVersion: 1, syncRevision:0, enemy: [], ally: [], counterTips: safeClone(DEFAULT_COUNTER_TIPS), combos: safeClone(DEFAULT_COMBOS),
+      schemaVersion: 1, syncRevision:0, enemy: [], ally: [], counterTips: [], combos: [],
       deletedCounterTipIds: [], deletedComboIds: [],
       groups: [], groupRules: [], comboRules: [], plays: [], activePlayId: null, playName: 'Untitled Play', playItems: [], pendingPocketLink: null
     };
