@@ -120,7 +120,7 @@
     const source = String(record.source || '');
     return record.official === true || record.official === 'true' ||
       record.isOfficial === true || record.officialTeamUp === true ||
-      /^Official Team-Up\\b/i.test(source) ||
+      source.toLowerCase().startsWith('official team-up') ||
       /Marvel Rivals official Team-Up page/i.test(source);
   }
   function privateRows(kind) {
