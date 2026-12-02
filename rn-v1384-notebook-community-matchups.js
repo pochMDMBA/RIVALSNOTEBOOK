@@ -840,8 +840,8 @@
     };
     const records = isCommunity ? rows.map(row => normalizeCommunityRecord(row,panel.kind)) : rows;
 
-    // Keep the standard notebook cards in their original list layout.
-    // Official Team-Ups are a separate built-in library, shown in role columns below.
+    // In My Notebook, standard and Official Team-Up entries are rendered together
+    // as suggested-hero cards with shared role columns.
     const isPrivateSynergy = panel.kind === 'synergy' && !isCommunity;
     const officialControl = document.getElementById('rnIncludeOfficialTeamups');
     const showOfficial = !officialControl || officialControl.checked;
@@ -863,7 +863,7 @@
         relevantOfficial,
         window.comboCardHtml
       );
-    }    } else {
+    } else {
       try {
         if (panel.kind === 'synergy') {
           s.combos = records.filter(record => !isOfficialTeamUp(record));
