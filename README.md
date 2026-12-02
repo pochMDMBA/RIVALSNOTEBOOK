@@ -341,3 +341,10 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - Deleting a Counterpicker tip or Synergy from My Notebook now removes the private entry regardless of whether its public Community submission is still present, has already been deleted, or was never published.
 - When a linked public submission still exists, Community cleanup is attempted in the background. A missing public record, RLS denial, or temporary Community connection error no longer blocks the local notebook deletion.
 - Public Community deletion remains permission-controlled: the submitter or the verified Community admin can delete the public post. Removing another member's imported copy from My Notebook does not grant public deletion rights.
+
+## V13.96 My Notebook discussion controls and account setup
+
+- Community discussions remain visible in My Notebook, but My Notebook is read-only: comment forms and comment deletion controls are removed there. Members can continue posting and moderating their own comments in the Community tab.
+- **DELETE SUBMISSION** appears only in the Community tab. Removing a tip or synergy through **EDIT → DELETE TIP / DELETE SYNERGY** removes only the private My Notebook entry and never deletes its public Community post.
+- When no Supabase client is connected, **SIGN IN** and **CREATE ACCOUNT** now open and scroll to **CONNECT SUPABASE PROJECT**, with a clear explanation that the email/password fields are account credentials and the separate Project URL / publishable key configure the backend.
+- The repository's `config.js` is intentionally blank by default. A user can connect the current browser using the in-app settings, which are saved to that browser's local storage, or the project owner can configure `config.js` for deployment-wide defaults.
