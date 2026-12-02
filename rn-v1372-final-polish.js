@@ -98,7 +98,7 @@
     if (window.__rnV1377PopupAndPlaybookCleanupLoader) return;
     window.__rnV1377PopupAndPlaybookCleanupLoader = true;
     const script = document.createElement('script');
-    script.src = './rn-v1377-popup-and-playbook-polish.js?v=1378';
+    script.src = './rn-v1377-popup-and-playbook-polish.js?v=1383';
     script.async = false;
     script.onerror = () => console.error('RIVALSNOTEBOOK v13.77 popup and Playbook cleanup could not be loaded.');
     document.head.appendChild(script);
