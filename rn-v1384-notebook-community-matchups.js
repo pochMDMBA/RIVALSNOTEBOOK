@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v13.92: grouped Counterpicker discussion sync and legacy thread aliases. */
+/* RIVALSNOTEBOOK v13.93: non-blocking comments, shared threads and legacy discussion recovery. */
 (() => {
   'use strict';
   if (window.__rnV1391NativeNotebookTabsLoaded) return;
@@ -192,8 +192,20 @@
     };
     addAlias(toggle?.getAttribute('data-community-comment-toggle'));
     addAlias(record?.communityThreadKey);
+    const relatedTargets=new Set();
     (additionalRows||[]).forEach(relatedRow=>{
-      if(relatedRow?.id)addAlias('community-matchup:'+String(relatedRow.id));
+      if(!relatedRow?.id)return;
+      addAlias('community-matchup:'+String(relatedRow.id));
+      if(relatedRow.source_id)addAlias('community-matchup:'+String(relatedRow.source_id));
+      const payload=relatedRow.payload&&typeof relatedRow.payload==='object'?relatedRow.payload:{};
+      if(kind==='counter_tip'){
+        const relatedHero=String(payload.hero||'').trim();
+        const against=String(payload.against||'').trim();
+        if(relatedHero&&against){addAlias('counter:'+relatedHero+':'+against);relatedTargets.add(against);}
+      }else{
+        addAlias('synergy:'+String(relatedRow.id));
+        if(relatedRow.source_id)addAlias('synergy:'+String(relatedRow.source_id));
+      }
     });
     const sourceId=String(row.source_id||'');
     if(kind==='synergy'){
@@ -206,10 +218,18 @@
         String(chip.lastElementChild?.textContent||'').trim()
       ).filter(Boolean).sort((a,b)=>a.localeCompare(b));
       if(heroName&&targets.length)addAlias('counter:'+heroName+':'+targets.join('|'));
+      if(heroName&&relatedTargets.size)addAlias('counter:'+heroName+':'+[...new Set([...targets,...relatedTargets])].sort((a,b)=>a.localeCompare(b)).join('|'));
       if(heroName&&record?.against)addAlias('counter:'+heroName+':'+String(record.against));
       if(heroName&&row.payload?.against)addAlias('counter:'+heroName+':'+String(row.payload.against));
     }
     const aliasValue=JSON.stringify([...aliases]);
+    const appState=stateRef();
+    const openThreads=Array.isArray(appState?.openCommunityCommentThreads)?appState.openCommunityCommentThreads:[];
+    const wasOpen=!!panel&&(!panel.hidden||openThreads.includes(key)||[...aliases].some(alias=>openThreads.includes(alias)));
+    if(wasOpen&&panel){
+      panel.hidden=false;
+      appState.openCommunityCommentThreads=[...new Set([...openThreads,key])];
+    }
     if(toggle){
       toggle.setAttribute('data-community-comment-toggle',key);
       toggle.setAttribute('data-comment-thread-aliases',aliasValue);
@@ -321,11 +341,13 @@
       const cardTargets=[...card.querySelectorAll('.rn-post-target-chip')].map(chip=>
         String(chip.lastElementChild?.textContent||'').trim()
       ).filter(Boolean);
+      const selectedTargets=new Set((stateRef()?.enemy||[]).map(identityText));
       const relatedRows=(panel.rows||[]).filter(row=>{
         const payload=row?.payload&&typeof row.payload==='object'?row.payload:{};
         return String(row.content_type||panel.kind)===String(panel.kind)
           && identityText(payload.hero)===identityText(cardHero)
-          && cardTargets.some(target=>identityText(target)===identityText(payload.against));
+          && (selectedTargets.has(identityText(payload.against))
+            || cardTargets.some(target=>identityText(target)===identityText(payload.against)));
       });
       const threadRow=topRow||relatedRows[0]||null;
 
@@ -404,6 +426,7 @@
     if (panel.kind === 'synergy') decorateSynergyCards(panel,rows,isCommunity);
     else decorateCounterCards(panel,rows,isCommunity);
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);
+    window.__rnLoadOpenCommunityComments?.(panel.mount);
   }
   function updateTabBar(panel) {
     const isSynergy = panel.kind === 'synergy';
