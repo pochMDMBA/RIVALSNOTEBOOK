@@ -809,7 +809,7 @@
       const thread = String(threadKey || '').trim().slice(0,500);
       if (!thread) return {data:null,error:{message:'The discussion thread is missing.'}};
       return await sb.from('community_matchup_comments')
-        .select('id,thread_key,owner_id,author_name,body,created_at')
+        .select('id,thread_key,author_name,body,created_at')
         .eq('thread_key',thread)
         .order('created_at',{ascending:true})
         .limit(100);
@@ -841,7 +841,7 @@
         owner_id:currentUser.id,
         author_name:communitySubmitterDisplayName(),
         body:message
-      }).select('id,thread_key,owner_id,author_name,body,created_at').single();
+      }).select('id,thread_key,author_name,body,created_at').single();
     }
   };
 
