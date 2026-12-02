@@ -318,6 +318,7 @@
       if(isCommunity){
         topVote?.remove();
         if(topRow&&postActions)postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
+        if(topRow)bindCommunityThread(card,topRow,panel.kind,null);
       }else if(topRow){
         const sharedVote=communityVoteButton(topRow,panel.kind);
         if(topVote)topVote.replaceWith(sharedVote);
