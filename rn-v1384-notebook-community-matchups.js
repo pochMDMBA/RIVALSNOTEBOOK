@@ -1,8 +1,8 @@
-/* RIVALSNOTEBOOK v13.90: canonical Community comment thread binding and legacy record matching. */
+/* RIVALSNOTEBOOK v13.91: legacy comment aliases and durable delete/sync handling. */
 (() => {
   'use strict';
-  if (window.__rnV1390NativeNotebookTabsLoaded) return;
-  window.__rnV1390NativeNotebookTabsLoaded = true;
+  if (window.__rnV1391NativeNotebookTabsLoaded) return;
+  window.__rnV1391NativeNotebookTabsLoaded = true;
 
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -31,8 +31,11 @@
       Promise.resolve({data:null,error:{message:'Community API is not ready. Refresh the page.'}}),
     publish:(kind,record) => window.__rnCommunityMatchupsApi?.publish?.(kind,record) ||
       Promise.resolve({data:null,error:{message:'Community API is not ready. Refresh the page.'}}),
+    deletePublished:(kind,record) => window.__rnCommunityMatchupsApi?.deletePublished?.(kind,record) ||
+      Promise.resolve({ok:true,deleted:false}),
     vote:(kind,id) => window.__rnCommunityMatchupsApi?.vote?.(kind,id) || Promise.resolve(false)
   };
+  window.__rnDeletePublishedCommunityRecord = (kind,record) => communityApi.deletePublished(kind,record);
 
   const localRecords = kind => {
     const s = stateRef();
@@ -177,20 +180,47 @@
     window.persist?.();
     return match;
   }
-  function bindCommunityThread(card,row) {
+  function bindCommunityThread(card,row,kind,record=null) {
     if(!card||!row?.id)return;
     const key='community-matchup:'+String(row.id);
     const toggle=card.querySelector('[data-community-comment-toggle]');
-    if(toggle) {
-      toggle.setAttribute('data-community-comment-toggle',key);
-      toggle.setAttribute('aria-expanded',String(card.querySelector('[data-community-comment-panel]')?.hidden===false));
-    }
     const panel=card.querySelector('[data-community-comment-panel]');
-    if(panel) {
+    const aliases=new Set();
+    const addAlias=value=>{
+      const alias=String(value||'').trim().slice(0,500);
+      if(alias&&alias!==key)aliases.add(alias);
+    };
+    addAlias(toggle?.getAttribute('data-community-comment-toggle'));
+    addAlias(record?.communityThreadKey);
+    const sourceId=String(row.source_id||'');
+    if(kind==='synergy'){
+      addAlias('synergy:'+String(row.id));
+      if(sourceId)addAlias('synergy:'+sourceId);
+      if(record?.id)addAlias('synergy:'+String(record.id));
+    }else{
+      const heroName=String(card.getAttribute('data-counter-suggestion')||record?.hero||row.payload?.hero||'').trim();
+      const targets=[...card.querySelectorAll('.rn-post-target-chip')].map(chip=>
+        String(chip.lastElementChild?.textContent||'').trim()
+      ).filter(Boolean).sort((a,b)=>a.localeCompare(b));
+      if(heroName&&targets.length)addAlias('counter:'+heroName+':'+targets.join('|'));
+      if(heroName&&record?.against)addAlias('counter:'+heroName+':'+String(record.against));
+      if(heroName&&row.payload?.against)addAlias('counter:'+heroName+':'+String(row.payload.against));
+    }
+    const aliasValue=JSON.stringify([...aliases]);
+    if(toggle){
+      toggle.setAttribute('data-community-comment-toggle',key);
+      toggle.setAttribute('data-comment-thread-aliases',aliasValue);
+      toggle.setAttribute('aria-expanded',String(panel?.hidden===false));
+    }
+    if(panel){
       panel.setAttribute('data-community-comment-panel',key);
       panel.setAttribute('data-comment-thread',key);
+      panel.setAttribute('data-comment-thread-aliases',aliasValue);
       const form=panel.querySelector('[data-community-comment-form]');
-      if(form)form.setAttribute('data-comment-thread',key);
+      if(form){
+        form.setAttribute('data-comment-thread',key);
+        form.setAttribute('data-comment-thread-aliases',aliasValue);
+      }
     }
   }
   function moveSynergySubmitter(card,actionHost,record,row) {
@@ -249,7 +279,7 @@
         if(nativeVote)nativeVote.replaceWith(sharedVote);
         else actionHost.insertBefore(sharedVote,actionHost.firstChild);
         if(!actionHost.querySelector('[data-rn-action="import"]'))actionHost.appendChild(addToNotebookButton(row,panel.kind));
-        bindCommunityThread(card,row);
+        bindCommunityThread(card,row,panel.kind,null);
         moveSynergySubmitter(card,actionHost,null,row);
         return;
       }
@@ -262,7 +292,7 @@
         const sharedVote=communityVoteButton(published,panel.kind);
         if(nativeVote)nativeVote.replaceWith(sharedVote);
         else if(!actionHost.querySelector('[data-rn-action="vote"]'))actionHost.insertBefore(sharedVote,actionHost.firstChild);
-        bindCommunityThread(card,published);
+        bindCommunityThread(card,published,panel.kind,record);
       }
 
       const editButton=card.querySelector('[data-edit-combo]');
@@ -291,7 +321,7 @@
       }else if(topRow){
         const sharedVote=communityVoteButton(topRow,panel.kind);
         if(topVote)topVote.replaceWith(sharedVote);
-        bindCommunityThread(card,topRow);
+        bindCommunityThread(card,topRow,panel.kind,topRecord);
         const byline=card.querySelector('.rn-counter-submitted-by');
         if(byline)byline.textContent='Submitted by '+String(topRecord?.submittedByName||topRecord?.communitySubmitterName||topRow.submitted_by_name||'Community member');
       }
@@ -568,9 +598,9 @@
     }
   }
   function installStyles() {
-    if ($('rn-v1390-native-notebook-styles')) return;
+    if ($('rn-v1391-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1390-native-notebook-styles';
+    style.id = 'rn-v1391-native-notebook-styles';
     style.textContent =
       '.rn-notebook-inline-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
@@ -596,12 +626,12 @@
   }
   function wrapRenderer(name,kind) {
     const original = window[name];
-    if (typeof original !== 'function' || original.__rnV1390NativeNotebook) return;
+    if (typeof original !== 'function' || original.__rnV1391NativeNotebook) return;
     const wrapped = function() {
       const panel = ensureMount(kind);
       if (panel) renderPanel(panel);
     };
-    wrapped.__rnV1390NativeNotebook = true;
+    wrapped.__rnV1391NativeNotebook = true;
     wrapped.__rnNativeOriginal = original;
     window[name] = wrapped;
   }
@@ -611,8 +641,8 @@
     if (!$('counterResults') || !$('comboResults')) return false;
     ['counter_tip','synergy'].forEach(kind => {
       const panel = ensureMount(kind);
-      if (panel && !panel.mount.__rnV1390ClickHandler) {
-        panel.mount.__rnV1390ClickHandler = true;
+      if (panel && !panel.mount.__rnV1391ClickHandler) {
+        panel.mount.__rnV1391ClickHandler = true;
         panel.mount.addEventListener('click',event => handleAction(event,panel),true);
       }
     });
@@ -628,13 +658,13 @@
   boot();
 
   const priorRender = window.render;
-  if (typeof priorRender === 'function' && !priorRender.__rnV1390NativeNotebookRender) {
+  if (typeof priorRender === 'function' && !priorRender.__rnV1391NativeNotebookRender) {
     const wrapped = function() {
       const result = priorRender.apply(this,arguments);
       renderAll();
       return result;
     };
-    wrapped.__rnV1390NativeNotebookRender = true;
+    wrapped.__rnV1391NativeNotebookRender = true;
     window.render = wrapped;
   }
   window.addEventListener('rn-account-state-changed',() => {
