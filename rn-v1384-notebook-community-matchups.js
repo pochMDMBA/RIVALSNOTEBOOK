@@ -255,32 +255,51 @@
     });
   }
   function decorateCounterCards(panel,rows,isCommunity) {
-    const mount = panel.mount;
-    const rowById = new Map(rows.map(row => [String(row.id),row]));
-    mount.querySelectorAll('.counter-post,.pick-card.counter-suggestion').forEach(card => {
-      if (isCommunity) {
-        card.querySelectorAll('[data-vote-counter],[data-vote-groupcounter],[data-edit-counter],[data-edit-generated-counter]').forEach(button => button.remove());
+    const mount=panel.mount;
+    const rowById=new Map(rows.map(row=>[String(row.id),row]));
+    mount.querySelectorAll('.counter-post,.pick-card.counter-suggestion').forEach(card=>{
+      const postActions=card.querySelector('.rn-post-actions');
+      const topVote=postActions?.querySelector('[data-vote-counter],[data-vote-groupcounter]');
+      const topId=String(topVote?.dataset.voteCounter||'');
+      const topRecord=!isCommunity&&topId?findPrivateRecord(panel.kind,topId):null;
+      const topRow=isCommunity?rowById.get(topId):(topRecord?publishedRowForPrivateRecord(panel,topId,topRecord):null);
+      if(isCommunity){
+        topVote?.remove();
+        if(topRow&&postActions)postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
+      }else if(topRow){
+        topVote?.remove();
+        if(postActions&&!postActions.querySelector('[data-rn-action="vote"]'))postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
+        bindCommunityThread(card,topRow);
+        const byline=card.querySelector('.rn-counter-submitted-by');
+        if(byline)byline.textContent='Submitted by '+String(topRecord?.submittedByName||topRecord?.communitySubmitterName||topRow.submitted_by_name||'Community member');
       }
-      card.querySelectorAll('.reason').forEach(reason => {
-        const idButton = reason.querySelector('[data-edit-counter]');
-        const id = idButton?.dataset.editCounter || '';
-        const host = reason.querySelector('.reason-bottom-actions') || reason;
-        if (!id || host.querySelector('[data-rn-action="submit"],[data-rn-action="import"]')) return;
-        if (!isCommunity) {
-          host.appendChild(makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit'));
+
+      card.querySelectorAll('.reason').forEach(reason=>{
+        const legacyVote=reason.querySelector('[data-vote-counter],[data-vote-groupcounter]');
+        const editButton=reason.querySelector('[data-edit-counter],[data-edit-generated-counter]');
+        const id=String(editButton?.dataset.editCounter||legacyVote?.dataset.voteCounter||'');
+        const host=reason.querySelector('.reason-bottom-actions')||reason;
+        if(!id)return;
+        if(isCommunity){
+          reason.querySelectorAll('[data-vote-counter],[data-vote-groupcounter],[data-edit-counter],[data-edit-generated-counter]').forEach(button=>button.remove());
+          const row=rowById.get(id);
+          if(!row||host.querySelector('[data-rn-action="import"]'))return;
+          if(legacyVote)host.appendChild(communityVoteButton(row,panel.kind));
+          host.appendChild(addToNotebookButton(row,panel.kind));
           return;
         }
-        const row = rowById.get(id);
-        if (!row) return;
-        const vote = communityApi.voteSummary(panel.kind,row.id);
-        const voteButton = makeButton('vote',row.id,'▲ ' + Math.max(0,Math.trunc(Number(vote.count)||0)) + ' UPVOTES','rn-notebook-upvote');
-        voteButton.setAttribute('aria-pressed',String(Number(vote.direction) === 1));
-        if (Number(vote.direction) === 1) voteButton.classList.add('voted');
-        host.appendChild(voteButton);
-        const imported = alreadyImported(row,panel.kind);
-        const importButton = makeButton('import',row.id,imported ? 'IN MY NOTEBOOK' : 'IMPORT TO NOTEBOOK','rn-notebook-import');
-        importButton.disabled = imported;
-        host.appendChild(importButton);
+        const record=findPrivateRecord(panel.kind,id);
+        const published=record?publishedRowForPrivateRecord(panel,id,record):null;
+        if(published&&legacyVote){
+          legacyVote.remove();
+          if(!host.querySelector('[data-rn-action="vote"]'))host.appendChild(communityVoteButton(published,panel.kind));
+        }
+        if(!host.querySelector('[data-rn-action="submit"]')){
+          const submit=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+          const currentEdit=host.querySelector('[data-edit-counter]');
+          if(currentEdit)currentEdit.insertAdjacentElement('afterend',submit);
+          else host.appendChild(submit);
+        }
       });
     });
   }
