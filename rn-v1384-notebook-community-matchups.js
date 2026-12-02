@@ -180,7 +180,7 @@
     window.persist?.();
     return match;
   }
-  function bindCommunityThread(card,row,kind,record=null) {
+  function bindCommunityThread(card,row,kind,record=null,additionalRows=[]) {
     if(!card||!row?.id)return;
     const key='community-matchup:'+String(row.id);
     const toggle=card.querySelector('[data-community-comment-toggle]');
@@ -192,6 +192,9 @@
     };
     addAlias(toggle?.getAttribute('data-community-comment-toggle'));
     addAlias(record?.communityThreadKey);
+    (additionalRows||[]).forEach(relatedRow=>{
+      if(relatedRow?.id)addAlias('community-matchup:'+String(relatedRow.id));
+    });
     const sourceId=String(row.source_id||'');
     if(kind==='synergy'){
       addAlias('synergy:'+String(row.id));
@@ -314,17 +317,30 @@
       const topId=String(topVote?.dataset.voteCounter||'');
       const topRecord=!isCommunity&&topId?findPrivateRecord(panel.kind,topId):null;
       const topRow=isCommunity?rowById.get(topId):(topRecord?publishedRowForPrivateRecord(panel,topId,topRecord):null);
+      const cardHero=String(card.getAttribute('data-counter-suggestion')||'').trim();
+      const cardTargets=[...card.querySelectorAll('.rn-post-target-chip')].map(chip=>
+        String(chip.lastElementChild?.textContent||'').trim()
+      ).filter(Boolean);
+      const relatedRows=(panel.rows||[]).filter(row=>{
+        const payload=row?.payload&&typeof row.payload==='object'?row.payload:{};
+        return String(row.content_type||panel.kind)===String(panel.kind)
+          && identityText(payload.hero)===identityText(cardHero)
+          && cardTargets.some(target=>identityText(target)===identityText(payload.against));
+      });
+      const threadRow=topRow||relatedRows[0]||null;
 
       if(isCommunity){
         topVote?.remove();
         if(topRow&&postActions)postActions.insertBefore(communityVoteButton(topRow,panel.kind),postActions.firstChild);
-        if(topRow)bindCommunityThread(card,topRow,panel.kind,null);
-      }else if(topRow){
-        const sharedVote=communityVoteButton(topRow,panel.kind);
-        if(topVote)topVote.replaceWith(sharedVote);
-        bindCommunityThread(card,topRow,panel.kind,topRecord);
-        const byline=card.querySelector('.rn-counter-submitted-by');
-        if(byline)byline.textContent='Submitted by '+String(topRecord?.submittedByName||topRecord?.communitySubmitterName||topRow.submitted_by_name||'Community member');
+        if(threadRow)bindCommunityThread(card,threadRow,panel.kind,null,relatedRows);
+      }else{
+        if(topRow){
+          const sharedVote=communityVoteButton(topRow,panel.kind);
+          if(topVote)topVote.replaceWith(sharedVote);
+          const byline=card.querySelector('.rn-counter-submitted-by');
+          if(byline)byline.textContent='Submitted by '+String(topRecord?.submittedByName||topRecord?.communitySubmitterName||topRow.submitted_by_name||'Community member');
+        }
+        if(threadRow)bindCommunityThread(card,threadRow,panel.kind,topRecord,relatedRows);
       }
 
       card.querySelectorAll('.reason').forEach(reason=>{
