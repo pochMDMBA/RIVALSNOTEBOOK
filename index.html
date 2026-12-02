@@ -4592,7 +4592,7 @@ body.playbook-mode .sidebar-play-panel .play-action-row .btn{flex:1!important;mi
 
 
 <script src="./config.js"></script>
-<script src="./rivalsnotebook.js?v=1405"></script>
+<script src="./rivalsnotebook.js?v=1406"></script>
 <style id="rn-final-polish">
   body.playbook-mode .playbook-mark{width:27px!important;height:27px!important;border:1px solid #c4a957!important;border-radius:6px!important;background:linear-gradient(145deg,#3e3927,#182c35)!important;color:#ffe79b!important;font-size:10px!important;box-shadow:0 2px 7px #0007!important}
   body.playbook-mode .board-pen-tool-row #penDashedArrowBtn{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;padding:2px!important;overflow:hidden!important;border:1px solid #3f5a6c!important;border-radius:4px!important}
@@ -8999,7 +8999,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1405"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1406"></script>
 
 </body>
 </html>
@@ -9439,24 +9439,81 @@ body.groups-mode .group-rule-expandable .rn-group-synergy-meta .rn-synergy-stren
   }
 
   function installOfficialRecommendationFilter(){
-    const original = window.renderComboResults;
-    if (typeof original !== 'function' || original.__rnOfficialRecommendationFilter) return;
-    const wrapped = function(){
+    const renderOfficialAndCommunityResults = function(){
       restoreBundledOfficialTeamUps();
-      const control = $('rnIncludeOfficialTeamups');
-      const originalCombos = state.combos;
-      if (control && !control.checked) {
-        state.combos = originalCombos.filter(record => !isOfficialGameTeamUp(record));
+      const container = $('comboResults');
+      if (!container) return;
+      const picks = new Set(Array.isArray(state.ally) ? state.ally : []);
+      if (!picks.size) {
+        if ($('synergyCount')) $('synergyCount').textContent = '0 SUGGESTIONS';
+        if ($('synergyTabCount')) $('synergyTabCount').textContent = '0';
+        container.innerHTML = '<div class="empty-state"><strong>Select allied heroes to begin.</strong><br>Suggested teammates, ability combinations and official Team-Ups will be ranked here using the current ally lineup.</div>';
+        return;
       }
-      try {
-        return original.apply(this, arguments);
-      } finally {
-        state.combos = originalCombos;
+      const direct = (Array.isArray(state.combos) ? state.combos : [])
+        .filter(record => picks.has(record.a) || picks.has(record.b));
+      const seenPairs = new Set(direct.map(record => pairComboKey(record.a,record.b)));
+      const includeGroupRules = $('rnIncludeGroupSynergyRules')?.checked !== false;
+      const generated = includeGroupRules
+        ? expandComboRulesForSuggestions(state.ally).filter(record => !seenPairs.has(record.pairKey))
+        : [];
+      const allRecords = [...direct,...generated];
+      const communityRecords = allRecords.filter(record => !isOfficialGameTeamUp(record));
+      const officialToggle = $('rnIncludeOfficialTeamups');
+      const includeOfficial = !officialToggle || officialToggle.checked;
+      const officialRecords = includeOfficial ? allRecords.filter(isOfficialGameTeamUp) : [];
+      if ($('synergyCount')) $('synergyCount').textContent = (communityRecords.length + officialRecords.length) + ' SUGGESTIONS';
+      if ($('synergyTabCount')) $('synergyTabCount').textContent = String(picks.size);
+      let communityMarkup = '';
+      if (communityRecords.length && typeof window.renderComboCards === 'function') {
+        window.renderComboCards(communityRecords,'comboResults','all');
+        communityMarkup = container.innerHTML;
       }
+      let officialMarkup = '';
+      if (officialRecords.length) {
+        const roles = ['Vanguard','Duelist','Strategist'];
+        const byRole = new Map(roles.map(role => [role,[]]));
+        const roleForPair = record => {
+          const aInTeam = picks.has(record.a), bInTeam = picks.has(record.b);
+          const suggestedHero = aInTeam && !bInTeam ? record.b : bInTeam && !aInTeam ? record.a : (aInTeam ? record.a : record.b);
+          const suggestedRole = hero(suggestedHero)?.role;
+          if (suggestedRole === 'Multi-role') {
+            const selectedAnchor = aInTeam ? record.a : (bInTeam ? record.b : record.a);
+            return roleColumnForRole(hero(selectedAnchor)?.role);
+          }
+          return roleColumnForRole(suggestedRole);
+        };
+        for (const record of officialRecords) {
+          const role = roleForPair(record);
+          (byRole.get(role) || byRole.get('Duelist')).push(record);
+        }
+        const compare = (a,b) =>
+          synergyPoints(b) - synergyPoints(a) ||
+          (Number(b.votes) || 0) - (Number(a.votes) || 0) ||
+          String(a.a || '').localeCompare(String(b.a || '')) ||
+          String(a.b || '').localeCompare(String(b.b || ''));
+        const columns = roles.map(role => {
+          const entries = byRole.get(role).sort(compare);
+          return '<section class="rn-role-column rn-synergy-role-column" data-role="' + role.toLowerCase() + '">' +
+            '<div class="rn-role-column-head"><span class="role-pill ' + roleColumnClass(role) + '">' + role + '</span>' +
+            '<span class="rn-role-column-count">' + entries.length + ' ' + (entries.length === 1 ? 'TEAM-UP' : 'TEAM-UPS') + '</span></div>' +
+            '<div class="rn-role-card-stack">' +
+            (entries.map(record => window.comboCardHtml(record)).join('') || '<div class="rn-role-empty">No Official Team-Ups</div>') +
+            '</div></section>';
+        }).join('');
+        officialMarkup = '<section class="rn-official-teamups-role-section">' +
+          '<div class="rn-official-teamups-role-heading">OFFICIAL IN-GAME TEAM-UPS</div>' +
+          '<div class="rn-role-columns rn-synergy-columns">' + columns + '</div></section>';
+      }
+      if (!communityRecords.length && !officialRecords.length) {
+        container.innerHTML = '<div class="empty-state">No Synergies or Official Team-Ups match the selected allies yet.</div>';
+        return;
+      }
+      container.innerHTML = communityMarkup + officialMarkup;
     };
-    wrapped.__rnOfficialRecommendationFilter = true;
-    wrapped.__rnOriginal = original;
-    window.renderComboResults = wrapped;
+    renderOfficialAndCommunityResults.__rnOfficialRecommendationFilter = true;
+    window.renderComboResults = renderOfficialAndCommunityResults;
+    try { renderComboResults = renderOfficialAndCommunityResults; } catch (_) {}
   }
 
   function installOfficialReadOnlyCards(){
@@ -9473,9 +9530,7 @@ body.groups-mode .group-rule-expandable .rn-group-synergy-meta .rn-synergy-stren
         if (typeof commentRenderer === 'function') window.communityCommentPanelHtml = commentRenderer;
       }
       return String(markup || '')
-        .replace(/<button\b(?=[^>]*class=['"][^'"]*\b(?:vote-btn|edit-btn|rn-post-comment-toggle)\b[^'"]*['"])[^>]*>[\s\S]*?<\/button>/gi, '')
-        .replace(/submitted by/i, 'official source')
-        .replace(/COMMUNITY DESCRIPTION/i, 'OFFICIAL IN-GAME ABILITY');
+        .replace(/<button\b(?=[^>]*class=['"][^'"]*\b(?:vote-btn|edit-btn|rn-post-comment-toggle)\b[^'"]*['"])[^>]*>[\s\S]*?<\/button>/gi, '');
     };
     wrapped.__rnOfficialReadOnlyCards = true;
     wrapped.__rnOriginal = original;
