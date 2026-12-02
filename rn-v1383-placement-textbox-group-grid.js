@@ -128,6 +128,25 @@
     return editor;
   }
 
+  function installNeutralIconAppearance() {
+    const original = window.renderBoardItem;
+    if (typeof original !== 'function' || original.__rnV1383NeutralIconAppearance) return;
+    const wrapped = function (item) {
+      const element = original.apply(this, arguments);
+      if (isPlacementItem(item?.type) && item.side === 'ally' && item.greenBorder !== true) {
+        // Ally's default, unmarked state is neutral. Only explicit A / E mode gets a frame.
+        element.classList.remove('board-ally', 'board-green');
+      }
+      if (isPlacementItem(item?.type) && item.side === 'neutral') {
+        element.classList.remove('board-ally', 'board-green', 'board-enemy');
+      }
+      return element;
+    };
+    wrapped.__rnV1383NeutralIconAppearance = true;
+    wrapped.__rnV1383Original = original;
+    window.renderBoardItem = wrapped;
+  }
+
   function installTextEditorFixes() {
     const originalShow = window.__rnShowInlineTextEditor;
     if (typeof originalShow === 'function' && !originalShow.__rnV1383TextEditor) {
@@ -183,6 +202,7 @@
 
   function install() {
     installPlacementDefaults();
+    installNeutralIconAppearance();
     installTextEditorFixes();
     installGroupRuleGrid();
   }
