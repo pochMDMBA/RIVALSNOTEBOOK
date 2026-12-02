@@ -1,6 +1,6 @@
 # RIVALSNOTEBOOK
 
-**Current deployment package: v13.88.** Integrated My Notebook and public Community tabs directly into the existing Synergies and Counterpicker card areas. The tabs and card content stay hidden until a relevant hero is selected.nd public Community directories for Synergies and Counterpicker, community import / submission actions, display-name attribution and the imported-entry filter. Group rule cards retain a four-column desktop width when fewer than four cards are present.
+**Current deployment package: v13.89.** Integrated My Notebook and public Community tabs directly into the existing Synergies and Counterpicker card areas. The tabs and card content stay hidden until a relevant hero is selected.nd public Community directories for Synergies and Counterpicker, community import / submission actions, display-name attribution and the imported-entry filter. Group rule cards retain a four-column desktop width when fewer than four cards are present.
 
 **v13.30 baseline:** Replaced the six Competitive Domination cover thumbnails with clean crops from the latest unannotated `marvelrivals.gg/maps/` screenshot. All 18 Domination 2D layout URLs and the separate cover/tactical map asset registries are retained. Saved Plays are restricted to one map and its complete Point/Submap plus 2D view set; changing maps from an active saved play prompts to start a new play.
 
