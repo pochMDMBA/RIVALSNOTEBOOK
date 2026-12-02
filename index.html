@@ -7317,6 +7317,15 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
   }
   syncEnemyButton();
   window.__rnEnemyModeActive=()=>enemyMode;
+  // Used when selection changes: synchronize the placement toggle without
+  // applying a new side to the selected item.
+  window.__rnSetEnemyMode = value => {
+    enemyMode = !!value;
+    if (enemyMode && typeof window.__rnSetGreenAllyMode === 'function') window.__rnSetGreenAllyMode(false);
+    localStorage.setItem('rnPlaybookEnemyMode', enemyMode ? '1' : '0');
+    syncEnemyButton();
+    return enemyMode;
+  };
 
   // Click-to-add heroes use a bounded formation grid. The tenth and later heroes
   // remain inside the board instead of advancing beyond the visible map.
