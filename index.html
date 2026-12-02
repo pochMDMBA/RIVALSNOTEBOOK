@@ -459,7 +459,8 @@ function communityCommentRowsHtml(rows){
  return rows.map(item=>{
   const when=Date.parse(item.created_at||'');
   const time=Number.isFinite(when)?"<time>"+escapeHtml(new Date(when).toLocaleString())+"</time>":"";
-  return "<article class='rn-user-comment'><div class='rn-user-comment-meta'><strong>"+escapeHtml(item.author_name||'Community member')+"</strong>"+time+"</div><p>"+escapeHtml(item.body||'')+"</p></article>";
+  const remove=item.can_delete?"<button type='button' class='rn-comment-delete' data-community-comment-delete='"+escapeHtml(item.id)+"' title='Delete your comment'>DELETE</button>":"";
+  return "<article class='rn-user-comment'><div class='rn-user-comment-meta'><strong>"+escapeHtml(item.author_name||'Community member')+"</strong>"+time+remove+"</div><p>"+escapeHtml(item.body||'')+"</p></article>";
  }).join('');
 }
 function updateCommunityCommentCount(thread,count){
@@ -477,9 +478,14 @@ async function loadCommunityCommentThread(thread,panel){
   list.textContent='Community comments are unavailable until the database is configured.';
   return;
  }
+ let aliases=[];
+ try{
+  const parsed=JSON.parse(panel.getAttribute('data-comment-thread-aliases')||'[]');
+  if(Array.isArray(parsed))aliases=parsed.filter(x=>typeof x==='string');
+ }catch(_){}
  list.textContent='Loading discussion...';
  try{
-  const result=await api.load(thread);
+  const result=await api.load(thread,aliases);
   if(result?.error)throw result.error;
   const rows=Array.isArray(result?.data)?result.data:[];
   list.innerHTML=communityCommentRowsHtml(rows);
@@ -492,12 +498,27 @@ async function refreshCommunityCommentCounts(root=document){
  const api=window.__rnCommunityCommentsApi;
  if(!api?.isConfigured?.())return;
  const scope=root&&root.querySelectorAll?root:document;
- const keys=[...new Set([...scope.querySelectorAll('[data-community-comment-toggle]')].map(button=>button.getAttribute('data-community-comment-toggle')).filter(Boolean))];
+ const buttons=[...scope.querySelectorAll('[data-community-comment-toggle]')];
+ if(!buttons.length)return;
+ const entries=buttons.map(button=>{
+  let aliases=[];
+  try{
+   const parsed=JSON.parse(button.getAttribute('data-comment-thread-aliases')||'[]');
+   if(Array.isArray(parsed))aliases=parsed.filter(x=>typeof x==='string');
+  }catch(_){}
+  const canonical=button.getAttribute('data-community-comment-toggle')||'';
+  return {canonical,keys:[...new Set([canonical,...aliases].filter(Boolean))]};
+ });
+ const keys=[...new Set(entries.flatMap(item=>item.keys))];
  if(!keys.length)return;
  try{
   const result=await api.loadCounts(keys);
   if(result?.error)throw result.error;
-  Object.entries(result?.data||{}).forEach(([key,count])=>updateCommunityCommentCount(key,count));
+  const counts=result?.data||{};
+  entries.forEach(item=>{
+   const count=item.keys.reduce((sum,key)=>sum+(Number(counts[key])||0),0);
+   updateCommunityCommentCount(item.canonical,count);
+  });
  }catch(error){console.warn('[RIVALSNOTEBOOK] Community comment counts:',error)}
 }
 window.__rnRefreshCommunityCommentCounts=refreshCommunityCommentCounts;
@@ -516,6 +537,29 @@ document.addEventListener('click',event=>{
  if(willOpen&&index<0)state.openCommunityCommentThreads.push(thread);
  if(!willOpen&&index>=0)state.openCommunityCommentThreads.splice(index,1);
  if(willOpen)loadCommunityCommentThread(thread,panel);
+});
+document.addEventListener('click',async event=>{
+ const target=event.target instanceof Element?event.target:null;
+ const button=target?target.closest('[data-community-comment-delete]'):null;
+ if(!button)return;
+ event.preventDefault();event.stopPropagation();
+ const commentId=button.getAttribute('data-community-comment-delete')||'';
+ if(!commentId||!confirm('Delete your comment? This cannot be undone.'))return;
+ const api=window.__rnCommunityCommentsApi;
+ if(!api?.isConfigured?.()){if(typeof toast==='function')toast('Community comments are unavailable.');return;}
+ button.disabled=true;
+ try{
+  const result=await api.remove(commentId);
+  if(result?.error)throw result.error;
+  if(!result?.data?.id)throw new Error('The database did not confirm deletion. You can delete only comments posted by your account.');
+  const panel=button.closest('[data-community-comment-panel]');
+  const thread=panel?.getAttribute('data-community-comment-panel')||'';
+  if(thread)await loadCommunityCommentThread(thread,panel);
+  await refreshCommunityCommentCounts(panel?.closest('.rn-reddit-post')||document);
+  if(typeof toast==='function')toast('Comment deleted.');
+ }catch(error){
+  if(typeof toast==='function')toast('Could not delete comment: '+String(error?.message||error));
+ }finally{button.disabled=false;}
 });
 document.addEventListener('submit',async event=>{
  const form=event.target instanceof Element?event.target.closest('[data-community-comment-form]'):null;
@@ -773,7 +817,33 @@ $('counterForm').addEventListener('submit',e=>{e.preventDefault();const sourceTy
  else if(state.rnGroupRuleMode==='counter'||sourceType==='group'||targetType==='group'){state.groupRules.push({id:`grule-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,sourceType,sourceValue,targetType,targetValue,tier,reason,votesByPair:{},myVotesByPair:{},excludedPairs:[],source:'User group rule',pocketPlayId});}
  else {const existing=state.counterTips.find(t=>t.id===state.editingCounter);if(existing)Object.assign(existing,{against:targetValue,hero:sourceValue,tier,reason,source:'Community edited',sourceUrl:'',pocketPlayId});else state.counterTips.push({id:`tip-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,against:targetValue,hero:sourceValue,tier,reason,votes:0,myVote:false,source:'Community tip',pocketPlayId});}
  persist();closeModal('counterModal');render();if(state.returnToGroupManager){state.returnToGroupManager=false;switchPage('groupsPage');renderGroupManager()}toast(existingRule?'Group rule updated':state.editingDerived?'Individual matchup saved':sourceType==='group'||targetType==='group'?'Group rule added':'Counter tip added');state.editingCounter=null;state.editingCounterRule=null;state.editingDerived=null;});
-$('deleteCounterBtn').addEventListener('click',()=>{if(state.editingCounterRule){const id=state.editingCounterRule;if(confirm('Delete this group counter rule and all generated matchups?')){state.groupRules=state.groupRules.filter(r=>r.id!==id);persist();closeModal('counterModal');render();if(state.returnToGroupManager){state.returnToGroupManager=false;openGroupManager()}toast('Group rule deleted')}return}if(state.editingCounter){if(confirm('Delete this counter tip?')){state.counterTips=state.counterTips.filter(t=>t.id!==state.editingCounter);if(state.editingDerived){const parent=state.groupRules.find(r=>r.id===state.editingDerived.ruleId);if(parent)parent.excludedPairs=parent.excludedPairs.filter(k=>k!==state.editingDerived.pairKey)}persist();closeModal('counterModal');render();toast('Counter tip deleted')}}});
+$('deleteCounterBtn').addEventListener('click',async()=>{
+ if(state.editingCounterRule){
+  const id=state.editingCounterRule;
+  if(confirm('Delete this group counter rule and all generated matchups?')){
+   state.groupRules=state.groupRules.filter(r=>r.id!==id);
+   persist();closeModal('counterModal');render();
+   if(state.returnToGroupManager){state.returnToGroupManager=false;openGroupManager()}
+   toast('Group rule deleted');
+  }
+  return;
+ }
+ if(!state.editingCounter)return;
+ if(!confirm('Delete this counter tip?'))return;
+ const record=state.counterTips.find(t=>String(t.id)===String(state.editingCounter));
+ const remote=await window.__rnDeletePublishedCommunityRecord?.('counter_tip',record);
+ if(remote?.ok===false){toast('Could not delete published entry: '+String(remote.error?.message||remote.error));return;}
+ state.counterTips=state.counterTips.filter(t=>t.id!==state.editingCounter);
+ if(state.editingDerived){
+  const parent=state.groupRules.find(r=>r.id===state.editingDerived.ruleId);
+  if(parent)parent.excludedPairs=parent.excludedPairs.filter(k=>k!==state.editingDerived.pairKey);
+ }
+ state.editingCounter=null;state.editingDerived=null;
+ persist();
+ const synced=await window.__rnFlushWorkspaceSave?.();
+ closeModal('counterModal');render();
+ toast(synced===false?'Deleted locally. Cloud sync needs attention.':'Counter tip deleted');
+});
 $('counterSourceType').addEventListener('change',syncCounterForm);$('counterTargetType').addEventListener('change',syncCounterForm);
 $('newGroupBtn').addEventListener('click',()=>openGroupForm());$('cancelGroupEdit').addEventListener('click',()=>{$('groupForm').classList.add('hidden');$('groupEmptyState').classList.remove('hidden');state.editingGroup=null});$('groupMemberSearch').addEventListener('input',()=>renderGroupMembers(state.groupMemberDraft));
 $('groupAvailableList').addEventListener('click',e=>{const add=e.target.closest('[data-group-add]');if(add)updateGroupDraft(add.dataset.groupAdd,true)});
@@ -792,7 +862,27 @@ $('comboForm').addEventListener('submit',e=>{e.preventDefault();const sourceType
  else if(state.rnGroupRuleMode==='synergy'||sourceType==='group'||targetType==='group')state.comboRules.push({id:`crule-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,sourceType,sourceValue,targetType,targetValue,reason,strength,official,votesByPair:{},myVotesByPair:{},source:official?'Official Team-Up · group rule':'Community group synergy',sourceUrl:'',icon,pocketPlayId});
  else {const existing=state.combos.find(c=>c.id===state.editingCombo);if(existing)Object.assign(existing,{a:sourceValue,b:targetValue,reason,strength,official,icon,pocketPlayId});else state.combos.push({id:`combo-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,a:sourceValue,b:targetValue,reason,strength,official,votes:0,myVote:false,source:official?'Official Team-Up · user entry':'Community synergy',sourceUrl:'',icon,pocketPlayId});}
  persist();closeModal('comboModal');const wasRule=!!state.editingComboRule;state.editingCombo=null;state.editingComboRule=null;render();toast(wasRule?'Synergy rule updated':state.rnGroupRuleMode==='synergy'||sourceType==='group'||targetType==='group'?'Group synergy rule added':official?'Official Team-Up added':'Synergy added')});
-$('deleteComboBtn').addEventListener('click',()=>{if(state.editingComboRule){if(confirm('Delete this synergy rule and its generated pairs?')){state.comboRules=state.comboRules.filter(c=>c.id!==state.editingComboRule);persist();closeModal('comboModal');state.editingComboRule=null;render();toast('Synergy rule deleted')}return}if(!state.editingCombo)return;if(confirm('Delete this teammate synergy?')){state.combos=state.combos.filter(c=>c.id!==state.editingCombo);persist();closeModal('comboModal');render();toast('Synergy deleted')}});
+$('deleteComboBtn').addEventListener('click',async()=>{
+ if(state.editingComboRule){
+  const id=state.editingComboRule;
+  if(confirm('Delete this synergy rule and its generated pairs?')){
+   state.comboRules=state.comboRules.filter(c=>c.id!==id);
+   persist();closeModal('comboModal');state.editingComboRule=null;render();toast('Synergy rule deleted');
+  }
+  return;
+ }
+ if(!state.editingCombo)return;
+ if(!confirm('Delete this teammate synergy?'))return;
+ const record=state.combos.find(c=>String(c.id)===String(state.editingCombo));
+ const remote=await window.__rnDeletePublishedCommunityRecord?.('synergy',record);
+ if(remote?.ok===false){toast('Could not delete published entry: '+String(remote.error?.message||remote.error));return;}
+ state.combos=state.combos.filter(c=>c.id!==state.editingCombo);
+ state.editingCombo=null;
+ persist();
+ const synced=await window.__rnFlushWorkspaceSave?.();
+ closeModal('comboModal');render();
+ toast(synced===false?'Deleted locally. Cloud sync needs attention.':'Synergy deleted');
+});
 function newBoardItem(type,extra={}){const item={id:`board-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,type,x:12+(state.playItems.length%5)*14,y:15+(state.playItems.length%4)*14,rotate:0,color:'yellow',...extra};state.playItems.push(item);state.selectedBoardItem=item.id;renderBoard();persist();}
 function renderPlaySelect(){const el=$('savedPlaySelect');const selected=state.activePlayId||'';el.innerHTML='<option value="">Select a saved play…</option>'+state.plays.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');el.value=selected}
 function renderBoard(){const board=$('playBoard');if(!board)return;const hint=$('boardEmptyHint');if(hint)hint.style.display=state.playItems.length?'none':'block';board.querySelectorAll('.board-item').forEach(n=>n.remove());state.playItems.forEach(item=>{let el=document.createElement('div');el.className='board-item'+(state.selectedBoardItem===item.id?' selected':'');el.dataset.boardItem=item.id;el.style.left=item.x+'%';el.style.top=item.y+'%';if(item.type==='hero'){const h=hero(item.heroName);el.classList.add('board-hero');el.innerHTML=`<img src="${escapeHtml(h?.img||'')}" alt="" onerror="this.parentElement.classList.add('broken');this.remove()"><span class="board-hero-fallback">${escapeHtml((item.heroName||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join(''))}</span><span class="board-hero-name">${escapeHtml(item.heroName)}</span>`;}else if(item.type==='text'){el.classList.add('board-text');el.textContent=item.text;}else{el.classList.add('board-arrow',item.color||'yellow');el.style.transform=`rotate(${item.rotate||0}deg)`;el.innerHTML='<svg viewBox="0 0 160 44" aria-hidden="true"><line x1="7" y1="22" x2="139" y2="22"></line><path class="arrow-head" d="M132 9 L154 22 L132 35 Z"></path></svg>';}
@@ -4431,7 +4521,7 @@ body.playbook-mode .sidebar-play-panel .play-action-row .btn{flex:1!important;mi
 
 
 <script src="./config.js"></script>
-<script src="./rivalsnotebook.js?v=1389"></script>
+<script src="./rivalsnotebook.js?v=1391"></script>
 <style id="rn-final-polish">
   body.playbook-mode .playbook-mark{width:27px!important;height:27px!important;border:1px solid #c4a957!important;border-radius:6px!important;background:linear-gradient(145deg,#3e3927,#182c35)!important;color:#ffe79b!important;font-size:10px!important;box-shadow:0 2px 7px #0007!important}
   body.playbook-mode .board-pen-tool-row #penDashedArrowBtn{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;padding:2px!important;overflow:hidden!important;border:1px solid #3f5a6c!important;border-radius:4px!important}
@@ -8838,7 +8928,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1390"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1391"></script>
 
 </body>
 </html>
@@ -9118,7 +9208,7 @@ body.playbook-mode #playBoardStage>.board-item.board-number.rn-number-compact .r
 .rn-user-comment-meta{display:flex!important;align-items:center!important;gap:7px!important;font-size:8px!important}
 .rn-user-comment-meta strong{color:#c8e3ef!important;font-weight:900!important}
 .rn-user-comment-meta time{color:#8297a5!important;font-size:7px!important}
-.rn-user-comment p{margin:4px 0 0!important;color:#dbe4eb!important;font-size:9px!important;line-height:1.4!important;overflow-wrap:anywhere!important;white-space:pre-wrap!important}
+.rn-user-comment p{margin:4px 0 0!important;color:#dbe4eb!important;font-size:9px!important;line-height:1.4!important;overflow-wrap:anywhere!important;white-space:pre-wrap!important}\n.rn-comment-delete{margin-left:auto;padding:2px 5px;border:1px solid #815b5b;border-radius:4px;background:#432d32;color:#f2b9b9;font-size:7px;font-weight:850;cursor:pointer}\n.rn-comment-delete:disabled{opacity:.5;cursor:default}
 .rn-community-comment-form{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important;min-width:0!important}
 .rn-community-comment-form .rn-comment-author{grid-column:1/-1!important;width:100%!important;min-width:0!important;height:26px!important;padding:4px 7px!important;border:1px solid #3d5361!important;border-radius:5px!important;background:#1d2d38!important;color:#e8f0f5!important;font-size:8px!important}
 .rn-community-comment-form textarea{grid-column:1/-1!important;width:100%!important;min-width:0!important;min-height:55px!important;resize:vertical!important;padding:6px 7px!important;border:1px solid #3d5361!important;border-radius:5px!important;background:#1d2d38!important;color:#e8f0f5!important;font:inherit!important;font-size:9px!important;line-height:1.4!important}
