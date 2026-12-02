@@ -516,7 +516,7 @@
       button.type = 'button';
       button.id = 'rnGreenAllyPlacementToggle';
       button.textContent = 'A';
-      button.title = 'Ally modifier: mark selected or clicked hero/skill icons green, and place new icons as green allies';
+      button.title = 'Ally modifier: new icons follow this mode; select an existing item and press A to change its side.';
       button.setAttribute('aria-label', 'Ally modifier');
       roleFilters.appendChild(button);
     }
@@ -562,8 +562,8 @@
       button.classList.toggle('active', greenMode);
       button.textContent = 'A';
       button.title = greenMode
-        ? 'Ally modifier is active. New or clicked icons become green allies.'
-        : 'Ally modifier: mark selected or clicked hero/skill icons green, and place new icons as green allies';
+        ? 'Ally placement is active. Existing items keep their side until selected and A is pressed.'
+        : 'Select an existing item and press A to change it to Ally; new items follow this mode.';
       button.setAttribute('aria-label', 'Ally modifier');
     }
 
