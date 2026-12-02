@@ -113,7 +113,7 @@
           <div class="rn-modal-message" id="rnAuthMessage" role="status" aria-live="polite"></div>
           <details class="rn-config-box" id="rnConfigDetails">
             <summary>CONNECT SUPABASE PROJECT</summary>
-            <p class="rn-modal-copy" style="margin-top:8px">Paste your Supabase Project URL and publishable key (or legacy anon key). Never paste a service-role key here.</p>
+            <p class="rn-modal-copy" style="margin-top:8px">This is separate from your account email and password. Copy the Project URL and publishable key (or legacy anon key) from your Supabase project. Never paste a service-role key here.</p>
             <div class="rn-field"><label for="rnSupabaseUrl">PROJECT URL</label><input id="rnSupabaseUrl" type="url" placeholder="https://your-project.supabase.co"></div>
             <div class="rn-field"><label for="rnSupabaseKey">PUBLISHABLE / ANON KEY</label><input id="rnSupabaseKey" type="password" autocomplete="off" placeholder="sb_publishable_… or eyJ…"></div>
             <div class="rn-modal-actions"><button class="btn primary" type="button" id="rnSaveConfigBtn">SAVE CONNECTION</button></div>
@@ -169,7 +169,7 @@
     if ($('rnProfileDisplayName') && currentUser) $('rnProfileDisplayName').value = String(currentUser.user_metadata?.display_name || '');
     const details = $('rnConfigDetails');
     if (details) details.open = !hasConfig();
-    if (!hasConfig()) message('Supabase is not connected yet. Add your project URL and publishable/anon key below.');
+    if (!hasConfig()) message('Account registration is blocked until Supabase is connected. Scroll down to CONNECT SUPABASE PROJECT, enter the project URL and publishable/anon key, then select SAVE CONNECTION.');
     else if (!currentUser) message('Sign in or create an account to enable cross-device sync and community voting.');
     else message(`Signed in as ${currentUser.email || 'RivalsNotebook member'}.`, true);
   }
@@ -551,8 +551,24 @@
     }
     return true;
   }
+  function promptSupabaseConnection(actionText) {
+    showModal('rnAuthModal');
+    const details = $('rnConfigDetails');
+    if (details) details.open = true;
+    if (!hasConfig()) {
+      message(`Before you ${actionText}, connect RIVALSNOTEBOOK to Supabase. Your email, display name and password above are account details. In CONNECT SUPABASE PROJECT below, enter the Supabase Project URL and publishable/anon key, then select SAVE CONNECTION. The app will reload; then try again.`);
+    } else {
+      message(`Supabase settings are present, but the client is not connected. Check the project URL and publishable/anon key, then refresh before you ${actionText}.`);
+    }
+    if (details) {
+      details.scrollIntoView({block:'nearest',behavior:'smooth'});
+      const url = $('rnSupabaseUrl');
+      const key = $('rnSupabaseKey');
+      (url && !url.value.trim() ? url : key).focus({preventScroll:true});
+    }
+  }
   async function signIn() {
-    if (!sb) { message('Connect Supabase first using the project settings below.'); $('rnConfigDetails').open = true; return; }
+    if (!sb) { promptSupabaseConnection('sign in'); return; }
     const email = String($('rnEmail')?.value || '').trim();
     const password = String($('rnPassword')?.value || '');
     if (!email || !password) { message('Enter your email and password.'); return; }
@@ -563,7 +579,7 @@
     message('Signed in. Loading your workspace…', true);
   }
   async function signUp() {
-    if (!sb) { message('Connect Supabase first using the project settings below.'); $('rnConfigDetails').open = true; return; }
+    if (!sb) { promptSupabaseConnection('create your account'); return; }
     const email = String($('rnEmail')?.value || '').trim();
     const password = String($('rnPassword')?.value || '');
     const displayName = String($('rnSignUpDisplayName')?.value || '').trim().slice(0,48);
