@@ -117,18 +117,14 @@
   }
   function isOfficialTeamUp(record) {
     if (!record) return false;
-    const id = String(record.id || '').trim();
-    const source = String(record.source || '').trim();
+    const source = String(record.source || '');
     return record.official === true || record.official === 'true' ||
       record.isOfficial === true || record.officialTeamUp === true ||
-      /^r11-b\d+$/i.test(id) ||
-      /^official team-up\b/i.test(source) ||
-      /marvel rivals official team-up page/i.test(source);
+      source.toLowerCase().startsWith('official team-up') ||
+      /Marvel Rivals official Team-Up page/i.test(source);
   }
   function privateRows(kind) {
     return localRecords(kind)
-      .filter(record => String(record.source || '') !== 'Player-submitted mechanics tip')
-      .filter(record => !/^rn-v135-c\d+$/i.test(String(record.id || '')))
       .filter(record => !isBundledDefaultRecord(record,kind))
       .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
       .filter(record => kind === 'counter_tip' || importedFilters[kind] || !record.importedFromCommunity)
@@ -137,9 +133,21 @@
       .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
   }
   function legacyCommunityRows(kind) {
-    // Community tabs now show only rows explicitly published to the shared
-    // Community directory. Bundled legacy creator examples are not submissions.
-    return [];
+    // v13.5 player-submitted counter tips predate the shared Community table.
+    // Keep them in the public Community view, never in a member's private notebook.
+    if (kind !== 'counter_tip' || !Array.isArray(DEFAULT_COUNTER_TIPS)) return [];
+    return DEFAULT_COUNTER_TIPS
+      .filter(record => record && String(record.source || '') === 'Player-submitted mechanics tip')
+      .map(record => ({
+        id:String(record.id),
+        owner_id:null,
+        content_type:kind,
+        source_id:String(record.id),
+        payload:Object.assign({},record),
+        submitted_by_name:'Community contributor',
+        created_at:'',
+        legacyBundled:true
+      }));
   }
   function combineCommunityRows(kind,remoteRows) {
     const rows = Array.isArray(remoteRows) ? remoteRows.slice() : [];
@@ -556,103 +564,29 @@
       groupRules:s.groupRules
     };
     const records = isCommunity ? rows.map(row => normalizeCommunityRecord(row,panel.kind)) : rows;
-
-    // Keep the standard notebook cards in their original list layout.
-    // Official Team-Ups are a separate built-in library, shown in role columns below.
-    const isPrivateSynergy = panel.kind === 'synergy' && !isCommunity;
-    const officialControl = document.getElementById('rnIncludeOfficialTeamups');
-    const showOfficial = !officialControl || officialControl.checked;
-    const officialTeamUps = isPrivateSynergy && showOfficial
+    // Official in-game Team-Ups remain part of the global Synergies reference list
+    // in either notebook view. They are not private user-created submissions.
+    const officialTeamUps = panel.kind === 'synergy' && !isCommunity
       ? (saved.combos || []).filter(isOfficialTeamUp)
       : [];
-    const privateSynergies = isPrivateSynergy
-      ? records.filter(record => !isOfficialTeamUp(record))
-      : records;
-
-    if (isPrivateSynergy) {
-      const cardRenderer = window.comboCardHtml;
-      const privateCards = typeof cardRenderer === 'function'
-        ? privateSynergies.map(record => cardRenderer(record)).join('')
-        : '';
-      const privateMarkup = privateCards
-        ? '<div class="combo-list rn-notebook-private-synergies">' + privateCards + '</div>'
-        : '';
-      const selected = new Set((s.ally || []).map(name => String(name)));
-      const relevantOfficial = officialTeamUps.filter(record =>
-        selected.has(String(record.a || '')) || selected.has(String(record.b || ''))
-      );
-      const roles = ['Vanguard','Duelist','Strategist'];
-      const byRole = new Map(roles.map(role => [role,[]]));
-      const roleForPair = record => {
-        const aSelected = selected.has(String(record.a || ''));
-        const bSelected = selected.has(String(record.b || ''));
-        const suggestedHero = aSelected && !bSelected ? record.b :
-          bSelected && !aSelected ? record.a : (aSelected ? record.a : record.b);
-        let suggestedRole = hero(suggestedHero)?.role;
-        if (suggestedRole === 'Multi-role') {
-          const anchor = aSelected ? record.a : (bSelected ? record.b : record.a);
-          suggestedRole = hero(anchor)?.role;
-        }
-        if (typeof roleColumnForRole === 'function') return roleColumnForRole(suggestedRole);
-        const normalized = String(suggestedRole || '').toLowerCase();
-        return normalized === 'vanguard' ? 'Vanguard' :
-          (normalized === 'strategist' || normalized === 'support') ? 'Strategist' : 'Duelist';
-      };
-      relevantOfficial.forEach(record => {
-        const role = roleForPair(record);
-        (byRole.get(role) || byRole.get('Duelist')).push(record);
-      });
-      const compare = (a,b) =>
-        (typeof synergyPoints === 'function' ? synergyPoints(b) - synergyPoints(a) : 0) ||
-        (Number(b.votes) || 0) - (Number(a.votes) || 0) ||
-        String(a.a || '').localeCompare(String(b.a || '')) ||
-        String(a.b || '').localeCompare(String(b.b || ''));
-      const columns = roles.map(role => {
-        const entries = byRole.get(role).sort(compare);
-        const roleClass = typeof roleColumnClass === 'function'
-          ? roleColumnClass(role)
-          : role.toLowerCase();
-        const cards = typeof cardRenderer === 'function'
-          ? entries.map(record => cardRenderer(record)).join('')
-          : '';
-        return '<section class="rn-role-column rn-synergy-role-column" data-role="' + role.toLowerCase() + '">' +
-          '<div class="rn-role-column-head"><span class="role-pill ' + roleClass + '">' + role + '</span>' +
-          '<span class="rn-role-column-count">' + entries.length + ' ' + (entries.length === 1 ? 'PICK' : 'PICKS') + '</span></div>' +
-          '<div class="rn-role-card-stack">' +
-          (cards || '<div class="rn-role-empty">No Official Team-Ups</div>') +
-          '</div></section>';
-      }).join('');
-      const officialMarkup = relevantOfficial.length
-        ? '<section class="rn-official-teamups-role-section">' +
-          '<div class="rn-official-teamups-role-heading">OFFICIAL IN-GAME TEAM-UPS</div>' +
-          '<div class="rn-role-columns rn-synergy-columns">' + columns + '</div></section>'
-        : '';
-      if (!privateMarkup && !officialMarkup) {
-        panel.mount.innerHTML = '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
+    try {
+      if (panel.kind === 'synergy') {
+        s.combos = [...records.filter(record => !isOfficialTeamUp(record)), ...officialTeamUps];
+        s.comboRules = [];
       } else {
-        panel.mount.innerHTML = privateMarkup + officialMarkup;
+        s.counterTips = records;
+        s.groupRules = [];
       }
-    } else {
-      try {
-        if (panel.kind === 'synergy') {
-          s.combos = records.filter(record => !isOfficialTeamUp(record));
-          s.comboRules = [];
-        } else {
-          s.counterTips = records;
-          s.groupRules = [];
-        }
-        renderer.call(window);
-      } catch (error) {
-        console.error('[RIVALSNOTEBOOK] Native card rendering failed',error);
-        panel.mount.innerHTML = '<div class="empty-state">Could not display these entries. Refresh the page and try again.</div>';
-      } finally {
-        s.combos = saved.combos;
-        s.counterTips = saved.counterTips;
-        s.comboRules = saved.comboRules;
-        s.groupRules = saved.groupRules;
-      }
+      renderer.call(window);
+    } catch (error) {
+      console.error('[RIVALSNOTEBOOK] Native card rendering failed',error);
+      panel.mount.innerHTML = '<div class="empty-state">Could not display these entries. Refresh the page and try again.</div>';
+    } finally {
+      s.combos = saved.combos;
+      s.counterTips = saved.counterTips;
+      s.comboRules = saved.comboRules;
+      s.groupRules = saved.groupRules;
     }
-
     if (panel.kind === 'synergy') decorateSynergyCards(panel,rows,isCommunity);
     else decorateCounterCards(panel,rows,isCommunity);
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);

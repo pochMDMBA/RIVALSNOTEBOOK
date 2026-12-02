@@ -1,6 +1,6 @@
 # RIVALSNOTEBOOK
 
-**Current deployment package: v13.99.** Fixes deleted built-in Counterpicker entries reappearing after reload, displays public comments before ownership checks finish, restores legacy Counterpicker discussion threads, and keeps open discussions synchronized between Community and My Notebook. Owner-only comment deletion remains protected by the included Supabase migration. It also integrates My Notebook and public Community tabs directly into the existing Synergies and Counterpicker card areas. The tabs and card content stay hidden until a relevant hero is selected.nd public Community directories for Synergies and Counterpicker, community import / submission actions, display-name attribution and the imported-entry filter. Group rule cards retain a four-column desktop width when fewer than four cards are present.
+**Current deployment package: v13.98.** Fixes deleted built-in Counterpicker entries reappearing after reload, displays public comments before ownership checks finish, restores legacy Counterpicker discussion threads, and keeps open discussions synchronized between Community and My Notebook. Owner-only comment deletion remains protected by the included Supabase migration. It also integrates My Notebook and public Community tabs directly into the existing Synergies and Counterpicker card areas. The tabs and card content stay hidden until a relevant hero is selected.nd public Community directories for Synergies and Counterpicker, community import / submission actions, display-name attribution and the imported-entry filter. Group rule cards retain a four-column desktop width when fewer than four cards are present.
 
 **v13.30 baseline:** Replaced the six Competitive Domination cover thumbnails with clean crops from the latest unannotated `marvelrivals.gg/maps/` screenshot. All 18 Domination 2D layout URLs and the separate cover/tactical map asset registries are retained. Saved Plays are restricted to one map and its complete Point/Submap plus 2D view set; changing maps from an active saved play prompts to start a new play.
 
@@ -327,16 +327,6 @@ The sign-out path now attempts a final cloud save before clearing the signed-in 
 - The Green Ally placement modifier is now labelled **A**, appears before **E**, and neutral, unmodified hero icons retain a subtle neutral border.
 
 For installations already using Supabase, run [the notebook-creation RPC migration](supabase/migrations/20261202_create_notebook_rpc.sql) in the same project configured for the website. The complete [schema.sql](supabase/schema.sql) also includes the function for new installations.
-
-## V13.99 global notebook and Community reset
-
-- Run [the global notebook / Community reset SQL](supabase/migrations/20261202_global_notebook_community_reset_v1399.sql) once in the SQL Editor of the Supabase project configured by `config.js`.
-- The SQL clears every account's private Counterpicker tips and non-official Synergy notebook entries, while retaining only canonical Official Team-Ups in saved workspace data.
-- It deletes all published Community Counterpicker / Synergy submissions, their discussion comments, and their upvotes / vote totals.
-- My Groups, Group Rules, Community Groups, saved Plays, shared Playbooks, accounts, and other workspace data are preserved.
-- The client also performs a one-time local-device reset and ignores pre-reset account backups on each account's first load after this version, preventing old cards from being restored.
-- The old bundled player-submitted Counterpicker examples are no longer treated as Community submissions.
-- No schema migration is needed beyond running the reset SQL file. This is a one-time destructive content reset and should not be run again after users start adding new entries.
 
 ## V13.94 Community voting and moderation
 

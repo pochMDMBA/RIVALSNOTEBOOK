@@ -279,27 +279,6 @@
     });
   }
 
-  const NOTEBOOK_CONTENT_RESET_VERSION = 'v13.99-20261202';
-  function notebookContentResetKey(userId) {
-    return 'rn-notebook-content-reset:' + String(userId || '');
-  }
-  function sanitizeNotebookCardSnapshot(snapshot) {
-    const next = snapshot && typeof snapshot === 'object' ? {...snapshot} : {};
-    next.counterTips = [];
-    next.combos = (Array.isArray(next.combos) ? next.combos : []).filter(record => {
-      const id = String(record?.id || '');
-      const source = String(record?.source || '').trim().toLowerCase();
-      return /^r11-b\d+$/i.test(id) ||
-        record?.official === true || record?.official === 'true' ||
-        record?.isOfficial === true || record?.officialTeamUp === true ||
-        /^official team-up\b/i.test(source) ||
-        /marvel rivals official team-up page/i.test(source);
-    });
-    next.deletedCounterTipIds = [];
-    next.deletedComboIds = [];
-    return next;
-  }
-
   function workspaceSnapshot() {
     const playbook = window.__rnGetPlaybookPersistSnapshot?.() || {};
     return {
@@ -427,21 +406,13 @@
   async function loadWorkspace() {
     if (!sb || !currentUser) return false;
     const userId = currentUser.id;
-    const resetKey = notebookContentResetKey(userId);
-    let resetPending = false;
-    try { resetPending = localStorage.getItem(resetKey) !== NOTEBOOK_CONTENT_RESET_VERSION; } catch (_) { resetPending = true; }
-    const rawLocalBackup = readAccountBackup(userId);
-    const localBackup = resetPending && rawLocalBackup?.data
-      ? {...rawLocalBackup,data:sanitizeNotebookCardSnapshot(rawLocalBackup.data)}
-      : rawLocalBackup;
+    const localBackup = readAccountBackup(userId);
     const { data, error } = await sb.from('user_workspaces').select('data,updated_at').eq('user_id', userId).maybeSingle();
     if (error) {
       console.warn('Workspace load:', error);
       const localState = workspaceSnapshot();
-      const rawPending = readPendingLocalImport(userId);
-      const safePending = resetPending && rawPending ? sanitizeNotebookCardSnapshot(rawPending) : rawPending;
-      const fallback = localBackup?.data || safePending ||
-        (hasLocalWorkspaceContent(localState) ? (resetPending ? sanitizeNotebookCardSnapshot(localState) : localState) : null);
+      const fallback = localBackup?.data || readPendingLocalImport(userId) ||
+        (hasLocalWorkspaceContent(localState) ? localState : null);
       if (fallback && hasLocalWorkspaceContent(fallback)) {
         pendingLocalImport = fallback;
         storeAccountBackup(userId, fallback);
@@ -459,10 +430,7 @@
       return false;
     }
 
-    const rawPendingImport = readPendingLocalImport(userId);
-    const savedPendingImport = resetPending && rawPendingImport
-      ? sanitizeNotebookCardSnapshot(rawPendingImport)
-      : rawPendingImport;
+    const savedPendingImport = readPendingLocalImport(userId);
     if (data?.data && Object.keys(data.data).length) {
       const localRevision=Number(localBackup?.data?.syncRevision)||0;
       const cloudRevision=Number(data?.data?.syncRevision)||0;
@@ -478,83 +446,45 @@
       );
       if (backupIsNewer) {
         pendingLocalImport = null;
-        const backupSnapshot = resetPending
-          ? sanitizeNotebookCardSnapshot(localBackup.data)
-          : localBackup.data;
-        applyWorkspaceSnapshot(backupSnapshot);
+        applyWorkspaceSnapshot(localBackup.data);
         setLiveStatus('LOCAL BACKUP RECOVERED', '');
-        const recovered = await saveWorkspaceNow(backupSnapshot);
-        if (recovered && resetPending) {
-          try { localStorage.setItem(resetKey, NOTEBOOK_CONTENT_RESET_VERSION); } catch (_) {}
-          clearAccountBackup(userId);
-          clearPendingLocalImport(userId);
-        }
+        const recovered = await saveWorkspaceNow(localBackup.data);
         refreshAuthModal();
-        if (recovered) message(resetPending
-          ? 'Notebook tips and submitted Synergies were cleared. Your other workspace data was preserved.'
-          : 'Your latest local changes were recovered and synchronized to your account.', true);
+        if (recovered) message('Your latest local changes were recovered and synchronized to your account.', true);
         else message('Your latest local changes were recovered on this device. Cloud synchronization is still having trouble; the local recovery copy has been kept.');
         return true;
       }
       pendingLocalImport = savedPendingImport;
-      const cloudSnapshot = resetPending
-        ? sanitizeNotebookCardSnapshot(data.data)
-        : data.data;
-      applyWorkspaceSnapshot(cloudSnapshot);
+      applyWorkspaceSnapshot(data.data);
       clearAccountBackup(userId);
 
-      if (resetPending) {
-        const resetSaved = await saveWorkspaceNow();
-        if (resetSaved) {
-          try { localStorage.setItem(resetKey, NOTEBOOK_CONTENT_RESET_VERSION); } catch (_) {}
-          clearAccountBackup(userId);
-          clearPendingLocalImport(userId);
-          pendingLocalImport = null;
-        }
-      } else {
-        // Clean legacy bundled reference rows from older account workspaces.
-        // Only exact, unmodified bundled rows are removed; private entries and
-        // user-edited overrides are retained.
-        const storedTips = Array.isArray(data.data.counterTips) ? data.data.counterTips : [];
-        const storedCombos = Array.isArray(data.data.combos) ? data.data.combos : [];
-        const hasBundledRows =
-          workspaceRecordsForStorage(storedTips, DEFAULT_COUNTER_TIPS, normalizeTips).length < storedTips.length ||
-          workspaceRecordsForStorage(storedCombos, DEFAULT_COMBOS, normalizeCombos).length < storedCombos.length;
-        if (hasBundledRows) await saveWorkspaceNow();
-      }
+      // Clean legacy bundled reference rows from older account workspaces.
+      // Only exact, unmodified bundled rows are removed; private entries and
+      // user-edited overrides are retained.
+      const storedTips = Array.isArray(data.data.counterTips) ? data.data.counterTips : [];
+      const storedCombos = Array.isArray(data.data.combos) ? data.data.combos : [];
+      const hasBundledRows =
+        workspaceRecordsForStorage(storedTips, DEFAULT_COUNTER_TIPS, normalizeTips).length < storedTips.length ||
+        workspaceRecordsForStorage(storedCombos, DEFAULT_COMBOS, normalizeCombos).length < storedCombos.length;
+      if (hasBundledRows) await saveWorkspaceNow();
     } else {
       // Never replace a recoverable account backup with an empty starter workspace.
       const recoverable = localBackup?.data && hasLocalWorkspaceContent(localBackup.data)
-        ? (resetPending ? sanitizeNotebookCardSnapshot(localBackup.data) : localBackup.data) : null;
+        ? localBackup.data : null;
       const local = savedPendingImport || recoverable || workspaceSnapshot();
       pendingLocalImport = hasLocalWorkspaceContent(local) ? local : null;
       if (pendingLocalImport) storePendingLocalImport(userId, pendingLocalImport);
       if (recoverable) {
         applyWorkspaceSnapshot(recoverable);
-        if (resetPending) {
-          const resetSaved = await saveWorkspaceNow();
-          if (resetSaved) {
-            try { localStorage.setItem(resetKey, NOTEBOOK_CONTENT_RESET_VERSION); } catch (_) {}
-            clearAccountBackup(userId);
-            clearPendingLocalImport(userId);
-            pendingLocalImport = null;
-          }
-          refreshAuthModal();
-          return resetSaved;
-        }
         setLiveStatus('LOCAL BACKUP RECOVERED', '');
         refreshAuthModal();
         message('Your local account backup was restored because the cloud workspace is empty. Import it to save it to this account.');
         return true;
       }
-      applyWorkspaceSnapshot(resetPending ? sanitizeNotebookCardSnapshot(emptyWorkspaceSnapshot()) : emptyWorkspaceSnapshot());
-      const initialized = await saveWorkspaceNow();
-      if (initialized && resetPending) {
-        try { localStorage.setItem(resetKey, NOTEBOOK_CONTENT_RESET_VERSION); } catch (_) {}
-        clearAccountBackup(userId);
-        clearPendingLocalImport(userId);
-        pendingLocalImport = null;
-      }
+      applyWorkspaceSnapshot(emptyWorkspaceSnapshot());
+      applyingRemote = true;
+      try { persist(); } finally { applyingRemote = false; }
+      await saveWorkspaceNow();
     }
     refreshAuthModal();
     if (pendingLocalImport) message('Local data is available on this browser for this account. Import it only if it belongs to you.', true);
