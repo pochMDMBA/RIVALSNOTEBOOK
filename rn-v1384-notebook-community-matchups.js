@@ -1180,25 +1180,23 @@
   }
   function installSynergyAllySlotLabels() {
     const lineup = $('allyLineup');
-    if (!lineup || lineup.dataset.rnSynergySlotNamesInstalled === 'true') return;
-    const syncLabels = () => {
-      lineup.querySelectorAll('.team-slot.filled[data-hero]').forEach(slot => {
-        const name = String(slot.getAttribute('data-hero') || '').trim();
-        if (!name) return;
-        let label = slot.querySelector(':scope > .slot-name');
-        if (!label) {
-          label = document.createElement('span');
-          label.className = 'slot-name';
-          slot.appendChild(label);
-        }
-        label.textContent = name;
-        label.hidden = false;
-      });
-    };
-    syncLabels();
-    lineup.dataset.rnSynergySlotNamesInstalled = 'true';
-    const observer = new MutationObserver(syncLabels);
-    observer.observe(lineup,{childList:true,subtree:true,attributes:true,attributeFilter:['data-hero']});
+    if (!lineup) return;
+    // This is a one-pass correction only. slotHtml() already includes the
+    // hero name on every subsequent lineup render. Observing childList here
+    // would observe our own text-node replacement and repeatedly re-render,
+    // locking the browser when a hero is selected.
+    lineup.querySelectorAll('.team-slot.filled[data-hero]').forEach(slot => {
+      const name = String(slot.getAttribute('data-hero') || '').trim();
+      if (!name) return;
+      let label = slot.querySelector(':scope > .slot-name');
+      if (!label) {
+        label = document.createElement('span');
+        label.className = 'slot-name';
+        slot.appendChild(label);
+      }
+      if (label.textContent !== name) label.textContent = name;
+      label.hidden = false;
+    });
   }
   function install() {
     if (typeof nativeRenderers.synergy !== 'function' || typeof nativeRenderers.counter_tip !== 'function') return false;
