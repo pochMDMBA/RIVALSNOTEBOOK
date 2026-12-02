@@ -335,3 +335,9 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - Members can delete their own public submissions from Community and from their linked My Notebook cards. The local My Notebook copy remains in place.
 - The verified Supabase Auth account `pocholoansay@gmail.com` is authorized to moderate and delete any Community Synergy or Counterpicker submission and any Community discussion comment. Supabase row-level security enforces this permission.
 - Run `supabase/migrations/20261202_community_admin_moderation_v1394.sql` in the SQL Editor of the Supabase project configured in `config.js` to enable admin moderation and the matching owner-deletion policies.
+
+## V13.95 private notebook deletion
+
+- Deleting a Counterpicker tip or Synergy from My Notebook now removes the private entry regardless of whether its public Community submission is still present, has already been deleted, or was never published.
+- When a linked public submission still exists, Community cleanup is attempted in the background. A missing public record, RLS denial, or temporary Community connection error no longer blocks the local notebook deletion.
+- Public Community deletion remains permission-controlled: the submitter or the verified Community admin can delete the public post. Removing another member's imported copy from My Notebook does not grant public deletion rights.
