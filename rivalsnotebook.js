@@ -16,6 +16,8 @@
   let authSubscription = null;
   let workspaceTimer = null;
   let notebookTimer = null;
+  let workspaceSaveQueue = Promise.resolve();
+  let workspaceSaveRevision = 0;
   let applyingRemote = false;
   let activeNotebook = null;
   let notebookChannel = null;
@@ -393,17 +395,17 @@
     if (data?.data && Object.keys(data.data).length) {
       const backupIsNewer = !!(
         localBackup?.data &&
-        hasLocalWorkspaceContent(localBackup.data) &&
         localBackup.modifiedAt &&
         Date.parse(localBackup.modifiedAt) > Date.parse(data.updated_at || '1970-01-01T00:00:00Z')
       );
       if (backupIsNewer) {
-        pendingLocalImport = localBackup.data;
+        pendingLocalImport = null;
         applyWorkspaceSnapshot(localBackup.data);
-        storePendingLocalImport(userId, localBackup.data);
         setLiveStatus('LOCAL BACKUP RECOVERED', '');
+        const recovered = await saveWorkspaceNow(localBackup.data);
         refreshAuthModal();
-        message('A newer local copy from this account was recovered on this device. Review it and use IMPORT THIS DEVICE’S LOCAL DATA to sync it to your account.');
+        if (recovered) message('Your latest local changes were recovered and synchronized to your account.', true);
+        else message('Your latest local changes were recovered on this device. Cloud synchronization is still having trouble; the local recovery copy has been kept.');
         return true;
       }
       pendingLocalImport = savedPendingImport;
@@ -435,37 +437,61 @@
   async function saveWorkspaceNow(snapshotOverride = null) {
     if (!sb || !currentUser || applyingRemote) return false;
     const userId = currentUser.id;
-    const snapshot = snapshotOverride || workspaceSnapshot();
-    const payload = { user_id:userId, data:snapshot, updated_at:new Date().toISOString() };
-    try {
-      const { error } = await sb.from('user_workspaces').upsert(payload, { onConflict:'user_id' });
-      if (error) {
+    const snapshot = safeClone(snapshotOverride || workspaceSnapshot());
+    const revision = ++workspaceSaveRevision;
+    const write = async () => {
+      if (!sb || !currentUser || currentUser.id !== userId) return false;
+      const payload = { user_id:userId, data:snapshot, updated_at:new Date().toISOString() };
+      try {
+        const { error } = await sb.from('user_workspaces').upsert(payload, { onConflict:'user_id' });
+        if (error) {
+          console.warn('Workspace save:', error);
+          if (revision === workspaceSaveRevision) {
+            storeAccountBackup(userId, snapshot);
+            setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'SYNC ISSUE', '');
+            message(databaseErrorHelp(error) + '\n\nYour latest changes are kept locally and will be retried.');
+          }
+          return false;
+        }
+        if (revision === workspaceSaveRevision) {
+          clearAccountBackup(userId);
+          setLiveStatus('ACCOUNT SYNC ON', 'connected');
+        }
+        return true;
+      } catch (error) {
         console.warn('Workspace save:', error);
-        storeAccountBackup(userId, snapshot);
-        setLiveStatus(error.code === 'PGRST205' ? 'DATABASE SETUP REQUIRED' : 'SYNC ISSUE', '');
-        message(databaseErrorHelp(error) + '\n\nA local recovery copy has been kept on this device.');
+        if (revision === workspaceSaveRevision) {
+          storeAccountBackup(userId, snapshot);
+          setLiveStatus('SYNC ISSUE', '');
+          message((error?.message || 'Workspace save failed.') + '\n\nYour latest changes are kept locally and will be retried.');
+        }
         return false;
       }
-      clearAccountBackup(userId);
-      setLiveStatus('ACCOUNT SYNC ON', 'connected');
-      return true;
-    } catch (error) {
-      console.warn('Workspace save:', error);
-      storeAccountBackup(userId, snapshot);
-      setLiveStatus('SYNC ISSUE', '');
-      message((error?.message || 'Workspace save failed.') + '\n\nA local recovery copy has been kept on this device.');
-      return false;
-    }
+    };
+    const pending = workspaceSaveQueue.then(write, write);
+    workspaceSaveQueue = pending.catch(() => false);
+    return await pending;
   }
   function scheduleCloudSave() {
     if (!sb || !currentUser || applyingRemote) return;
     clearTimeout(workspaceTimer);
-    workspaceTimer = setTimeout(() => saveWorkspaceNow().catch(err => console.warn(err)), 700);
+    workspaceTimer = setTimeout(() => saveWorkspaceNow().catch(err => console.warn(err)), 300);
     if (activeNotebook) {
       clearTimeout(notebookTimer);
       notebookTimer = setTimeout(() => saveNotebookNow().catch(err => console.warn(err)), 500);
     }
   }
+  window.__rnFlushWorkspaceSave = async () => {
+    clearTimeout(workspaceTimer);
+    return await saveWorkspaceNow();
+  };
+  window.addEventListener('pagehide', () => {
+    if (!sb || !currentUser || applyingRemote) return;
+    clearTimeout(workspaceTimer);
+    const snapshot = workspaceSnapshot();
+    storeAccountBackup(currentUser.id, snapshot);
+    saveWorkspaceNow(snapshot).catch(error => console.warn('RIVALSNOTEBOOK final workspace save:', error));
+  });
 
   async function handleSession(session) {
     const nextUser = session?.user || null;
@@ -764,6 +790,29 @@
         .order('created_at',{ascending:false})
         .limit(300);
     },
+    deletePublished: async (kind, record) => {
+      if (!record || !['synergy','counter_tip'].includes(kind)) return {ok:true,deleted:false};
+      const hasCommunityIdentity=!!(record.communityMatchupId || record.communitySourceId || record.communityThreadKey);
+      if (!sb || !currentUser) {
+        return hasCommunityIdentity
+          ? {ok:false,error:{message:'Sign in and reconnect before deleting this published Community entry.'}}
+          : {ok:true,deleted:false};
+      }
+      let query=sb.from('community_matchups').delete()
+        .eq('owner_id',currentUser.id)
+        .eq('content_type',kind);
+      const communityId=String(record.communityMatchupId || record.communitySourceId || '');
+      if (communityId) query=query.eq('id',communityId);
+      else query=query.eq('source_id',String(record.id));
+      const result=await query.select('id');
+      if(result.error)return {ok:false,error:result.error};
+      const deleted=Array.isArray(result.data)&&result.data.length>0;
+      if(deleted){
+        window.dispatchEvent(new Event('rn-community-matchups-changed'));
+        window.dispatchEvent(new Event('rn-community-comments-changed'));
+      }
+      return {ok:true,deleted};
+    },
     publish: async (kind, record) => {
       if (!requireAccount('submit to the community')) {
         return {data:null,error:{message:'Sign in is required to submit to the community.'}};
@@ -812,34 +861,47 @@
       .subscribe();
   }
 
-  // Public discussion for community matchups. Reads are public; posting requires an account.
+  // Public discussion for community matchups. Legacy thread aliases are read into
+  // the canonical Community thread so comments created before card linking are not lost.
   window.__rnCommunityCommentsApi = {
     isConfigured: () => !!(hasConfig() && sb),
     isSignedIn: () => !!currentUser,
-    load: async threadKey => {
+    load: async (threadKey, legacyThreadKeys = []) => {
       ensureCommunityCommentsRealtime();
       if (!sb) return {data:null,error:{message:'Connect a Supabase project to load community comments.'}};
-      const thread = String(threadKey || '').trim().slice(0,500);
-      if (!thread) return {data:null,error:{message:'The discussion thread is missing.'}};
-      return await sb.from('community_matchup_comments')
+      const canonical=String(threadKey || '').trim().slice(0,500);
+      const keys=[...new Set([canonical,...(legacyThreadKeys||[]).map(x=>String(x||'').trim().slice(0,500))].filter(Boolean))];
+      if (!canonical) return {data:null,error:{message:'The discussion thread is missing.'}};
+      const result=await sb.from('community_matchup_comments')
         .select('id,thread_key,author_name,body,created_at')
-        .eq('thread_key',thread)
+        .in('thread_key',keys)
         .order('created_at',{ascending:true})
-        .limit(100);
+        .limit(300);
+      if(result.error)return result;
+      let ownedIds=new Set();
+      if(currentUser&&keys.length){
+        const ownership=await Promise.all(keys.map(key=>sb.rpc('my_community_matchup_comment_ids',{p_thread_key:key})));
+        ownership.forEach(item=>{
+          if(item.error){console.warn('[RIVALSNOTEBOOK] Comment ownership lookup:',item.error);return;}
+          (item.data||[]).forEach(row=>ownedIds.add(String(row.comment_id||row.id||'')));
+        });
+      }
+      return {
+        data:(result.data||[]).map(row=>({...row,can_delete:ownedIds.has(String(row.id))})),
+        error:null
+      };
     },
     loadCounts: async threadKeys => {
       ensureCommunityCommentsRealtime();
       if (!sb) return {data:null,error:{message:'Connect a Supabase project to load community comment counts.'}};
-      const keys = [...new Set((threadKeys || []).map(value => String(value || '').trim()).filter(Boolean))];
-      const counts = Object.fromEntries(keys.map(key => [key,0]));
-      if (!keys.length) return {data:counts,error:null};
-      const result = await sb.from('community_matchup_comments')
-        .select('thread_key')
-        .in('thread_key',keys);
-      if (result.error) return {data:null,error:result.error};
-      (result.data || []).forEach(row => {
-        const key = String(row.thread_key || '');
-        if (Object.prototype.hasOwnProperty.call(counts,key)) counts[key] += 1;
+      const keys=[...new Set((threadKeys||[]).map(value=>String(value||'').trim()).filter(Boolean))];
+      const counts=Object.fromEntries(keys.map(key=>[key,0]));
+      if(!keys.length)return {data:counts,error:null};
+      const result=await sb.from('community_matchup_comments').select('thread_key').in('thread_key',keys);
+      if(result.error)return {data:null,error:result.error};
+      (result.data||[]).forEach(row=>{
+        const key=String(row.thread_key||'');
+        if(Object.prototype.hasOwnProperty.call(counts,key))counts[key]+=1;
       });
       return {data:counts,error:null};
     },
@@ -848,15 +910,21 @@
       if (!requireAccount('comment on a community entry')) {
         return {data:null,error:{message:'Sign in is required to comment.'}};
       }
-      const thread = String(threadKey || '').trim().slice(0,500);
-      const message = String(body || '').trim().slice(0,500);
-      if (!thread || !message) return {data:null,error:{message:'Write a comment before posting.'}};
+      const thread=String(threadKey||'').trim().slice(0,500);
+      const message=String(body||'').trim().slice(0,500);
+      if(!thread||!message)return {data:null,error:{message:'Write a comment before posting.'}};
       return await sb.from('community_matchup_comments').insert({
-        thread_key:thread,
-        owner_id:currentUser.id,
-        author_name:communitySubmitterDisplayName(),
-        body:message
+        thread_key:thread,owner_id:currentUser.id,
+        author_name:communitySubmitterDisplayName(),body:message
       }).select('id,thread_key,author_name,body,created_at').single();
+    },
+    remove: async commentId => {
+      ensureCommunityCommentsRealtime();
+      if(!requireAccount('delete your comment'))return {data:null,error:{message:'Sign in is required to delete a comment.'}};
+      const id=String(commentId||'').trim();
+      if(!id)return {data:null,error:{message:'The comment ID is missing.'}};
+      return await sb.from('community_matchup_comments').delete()
+        .eq('id',id).select('id').maybeSingle();
     }
   };
 
@@ -1114,7 +1182,10 @@
   if (typeof originalPersist === 'function') {
     window.persist = function() {
       originalPersist();
-      if (!applyingRemote) scheduleCloudSave();
+      if (!applyingRemote) {
+        if (sb && currentUser) storeAccountBackup(currentUser.id, workspaceSnapshot());
+        scheduleCloudSave();
+      }
     };
   }
 
