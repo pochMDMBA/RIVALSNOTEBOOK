@@ -758,6 +758,7 @@
     currentUserId: () => String(currentUser?.id || ''),
     load: async kind => {
       if (!sb) return {data:null,error:{message:'Connect a Supabase project to browse the public community directory.'}};
+      await refreshCommunityVotes(false);
       return await sb.from('community_matchups')
         .select('id,owner_id,content_type,source_id,payload,submitted_by_name,created_at,updated_at')
         .eq('content_type',kind)
