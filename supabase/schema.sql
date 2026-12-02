@@ -461,6 +461,23 @@ $$;
 revoke all on function public.my_community_matchup_comment_ids(text) from public;
 grant execute on function public.my_community_matchup_comment_ids(text) to authenticated;
 
+-- Batched ownership lookup for grouped Counterpicker cards spanning multiple posts.
+create or replace function public.my_community_matchup_comment_ids(p_thread_keys text[])
+returns table(comment_id uuid)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select c.id
+  from public.community_matchup_comments c
+  where c.thread_key = any(coalesce(p_thread_keys, array[]::text[]))
+    and c.owner_id = auth.uid();
+$;
+
+revoke all on function public.my_community_matchup_comment_ids(text[]) from public;
+grant execute on function public.my_community_matchup_comment_ids(text[]) to authenticated;
+
 -- Comments belong to the Community post discussion. Remove canonical and
 -- known legacy Synergy/counter keys when the owner deletes the parent entry.
 create or replace function public.cleanup_community_matchup_comments_after_delete()
