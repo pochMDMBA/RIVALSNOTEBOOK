@@ -119,7 +119,7 @@
     if (!record) return false;
     const id = String(record.id || '');
     const source = String(record.source || '').trim().toLowerCase();
-    return /^r11-b\\d+$/.test(id)
+    return /^r11-b\d+$/.test(id)
       && (record.official === true || record.official === 'true')
       && source === 'marvel rivals official team-up page';
   }
