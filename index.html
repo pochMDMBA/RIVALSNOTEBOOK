@@ -521,7 +521,11 @@ document.addEventListener('submit',async event=>{
  const form=event.target instanceof Element?event.target.closest('[data-community-comment-form]'):null;
  if(!form)return;
  event.preventDefault();
- const thread=form.getAttribute('data-comment-thread')||'';
+ const panel=form.closest('[data-community-comment-panel]');
+ // The panel's Community ID is authoritative. This protects older My Notebook
+ // forms whose original data-comment-thread still contains a private local ID.
+ const thread=String(panel?.getAttribute('data-community-comment-panel')||form.getAttribute('data-comment-thread')||'');
+ if(thread)form.setAttribute('data-comment-thread',thread);
  const textarea=form.querySelector('textarea');
  const message=String(textarea?.value||'').trim();
  if(!thread||!message){if(typeof toast==='function')toast('Write a comment before posting.');return;}
@@ -537,20 +541,13 @@ document.addEventListener('submit',async event=>{
   const result=await api.add(thread,message);
   if(result?.error)throw result.error;
   textarea.value='';
-  const panel=form.closest('[data-community-comment-panel]');
   await loadCommunityCommentThread(thread,panel);
   await refreshCommunityCommentCounts(panel?.closest('.rn-reddit-post')||document);
   if(typeof toast==='function')toast('Comment posted publicly.');
  }catch(error){
   if(typeof toast==='function')toast('Could not post comment: '+String(error?.message||error));
  }finally{if(button)button.disabled=false;}
-});
-window.addEventListener('rn-account-state-changed',()=>{
- refreshCommunityCommentCounts(document);
- document.querySelectorAll('[data-community-comment-panel]:not([hidden])').forEach(panel=>{
-  const thread=panel.getAttribute('data-community-comment-panel')||'';
-  if(thread)loadCommunityCommentThread(thread,panel);
- });
+});;
 });
 window.addEventListener('rn-community-comments-changed',()=>{
  refreshCommunityCommentCounts(document);
@@ -8835,7 +8832,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1389"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1390"></script>
 
 </body>
 </html>
