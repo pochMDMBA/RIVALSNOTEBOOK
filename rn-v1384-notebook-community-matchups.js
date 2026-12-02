@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v13.98: notebook actions, attribution and Community cleanup. */
+/* RIVALSNOTEBOOK v14.00: Synergies roster labels, hero identity and card layout corrections. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -443,7 +443,7 @@
           actionPair.className='rn-notebook-synergy-edit-actions';
           editButton.insertAdjacentElement('beforebegin',actionPair);
         }
-        actionPair.append(editButton,submitButton);
+        actionPair.append(submitButton,editButton);
       }else{
         actionHost.appendChild(submitButton);
       }
@@ -655,14 +655,10 @@
       ));
     });
 
-    const avatarFor = (card,index,name,className) => {
-      const avatars = [...card.querySelectorAll('.rn-post-avatar-pair .rn-post-pair-avatar')];
-      const source = avatars[index] || avatars[0];
-      if (source) {
-        const clone = source.cloneNode(true);
-        clone.classList.add(className);
-        return clone;
-      }
+    const avatarFor = (_card,_index,name,className) => {
+      // Resolve portraits from the actual hero name. Pair-array position changes
+      // when the selected ally is record.b, so positional cloning can show the
+      // wrong portrait for both the suggested hero and the selected teammate.
       const result = document.createElement('span');
       result.className = 'rn-post-pair-avatar ' + className;
       const itemHero = hero(name);
@@ -765,11 +761,6 @@
           }
 
           const submittedBy = card.querySelector('.rn-notebook-synergy-submitter,.rn-submitted-by');
-          if (submittedBy) {
-            submittedBy.classList.add('rn-synergy-submitted-by');
-            entry.appendChild(submittedBy);
-          }
-
           const originalActions = card.querySelector('.rn-post-actions');
           const communityRow = card.querySelector('.rn-synergy-community-actions,.rn-matchup-community-actions');
           const pointsNode = originalActions?.querySelector('.rn-post-points');
@@ -778,6 +769,11 @@
             communityRow.appendChild(pointsNode);
           }
           if (communityRow) entry.appendChild(communityRow);
+          // Keep the submitter attribution after the vote / comment-count row.
+          if (submittedBy) {
+            submittedBy.classList.add('rn-synergy-submitted-by');
+            entry.appendChild(submittedBy);
+          }
 
           const commentPanel = communityRow?.nextElementSibling?.matches?.('[data-community-comment-panel]')
             ? communityRow.nextElementSibling
@@ -1128,7 +1124,7 @@
   function installStyles() {
     if ($('rn-v1396-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1396-native-notebook-styles';
+    style.id = 'rn-v1400-synergy-corrections-styles';
     style.textContent =
       '.rn-notebook-inline-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
@@ -1140,7 +1136,9 @@
       '.rn-notebook-inline-action:disabled{opacity:.55;cursor:default}' +
       '.rn-notebook-inline-action.rn-notebook-delete{border-color:#a85a5a;background:#522f35;color:#ffe3e5}' +
       '.rn-notebook-inline-action.rn-notebook-submit,.rn-notebook-inline-action.rn-notebook-import{border-color:#65aa90;background:#214b40;color:#d7fff0}' +
-      '.rn-notebook-synergy-edit-actions{display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:5px!important;vertical-align:middle!important}' +
+      '.rn-notebook-synergy-edit-actions{display:inline-flex!important;flex-direction:row!important;direction:ltr!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:5px!important;vertical-align:middle!important}' +
+      '.rn-notebook-synergy-edit-actions>.rn-notebook-submit{order:0!important}' +
+      '.rn-notebook-synergy-edit-actions>.edit-btn{order:1!important}' +
       '.rn-notebook-synergy-edit-actions .edit-btn,.rn-notebook-synergy-edit-actions .rn-notebook-submit{display:inline-flex!important;align-items:center!important;white-space:nowrap!important;margin:0!important}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
       '.rn-notebook-inline-head[hidden]{display:none!important}' +
@@ -1149,6 +1147,13 @@
       '#synergiesPage .synergy-post .rn-post-category-edit .rn-notebook-submit{margin:0!important;min-height:23px!important;padding:4px 8px!important;white-space:nowrap!important}' +
       '#synergiesPage .synergy-post .rn-post-actions{align-items:center!important}' +
       '.rn-notebook-synergy-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#aebbc7!important;font-size:8px!important;line-height:1.3!important;text-align:left!important}' +
+      '#synergiesPage #allyLineup .team-slot.filled{overflow:visible!important}' +
+      '#synergiesPage #allyLineup .team-slot.filled .slot-portrait{flex:0 0 40px!important;width:39px!important;height:40px!important}' +
+      '#synergiesPage #allyLineup .team-slot.filled .slot-name{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;flex:0 0 auto!important;margin:0!important;max-width:calc(100% - 4px)!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:8px!important;line-height:1.05!important;color:#f1f3f6!important;text-align:center!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-entry-header{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-entry-header>.rn-post-category-edit{order:0!important;flex:0 0 auto!important;margin:0 auto 0 0!important;text-align:left!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-entry-header>.rn-synergy-team-identity{order:1!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex:0 1 auto!important;margin-left:auto!important;text-align:right!important;min-width:0!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-identity .rn-synergy-team-name{white-space:nowrap!important;text-align:right!important}' +
       'body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start!important;align-content:start!important;justify-items:stretch!important;gap:8px!important}' +
       'body.groups-mode #groupRulesManagerList .group-rules-grid>.group-rule-card,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid>.group-rule-card{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;justify-self:stretch!important;align-self:start!important}' +
       '@media(max-width:900px){body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}' +
@@ -1173,9 +1178,32 @@
     wrapped.__rnNativeOriginal = original;
     window[name] = wrapped;
   }
+  function installSynergyAllySlotLabels() {
+    const lineup = $('allyLineup');
+    if (!lineup || lineup.dataset.rnSynergySlotNamesInstalled === 'true') return;
+    const syncLabels = () => {
+      lineup.querySelectorAll('.team-slot.filled[data-hero]').forEach(slot => {
+        const name = String(slot.getAttribute('data-hero') || '').trim();
+        if (!name) return;
+        let label = slot.querySelector(':scope > .slot-name');
+        if (!label) {
+          label = document.createElement('span');
+          label.className = 'slot-name';
+          slot.appendChild(label);
+        }
+        label.textContent = name;
+        label.hidden = false;
+      });
+    };
+    syncLabels();
+    lineup.dataset.rnSynergySlotNamesInstalled = 'true';
+    const observer = new MutationObserver(syncLabels);
+    observer.observe(lineup,{childList:true,subtree:true,attributes:true,attributeFilter:['data-hero']});
+  }
   function install() {
     if (typeof nativeRenderers.synergy !== 'function' || typeof nativeRenderers.counter_tip !== 'function') return false;
     installStyles();
+    installSynergyAllySlotLabels();
     if (!$('counterResults') || !$('comboResults')) return false;
     ['counter_tip','synergy'].forEach(kind => {
       const panel = ensureMount(kind);
