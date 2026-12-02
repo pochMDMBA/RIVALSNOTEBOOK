@@ -204,6 +204,15 @@
     latest.src = './rn-v1380-requested-fixes.js?v=1380';
     latest.async = false;
     latest.onerror = () => console.error('RIVALSNOTEBOOK v13.80 requested fixes could not be loaded.');
+    latest.addEventListener('load', () => {
+      if (window.__rnV1381SelectionModeLoader) return;
+      window.__rnV1381SelectionModeLoader = true;
+      const finalFix = document.createElement('script');
+      finalFix.src = './rn-v1381-selection-mode-fix.js?v=1381';
+      finalFix.async = false;
+      finalFix.onerror = () => console.error('RIVALSNOTEBOOK v13.81 selection-mode fixes could not be loaded.');
+      document.head.appendChild(finalFix);
+    }, {once:true});
     document.head.appendChild(latest);
   }, {once:true});
   document.head.appendChild(script);
