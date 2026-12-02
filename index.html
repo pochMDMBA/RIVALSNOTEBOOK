@@ -7300,6 +7300,9 @@ body.playbook-mode #rnToolSettings .rn-setting-row.rn-color-row[hidden]{display:
     enemyButton.setAttribute('aria-pressed',String(enemyMode));
     enemyButton.classList.toggle('active',enemyMode);
     enemyButton.textContent='E';
+    enemyButton.title=enemyMode
+      ? 'Enemy placement is active. Existing items keep their side until selected and E is pressed.'
+      : 'Select an existing item and press E to change it to Enemy; new items follow this mode.';
   }
   if(enemyButton&&!enemyButton.dataset.rnV1321Bound){
     enemyButton.dataset.rnV1321Bound='1';
