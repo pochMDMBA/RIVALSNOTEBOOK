@@ -470,7 +470,7 @@ function updateCommunityCommentCount(thread,count){
   button.dataset.commentCount=String(Math.max(0,Math.trunc(Number(count)||0)));
  });
 }
-async function loadCommunityCommentThread(thread,panel){
+async function loadCommunityCommentThread(thread,panel,force=false){
  const api=window.__rnCommunityCommentsApi;
  const list=panel?.querySelector('.rn-community-comment-list');
  if(!list)return;
@@ -483,22 +483,49 @@ async function loadCommunityCommentThread(thread,panel){
   const parsed=JSON.parse(panel.getAttribute('data-comment-thread-aliases')||'[]');
   if(Array.isArray(parsed))aliases=parsed.filter(x=>typeof x==='string');
  }catch(_){}
- list.textContent='Loading discussion...';
+ const keys=[...new Set([String(thread||''),...aliases].map(x=>String(x||'').trim()).filter(Boolean))];
+ const signature=keys.slice().sort().join('|');
+ if(!signature)return;
+ if(!force&&list.dataset.loadedSignature===signature)return;
+ if(list.dataset.loadingSignature===signature)return;
+ const requestId=String((Number(list.dataset.requestId)||0)+1);
+ list.dataset.requestId=requestId;
+ list.dataset.loadingSignature=signature;
+ list.innerHTML="<div class='rn-comment-loading'>Loading discussion...</div>";
+ let timeoutId=0;
  try{
-  const result=await api.load(thread,aliases);
+  const result=await Promise.race([
+   api.load(thread,aliases),
+   new Promise((_,reject)=>{timeoutId=setTimeout(()=>reject(new Error('The comments request timed out. Tap RETRY to try again.')),12000);})
+  ]);
+  if(timeoutId)clearTimeout(timeoutId);
+  if(list.dataset.requestId!==requestId||!list.isConnected)return;
   if(result?.error)throw result.error;
   const rows=Array.isArray(result?.data)?result.data:[];
   list.innerHTML=communityCommentRowsHtml(rows);
+  list.dataset.loadedSignature=signature;
   updateCommunityCommentCount(thread,rows.length);
+  if(api.loadOwnedIds&&api.isSignedIn?.()){
+   api.loadOwnedIds(keys).then(owned=>{
+    if(list.dataset.requestId!==requestId||!list.isConnected||owned?.error)return;
+    const ids=new Set(Array.isArray(owned?.data)?owned.data.map(String):[]);
+    list.innerHTML=communityCommentRowsHtml(rows.map(row=>({...row,can_delete:ids.has(String(row.id))})));
+   }).catch(error=>console.warn('[RIVALSNOTEBOOK] Comment ownership lookup:',error));
+  }
  }catch(error){
-  list.textContent='Could not load comments: '+String(error?.message||error);
+  if(timeoutId)clearTimeout(timeoutId);
+  if(list.dataset.requestId!==requestId||!list.isConnected)return;
+  list.dataset.loadedSignature='';
+  list.innerHTML="<div class='rn-comment-empty'>"+escapeHtml(String(error?.message||error))+"</div><button type='button' class='rn-comment-retry' data-community-comment-retry='true'>RETRY</button>";
+ }finally{
+  if(list.dataset.requestId===requestId)delete list.dataset.loadingSignature;
  }
 }
 async function refreshCommunityCommentCounts(root=document){
  const api=window.__rnCommunityCommentsApi;
  if(!api?.isConfigured?.())return;
  const scope=root&&root.querySelectorAll?root:document;
- const buttons=[...scope.querySelectorAll('[data-community-comment-toggle]')];
+ const buttons=[...(scope.matches?.('[data-community-comment-toggle]')?[scope]:[]),...scope.querySelectorAll('[data-community-comment-toggle]')];
  if(!buttons.length)return;
  const entries=buttons.map(button=>{
   let aliases=[];
@@ -522,6 +549,14 @@ async function refreshCommunityCommentCounts(root=document){
  }catch(error){console.warn('[RIVALSNOTEBOOK] Community comment counts:',error)}
 }
 window.__rnRefreshCommunityCommentCounts=refreshCommunityCommentCounts;
+window.__rnLoadOpenCommunityComments=(root=document,force=false)=>{
+ const scope=root&&root.querySelectorAll?root:document;
+ const panels=[...(scope.matches?.('[data-community-comment-panel]:not([hidden])')?[scope]:[]),...scope.querySelectorAll('[data-community-comment-panel]:not([hidden])')];
+ panels.forEach(panel=>{
+  const thread=panel.getAttribute('data-community-comment-panel')||'';
+  if(thread)loadCommunityCommentThread(thread,panel,force);
+ });
+};
 document.addEventListener('click',event=>{
  const target=event.target instanceof Element?event.target:null;
  const button=target?target.closest('[data-community-comment-toggle]'):null;
@@ -536,7 +571,16 @@ document.addEventListener('click',event=>{
  const index=state.openCommunityCommentThreads.indexOf(thread);
  if(willOpen&&index<0)state.openCommunityCommentThreads.push(thread);
  if(!willOpen&&index>=0)state.openCommunityCommentThreads.splice(index,1);
- if(willOpen)loadCommunityCommentThread(thread,panel);
+ if(willOpen){loadCommunityCommentThread(thread,panel,true);refreshCommunityCommentCounts(card||document);}
+});
+document.addEventListener('click',event=>{
+ const target=event.target instanceof Element?event.target:null;
+ const retry=target?target.closest('[data-community-comment-retry]'):null;
+ if(!retry)return;
+ event.preventDefault();event.stopPropagation();
+ const panel=retry.closest('[data-community-comment-panel]');
+ const thread=panel?.getAttribute('data-community-comment-panel')||'';
+ if(thread)loadCommunityCommentThread(thread,panel,true);
 });
 document.addEventListener('click',async event=>{
  const target=event.target instanceof Element?event.target:null;
@@ -554,7 +598,7 @@ document.addEventListener('click',async event=>{
   if(!result?.data?.id)throw new Error('The database did not confirm deletion. You can delete only comments posted by your account.');
   const panel=button.closest('[data-community-comment-panel]');
   const thread=panel?.getAttribute('data-community-comment-panel')||'';
-  if(thread)await loadCommunityCommentThread(thread,panel);
+  if(thread)await loadCommunityCommentThread(thread,panel,true);
   await refreshCommunityCommentCounts(panel?.closest('.rn-reddit-post')||document);
   if(typeof toast==='function')toast('Comment deleted.');
  }catch(error){
@@ -585,7 +629,7 @@ document.addEventListener('submit',async event=>{
   const result=await api.add(thread,message);
   if(result?.error)throw result.error;
   textarea.value='';
-  await loadCommunityCommentThread(thread,panel);
+  await loadCommunityCommentThread(thread,panel,true);
   await refreshCommunityCommentCounts(panel?.closest('.rn-reddit-post')||document);
   if(typeof toast==='function')toast('Comment posted publicly.');
  }catch(error){
@@ -596,14 +640,14 @@ window.addEventListener('rn-account-state-changed',()=>{
  refreshCommunityCommentCounts(document);
  document.querySelectorAll('[data-community-comment-panel]:not([hidden])').forEach(panel=>{
   const thread=panel.getAttribute('data-community-comment-panel')||'';
-  if(thread)loadCommunityCommentThread(thread,panel);
+  if(thread)loadCommunityCommentThread(thread,panel,true);
  });
 });
 window.addEventListener('rn-community-comments-changed',()=>{
  refreshCommunityCommentCounts(document);
  document.querySelectorAll('[data-community-comment-panel]:not([hidden])').forEach(panel=>{
   const thread=panel.getAttribute('data-community-comment-panel')||'';
-  if(thread)loadCommunityCommentThread(thread,panel);
+  if(thread)loadCommunityCommentThread(thread,panel,true);
  });
 });
 
@@ -4523,7 +4567,7 @@ body.playbook-mode .sidebar-play-panel .play-action-row .btn{flex:1!important;mi
 
 
 <script src="./config.js"></script>
-<script src="./rivalsnotebook.js?v=1392"></script>
+<script src="./rivalsnotebook.js?v=1393"></script>
 <style id="rn-final-polish">
   body.playbook-mode .playbook-mark{width:27px!important;height:27px!important;border:1px solid #c4a957!important;border-radius:6px!important;background:linear-gradient(145deg,#3e3927,#182c35)!important;color:#ffe79b!important;font-size:10px!important;box-shadow:0 2px 7px #0007!important}
   body.playbook-mode .board-pen-tool-row #penDashedArrowBtn{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;padding:2px!important;overflow:hidden!important;border:1px solid #3f5a6c!important;border-radius:4px!important}
@@ -8930,7 +8974,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1392"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1393"></script>
 
 </body>
 </html>
