@@ -86,11 +86,19 @@
     if (bundledDefaultMaps[kind]) return bundledDefaultMaps[kind];
     const defaults = kind === 'synergy' ? DEFAULT_COMBOS : DEFAULT_COUNTER_TIPS;
     const normalizer = kind === 'synergy' ? normalizeCombos : normalizeTips;
-    const normalized = typeof window.rnMergeBuiltInRecords === 'function'
-      ? window.rnMergeBuiltInRecords(defaults, [], normalizer, [])
-      : normalizer(defaults);
-    bundledDefaultMaps[kind] = new Map((normalized || []).map(record => [String(record.id), record]));
-    return bundledDefaultMaps[kind];
+    const normalized = normalizer(defaults);
+    const migrated = typeof window.rnMergeBuiltInRecords === 'function'
+      ? window.rnMergeBuiltInRecords(defaults, normalized, normalizer, [])
+      : normalized;
+    const map = new Map();
+    [...(normalized || []), ...(migrated || [])].forEach(record => {
+      if (!record?.id) return;
+      const id = String(record.id);
+      if (!map.has(id)) map.set(id,new Set());
+      map.get(id).add(recordFingerprint(record));
+    });
+    bundledDefaultMaps[kind] = map;
+    return map;
   }
   function recordFingerprint(record) {
     const copy = {...(record || {})};
@@ -100,8 +108,8 @@
     return JSON.stringify(Object.keys(copy).sort().map(key => [key, copy[key]]));
   }
   function isBundledDefaultRecord(record,kind) {
-    const base = bundledDefaultMap(kind).get(String(record?.id || ''));
-    return !!base && recordFingerprint(record) === recordFingerprint(base);
+    const fingerprints = bundledDefaultMap(kind).get(String(record?.id || ''));
+    return !!fingerprints && fingerprints.has(recordFingerprint(record));
   }
   function isOfficialTeamUp(record) {
     return !!record && (
