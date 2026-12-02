@@ -609,23 +609,7 @@
       window.newBoardItem = wrapped;
     }
 
-    if (!board.dataset.rnV1367GreenAllyBound) {
-      board.dataset.rnV1367GreenAllyBound = '1';
-      board.addEventListener('pointerdown', event => {
-        if (!greenMode || event.button !== 0) return;
-        const element = event.target.closest?.('.board-item');
-        if (!element) return;
-        const item = (s()?.playItems || []).find(candidate => String(candidate.id) === String(element.dataset.boardItem));
-        if (!item || !['hero','ability'].includes(item.type) || (item.side === 'ally' && item.greenBorder === true)) return;
-        item.side = 'ally';
-        item.greenBorder = true;
-        element.classList.add('board-green');
-        element.classList.remove('board-enemy','board-ally');
-        const label = element.querySelector('.board-side-label');
-        if (label) label.textContent = 'ALLY';
-        window.persist?.();
-      }, true);
-    }
+
 
     wrapGlobal('renderBoardItem', '__rnV1367GreenAllyRender', original => function (item) {
       const element = original.apply(this, arguments);
