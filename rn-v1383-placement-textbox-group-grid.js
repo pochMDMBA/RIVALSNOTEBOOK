@@ -54,12 +54,13 @@
         item?.type === 'text' && String(item.id) === wanted
       ) || null;
     }
-    const active = window.__rnActiveTextItem;
-    if (active?.type === 'text') return active;
     const selectedId = String(current.selectedBoardItem || '');
-    return (current.playItems || []).find(item =>
+    const selected = (current.playItems || []).find(item =>
       item?.type === 'text' && String(item.id) === selectedId
-    ) || null;
+    );
+    if (selected) return selected;
+    const active = window.__rnActiveTextItem;
+    return active?.type === 'text' ? active : null;
   }
 
   function colorToRgba(hex, opacity) {
@@ -70,8 +71,20 @@
       ((number >> 8) & 255) + ',' + (number & 255) + ',' + alpha + ')';
   }
 
-  function attachActiveTextItem(editor, item) {
+  function attachActiveTextItem(editor, item, isNew = false) {
     if (!editor?.isConnected || item?.type !== 'text') return editor;
+    if (isNew) {
+      const defaults = window.__rnGetTextStyleDefaults?.() || {};
+      item.fillColor = defaults.fillColor || '#000000';
+      item.fillOpacity = Number.isFinite(Number(defaults.fillOpacity)) ? Number(defaults.fillOpacity) : 0.3;
+      item.borderColor = defaults.borderColor || '#000000';
+      item.textColor = defaults.textColor || '#ffffff';
+      item.noFill = defaults.noFill === true;
+      item.noBorder = defaults.noBorder !== false;
+      item.bold = defaults.bold === true;
+      item.fontSize = Number(defaults.fontSize) || 20;
+      item.textAlign = defaults.textAlign || 'center';
+    }
 
     window.__rnActiveTextEditor = editor;
     window.__rnActiveTextItem = item;
@@ -122,12 +135,12 @@
         const current = getState();
         const before = new Set((current?.playItems || []).map(item => String(item.id)));
         const result = originalShow.apply(this, arguments);
-        const item = findTextItem() ||
-          (current?.playItems || []).find(candidate =>
-            candidate?.type === 'text' && !before.has(String(candidate.id))
-          ) || null;
+        const createdItem = (current?.playItems || []).find(candidate =>
+          candidate?.type === 'text' && !before.has(String(candidate.id))
+        ) || null;
+        const item = createdItem || findTextItem();
         const editor = result || window.__rnActiveTextEditor;
-        return attachActiveTextItem(editor, item);
+        return attachActiveTextItem(editor, item, !!createdItem);
       };
       wrappedShow.__rnV1383TextEditor = true;
       wrappedShow.__rnV1383Original = originalShow;
