@@ -448,6 +448,16 @@
       pendingLocalImport = savedPendingImport;
       applyWorkspaceSnapshot(data.data);
       clearAccountBackup(userId);
+
+      // Clean legacy bundled reference rows from older account workspaces.
+      // Only exact, unmodified bundled rows are removed; private entries and
+      // user-edited overrides are retained.
+      const storedTips = Array.isArray(data.data.counterTips) ? data.data.counterTips : [];
+      const storedCombos = Array.isArray(data.data.combos) ? data.data.combos : [];
+      const hasBundledRows =
+        workspaceRecordsForStorage(storedTips, DEFAULT_COUNTER_TIPS, normalizeTips).length < storedTips.length ||
+        workspaceRecordsForStorage(storedCombos, DEFAULT_COMBOS, normalizeCombos).length < storedCombos.length;
+      if (hasBundledRows) await saveWorkspaceNow();
     } else {
       // Never replace a recoverable account backup with an empty starter workspace.
       const recoverable = localBackup?.data && hasLocalWorkspaceContent(localBackup.data)
@@ -475,6 +485,14 @@
     if (!sb || !currentUser || applyingRemote) return false;
     const userId = currentUser.id;
     const snapshot = safeClone(snapshotOverride || workspaceSnapshot());
+    // Also sanitize snapshots supplied by local-backup recovery so bundled
+    // starter records are not written back into private account storage.
+    if (Array.isArray(snapshot.counterTips)) {
+      snapshot.counterTips = workspaceRecordsForStorage(snapshot.counterTips, DEFAULT_COUNTER_TIPS, normalizeTips);
+    }
+    if (Array.isArray(snapshot.combos)) {
+      snapshot.combos = workspaceRecordsForStorage(snapshot.combos, DEFAULT_COMBOS, normalizeCombos);
+    }
     const revision = ++workspaceSaveRevision;
     const write = async () => {
       if (!sb || !currentUser || currentUser.id !== userId) return false;
