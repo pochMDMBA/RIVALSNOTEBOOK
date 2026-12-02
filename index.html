@@ -547,7 +547,13 @@ document.addEventListener('submit',async event=>{
  }catch(error){
   if(typeof toast==='function')toast('Could not post comment: '+String(error?.message||error));
  }finally{if(button)button.disabled=false;}
-});;
+});
+window.addEventListener('rn-account-state-changed',()=>{
+ refreshCommunityCommentCounts(document);
+ document.querySelectorAll('[data-community-comment-panel]:not([hidden])').forEach(panel=>{
+  const thread=panel.getAttribute('data-community-comment-panel')||'';
+  if(thread)loadCommunityCommentThread(thread,panel);
+ });
 });
 window.addEventListener('rn-community-comments-changed',()=>{
  refreshCommunityCommentCounts(document);
