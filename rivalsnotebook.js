@@ -507,6 +507,7 @@
           try { localStorage.setItem(resetKey, NOTEBOOK_CONTENT_RESET_VERSION); } catch (_) {}
           clearAccountBackup(userId);
           clearPendingLocalImport(userId);
+          pendingLocalImport = null;
         }
       } else {
         // Clean legacy bundled reference rows from older account workspaces.
