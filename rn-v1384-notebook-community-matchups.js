@@ -434,7 +434,7 @@
         // simple text, matching the Community Counterpicker contribution label.
         const pointNode=actionHost.querySelector('.rn-post-points')
           ||communityRow?.querySelector('.rn-post-points,.rn-synergy-contribution-points');
-        const pointText=String(pointNode?.textContent||'').replace(/\\s+/g,' ').trim();
+        const pointText=String(pointNode?.textContent||'').replace(/\s+/g,' ').trim();
         pointNode?.remove();
         communityRow?.querySelectorAll('.rn-synergy-community-points').forEach(node=>node.remove());
         if(!legacy&&!communityRow){
