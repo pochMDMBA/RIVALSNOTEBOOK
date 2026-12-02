@@ -795,6 +795,7 @@
   window.__rnCommunityMatchupsApi = {
     isConfigured: () => !!(hasConfig() && sb),
     currentUserId: () => String(currentUser?.id || ''),
+    isAdmin: () => !!currentUser && String(currentUser.email || '').trim().toLowerCase() === 'pocholoansay@gmail.com',
     load: async kind => {
       if (!sb) return {data:null,error:{message:'Connect a Supabase project to browse the public community directory.'}};
       await refreshCommunityVotes(false);
@@ -805,27 +806,30 @@
         .limit(300);
     },
     deletePublished: async (kind, record) => {
-      if (!record || !['synergy','counter_tip'].includes(kind)) return {ok:true,deleted:false};
-      const hasCommunityIdentity=!!(record.communityMatchupId || record.communitySourceId || record.communityThreadKey);
+      if (!record || !['synergy','counter_tip'].includes(kind)) return {ok:false,deleted:false,error:{message:'The Community entry is invalid.'}};
       if (!sb || !currentUser) {
-        return hasCommunityIdentity
-          ? {ok:false,error:{message:'Sign in and reconnect before deleting this published Community entry.'}}
-          : {ok:true,deleted:false};
+        return {ok:false,deleted:false,error:{message:'Sign in and reconnect before deleting a Community entry.'}};
       }
-      let query=sb.from('community_matchups').delete()
-        .eq('owner_id',currentUser.id)
-        .eq('content_type',kind);
-      const communityId=String(record.communityMatchupId || record.communitySourceId || '');
-      if (communityId) query=query.eq('id',communityId);
-      else query=query.eq('source_id',String(record.id));
-      const result=await query.select('id');
-      if(result.error)return {ok:false,error:result.error};
+      const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const threadId=String(record.communityThreadKey||'').replace(/^community-matchup:/,'');
+      const communityId=[record.communityMatchupId,record.communitySourceId,record.id,threadId]
+        .map(value=>String(value||'').trim()).find(value=>uuidPattern.test(value)) || '';
+      if(!communityId)return {ok:false,deleted:false,error:{message:'The public Community submission ID is missing.'}};
+      // RLS authorizes the owner or an authenticated Community admin.
+      const result=await sb.from('community_matchups').delete()
+        .eq('id',communityId)
+        .eq('content_type',kind)
+        .select('id');
+      if(result.error)return {ok:false,deleted:false,error:result.error};
       const deleted=Array.isArray(result.data)&&result.data.length>0;
       if(deleted){
+        await refreshCommunityVotes(false);
         window.dispatchEvent(new Event('rn-community-matchups-changed'));
         window.dispatchEvent(new Event('rn-community-comments-changed'));
       }
-      return {ok:true,deleted};
+      return deleted
+        ? {ok:true,deleted:true}
+        : {ok:false,deleted:false,error:{message:'The submission may already be deleted, or your account does not have permission to delete it.'}};
     },
     publish: async (kind, record) => {
       if (!requireAccount('submit to the community')) {
