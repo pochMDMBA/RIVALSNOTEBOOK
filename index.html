@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>RIVALSNOTEBOOK · v14.02</title>
+<title>RIVALSNOTEBOOK · v14.03</title>
 <style>
 :root{--bg:#2d333f;--panel:#383f4c;--panel2:#303641;--line:#4b5361;--text:#f3f5f8;--muted:#b8c0cc;--yellow:#f5d54e;--blue:#48a9ed;--red:#f16d5d;--green:#56c77d;--orange:#f3a23c;--shadow:0 12px 30px #0003}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.38 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;max-width:1600px;margin:auto;padding:17px 24px 18px;display:flex;flex-direction:column;gap:13px;min-height:0}
@@ -9011,7 +9011,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1417"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1418"></script>
 
 </body>
 </html>
@@ -9499,4 +9499,100 @@ body.groups-mode .group-rule-expandable .rn-group-synergy-meta .rn-synergy-stren
   }
 })();
 </script>
+
+<style id="rn-v14-03-synergy-toolbar-and-lineup-polish">
+/* Use the same enlarged team slots in Counterpicker and Synergies. */
+#counterPage .team-slot,
+#synergiesPage .synergy-results>.allied-lineup>.team-slot{
+  box-sizing:border-box!important;
+  height:84px!important;min-height:84px!important;max-height:84px!important;
+  padding:3px!important;gap:1px!important;overflow:visible!important;
+}
+#counterPage .slot-portrait,
+#synergiesPage .synergy-results>.allied-lineup>.team-slot .slot-portrait{
+  box-sizing:border-box!important;
+  flex:0 0 60px!important;
+  width:56px!important;min-width:56px!important;max-width:56px!important;
+  height:60px!important;min-height:60px!important;max-height:60px!important;
+  overflow:visible!important;background:transparent!important;
+}
+#counterPage .slot-portrait img,
+#synergiesPage .synergy-results>.allied-lineup>.team-slot .slot-portrait img{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;
+  object-fit:contain!important;object-position:center center!important;
+}
+#counterPage .team-slot .slot-name,
+#synergiesPage .synergy-results>.allied-lineup>.team-slot .slot-name{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  position:static!important;flex:0 0 auto!important;
+  max-width:calc(100% - 4px)!important;
+  margin:0!important;padding:0!important;
+  font-size:8px!important;line-height:1.15!important;
+  text-align:center!important;white-space:nowrap!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;
+}
+body:not(.playbook-mode) #synergiesPage .synergy-results>.allied-lineup{
+  grid-auto-rows:minmax(0,84px)!important;
+  height:88px!important;min-height:88px!important;max-height:88px!important;
+  overflow:visible!important;align-items:stretch!important;
+}
+body:not(.playbook-mode) #synergiesPage .synergy-results>.allied-lineup>.team-slot{
+  width:100%!important;height:84px!important;min-height:84px!important;max-height:84px!important;
+  overflow:visible!important;
+}
+@media(max-width:600px){
+  #counterPage .team-slot,
+  #synergiesPage .synergy-results>.allied-lineup>.team-slot{
+    height:78px!important;min-height:78px!important;max-height:78px!important;
+  }
+  #counterPage .slot-portrait,
+  #synergiesPage .synergy-results>.allied-lineup>.team-slot .slot-portrait{
+    flex-basis:54px!important;width:50px!important;min-width:50px!important;max-width:50px!important;
+    height:54px!important;min-height:54px!important;max-height:54px!important;
+  }
+  body:not(.playbook-mode) #synergiesPage .synergy-results>.allied-lineup{
+    grid-template-rows:repeat(2,78px)!important;
+    height:160px!important;min-height:160px!important;max-height:160px!important;
+  }
+}
+/* Put Recommended Synergies on the same toolbar row as its checkboxes and actions. */
+#synergiesPage .rn-synergy-content-toolbar{
+  box-sizing:border-box!important;
+  display:flex!important;flex-direction:row!important;
+  align-items:center!important;justify-content:space-between!important;
+  flex-wrap:nowrap!important;gap:12px!important;
+  width:100%!important;min-width:0!important;
+}
+#synergiesPage .rn-synergy-content-toolbar-title{
+  display:flex!important;flex:0 0 auto!important;
+  flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;align-self:center!important;
+  margin:0!important;padding:0!important;
+  font-size:16px!important;font-weight:850!important;
+  line-height:1.2!important;white-space:nowrap!important;
+}
+#synergiesPage .rn-synergy-content-toolbar-title:after{
+  content:""!important;display:block!important;
+  width:31px!important;height:2px!important;
+  margin-top:5px!important;background:var(--yellow,#f5d54e)!important;
+}
+#synergiesPage .rn-synergy-content-toolbar-actions,
+#synergiesPage #synergyAddMount{
+  display:flex!important;flex:1 1 auto!important;
+  align-items:center!important;justify-content:flex-end!important;
+  align-self:center!important;flex-wrap:wrap!important;
+  gap:8px!important;min-width:0!important;margin:0!important;
+}
+#synergiesPage #synergyAddMount>label,
+#synergiesPage #synergyAddMount>button{
+  display:inline-flex!important;align-items:center!important;
+  align-self:center!important;margin:0!important;
+}
+@media(max-width:1050px){
+  #synergiesPage .rn-synergy-content-toolbar{flex-wrap:wrap!important;align-items:flex-start!important}
+  #synergiesPage .rn-synergy-content-toolbar-actions,
+  #synergiesPage #synergyAddMount{justify-content:flex-start!important;flex:1 1 100%!important}
+}
+</style>
 
