@@ -800,6 +800,51 @@
     refreshVotes: async () => await refreshCommunityVotes(false)
   };
 
+  // Public discussion for community matchups. Reads are public; posting requires an account.
+  window.__rnCommunityCommentsApi = {
+    isConfigured: () => !!(hasConfig() && sb),
+    isSignedIn: () => !!currentUser,
+    load: async threadKey => {
+      if (!sb) return {data:null,error:{message:'Connect a Supabase project to load community comments.'}};
+      const thread = String(threadKey || '').trim().slice(0,500);
+      if (!thread) return {data:null,error:{message:'The discussion thread is missing.'}};
+      return await sb.from('community_matchup_comments')
+        .select('id,thread_key,owner_id,author_name,body,created_at')
+        .eq('thread_key',thread)
+        .order('created_at',{ascending:true})
+        .limit(100);
+    },
+    loadCounts: async threadKeys => {
+      if (!sb) return {data:null,error:{message:'Connect a Supabase project to load community comment counts.'}};
+      const keys = [...new Set((threadKeys || []).map(value => String(value || '').trim()).filter(Boolean))];
+      const counts = Object.fromEntries(keys.map(key => [key,0]));
+      if (!keys.length) return {data:counts,error:null};
+      const result = await sb.from('community_matchup_comments')
+        .select('thread_key')
+        .in('thread_key',keys);
+      if (result.error) return {data:null,error:result.error};
+      (result.data || []).forEach(row => {
+        const key = String(row.thread_key || '');
+        if (Object.prototype.hasOwnProperty.call(counts,key)) counts[key] += 1;
+      });
+      return {data:counts,error:null};
+    },
+    add: async (threadKey, body) => {
+      if (!requireAccount('comment on a community entry')) {
+        return {data:null,error:{message:'Sign in is required to comment.'}};
+      }
+      const thread = String(threadKey || '').trim().slice(0,500);
+      const message = String(body || '').trim().slice(0,500);
+      if (!thread || !message) return {data:null,error:{message:'Write a comment before posting.'}};
+      return await sb.from('community_matchup_comments').insert({
+        thread_key:thread,
+        owner_id:currentUser.id,
+        author_name:communitySubmitterDisplayName(),
+        body:message
+      }).select('id,thread_key,owner_id,author_name,body,created_at').single();
+    }
+  };
+
   // Replace browser-local counters with account-backed directional community votes.
   window.voteItem = async function(kind, id) {
     const list = kind === 'counter' ? state.counterTips : state.combos;
