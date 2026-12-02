@@ -656,6 +656,15 @@
     }
     syncButton();
     window.__rnGreenAllyModeActive = () => greenMode;
+    // Selection synchronization changes placement state only. It never edits the
+    // selected board item; the button's ordinary click handler remains the explicit edit.
+    window.__rnSetGreenAllyMode = value => {
+      greenMode = !!value;
+      if (greenMode && typeof window.__rnSetEnemyMode === 'function') window.__rnSetEnemyMode(false);
+      try { localStorage.setItem(key, greenMode ? '1' : '0'); } catch (_) {}
+      syncButton();
+      return greenMode;
+    };
   }
 
   function installStyles() {
