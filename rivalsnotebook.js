@@ -249,10 +249,13 @@
   }
 
   function workspaceRecordsForStorage(records, defaults, normalizer) {
-    const baselineRows = typeof window.rnMergeBuiltInRecords === 'function'
-      ? window.rnMergeBuiltInRecords(defaults, [], normalizer, [])
-      : normalizer(defaults);
-    const baselineById = new Map((baselineRows || []).map(record => [String(record.id), record]));
+    const normalizedDefaults = normalizer(defaults);
+    // Include both the original bundled wording and known automatic migration
+    // variants, so migrated starter rows are still recognized as bundled data.
+    const migratedDefaults = typeof window.rnMergeBuiltInRecords === 'function'
+      ? window.rnMergeBuiltInRecords(defaults, normalizedDefaults, normalizer, [])
+      : normalizedDefaults;
+    const bundledFingerprintsById = new Map();
     const fingerprint = record => {
       const copy = {...(record || {})};
       // Vote data is global / account-derived, so it should never make a bundled
@@ -262,11 +265,17 @@
       delete copy.myVoteDirection;
       return JSON.stringify(Object.keys(copy).sort().map(key => [key, copy[key]]));
     };
+    [...(normalizedDefaults || []), ...(migratedDefaults || [])].forEach(record => {
+      if (!record?.id) return;
+      const id = String(record.id);
+      if (!bundledFingerprintsById.has(id)) bundledFingerprintsById.set(id, new Set());
+      bundledFingerprintsById.get(id).add(fingerprint(record));
+    });
     return (Array.isArray(records) ? records : []).filter(record => {
       if (!record || !record.id) return false;
-      const bundled = baselineById.get(String(record.id));
+      const bundledFingerprints = bundledFingerprintsById.get(String(record.id));
       // Persist newly-authored entries and genuine edits to a bundled entry only.
-      return !bundled || fingerprint(record) !== fingerprint(bundled);
+      return !bundledFingerprints || !bundledFingerprints.has(fingerprint(record));
     });
   }
 
