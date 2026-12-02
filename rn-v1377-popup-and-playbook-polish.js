@@ -189,7 +189,7 @@
   }
 })();
 
-/* Load the v13.79 group picker, v13.80 circular logos, and v13.81 selection-mode fixes last. */
+/* Load the v13.79 group picker, v13.80 circular logos, v13.81 selection modes, and v13.82 working-board defaults last. */
 (() => {
   if (window.__rnV1379RequestedFixesLoader) return;
   window.__rnV1379RequestedFixesLoader = true;
@@ -211,6 +211,15 @@
       finalFix.src = './rn-v1381-selection-mode-fix.js?v=1381';
       finalFix.async = false;
       finalFix.onerror = () => console.error('RIVALSNOTEBOOK v13.81 selection-mode fixes could not be loaded.');
+      finalFix.addEventListener('load', () => {
+        if (window.__rnV1382WorkspaceTextLoader) return;
+        window.__rnV1382WorkspaceTextLoader = true;
+        const workspaceText = document.createElement('script');
+        workspaceText.src = './rn-v1382-workspace-and-text-defaults.js?v=1382';
+        workspaceText.async = false;
+        workspaceText.onerror = () => console.error('RIVALSNOTEBOOK v13.82 workspace and text defaults could not be loaded.');
+        document.head.appendChild(workspaceText);
+      }, {once:true});
       document.head.appendChild(finalFix);
     }, {once:true});
     document.head.appendChild(latest);
