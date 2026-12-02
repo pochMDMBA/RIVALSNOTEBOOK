@@ -327,3 +327,11 @@ The sign-out path now attempts a final cloud save before clearing the signed-in 
 - The Green Ally placement modifier is now labelled **A**, appears before **E**, and neutral, unmodified hero icons retain a subtle neutral border.
 
 For installations already using Supabase, run [the notebook-creation RPC migration](supabase/migrations/20261202_create_notebook_rpc.sql) in the same project configured for the website. The complete [schema.sql](supabase/schema.sql) also includes the function for new installations.
+
+## V13.94 Community voting and moderation
+
+- Published Synergy and Counterpicker entries use the public Community submission UUID as their voting identity. Linked My Notebook cards now display the same public vote count and the signed-in member's upvote state.
+- Counterpicker synchronizes the card-level vote and each individual matchup vote with the corresponding Community submission.
+- Members can delete their own public submissions from Community and from their linked My Notebook cards. The local My Notebook copy remains in place.
+- The verified Supabase Auth account `pocholoansay@gmail.com` is authorized to moderate and delete any Community Synergy or Counterpicker submission and any Community discussion comment. Supabase row-level security enforces this permission.
+- Run `supabase/migrations/20261202_community_admin_moderation_v1394.sql` in the SQL Editor of the Supabase project configured in `config.js` to enable admin moderation and the matching owner-deletion policies.
