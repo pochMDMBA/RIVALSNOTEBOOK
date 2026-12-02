@@ -50,8 +50,9 @@
       const activeEditor = window.__rnActiveTextEditor;
       const activeText = window.__rnActiveTextItem;
       if (activeEditor?.isConnected && activeText?.type === 'text') {
+        // Autosave and tab snapshots must not blur the editor. Blurring here closes
+        // the persistent textbox on every keystroke because input handlers call persist().
         activeText.text = String(activeEditor.value ?? activeText.text ?? '').slice(0, 240);
-        activeEditor.blur?.();
       }
 
       const ctx = context();
