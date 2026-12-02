@@ -581,52 +581,43 @@
       const relevantOfficial = officialTeamUps.filter(record =>
         selected.has(String(record.a || '')) || selected.has(String(record.b || ''))
       );
-      const roles = ['Vanguard','Duelist','Strategist'];
-      const byRole = new Map(roles.map(role => [role,[]]));
-      const roleForPair = record => {
-        const aSelected = selected.has(String(record.a || ''));
-        const bSelected = selected.has(String(record.b || ''));
-        const suggestedHero = aSelected && !bSelected ? record.b :
-          bSelected && !aSelected ? record.a : (aSelected ? record.a : record.b);
-        let suggestedRole = hero(suggestedHero)?.role;
-        if (suggestedRole === 'Multi-role') {
-          const anchor = aSelected ? record.a : (bSelected ? record.b : record.a);
-          suggestedRole = hero(anchor)?.role;
+      let officialMarkup = '';
+      if (relevantOfficial.length) {
+        // Use the same suggested-hero aggregation as regular Synergies:
+        // pair entries are grouped under the recommended teammate and placed
+        // in the matching Vanguard / Duelist / Strategist column.
+        const staging = document.createElement('div');
+        staging.id = 'rn-official-teamup-staging';
+        panel.mount.appendChild(staging);
+        try {
+          if (typeof window.renderComboCards === 'function') {
+            window.renderComboCards(relevantOfficial,staging.id,'official');
+          } else if (typeof cardRenderer === 'function') {
+            staging.innerHTML = '<div class="combo-list">' +
+              relevantOfficial.map(record => cardRenderer(record)).join('') + '</div>';
+          }
+
+          // Official built-ins are read-only. Keep their official label and
+          // point total, but remove every interactive Community / edit action.
+          staging.querySelectorAll(
+            '.edit-btn,[data-edit-combo],[data-edit-combo-rule],' +
+            '[data-rn-action="submit"],.rn-notebook-submit,' +
+            '.vote-btn,[data-vote-combo],[data-vote-combo-rule],.rn-reddit-vote-stack,' +
+            '[data-rn-vote-direction],.rn-post-comment-toggle,[data-community-comment-toggle],' +
+            '[data-community-comment-panel]'
+          ).forEach(node => node.remove());
+
+          if (staging.innerHTML.trim()) {
+            officialMarkup =
+              '<section class="rn-official-teamups-normal-section">' +
+              '<div class="rn-official-teamups-role-heading">OFFICIAL IN-GAME TEAM-UPS</div>' +
+              staging.innerHTML +
+              '</section>';
+          }
+        } finally {
+          staging.remove();
         }
-        if (typeof roleColumnForRole === 'function') return roleColumnForRole(suggestedRole);
-        const normalized = String(suggestedRole || '').toLowerCase();
-        return normalized === 'vanguard' ? 'Vanguard' :
-          (normalized === 'strategist' || normalized === 'support') ? 'Strategist' : 'Duelist';
-      };
-      relevantOfficial.forEach(record => {
-        const role = roleForPair(record);
-        (byRole.get(role) || byRole.get('Duelist')).push(record);
-      });
-      const compare = (a,b) =>
-        (typeof synergyPoints === 'function' ? synergyPoints(b) - synergyPoints(a) : 0) ||
-        (Number(b.votes) || 0) - (Number(a.votes) || 0) ||
-        String(a.a || '').localeCompare(String(b.a || '')) ||
-        String(a.b || '').localeCompare(String(b.b || ''));
-      const columns = roles.map(role => {
-        const entries = byRole.get(role).sort(compare);
-        const roleClass = typeof roleColumnClass === 'function'
-          ? roleColumnClass(role)
-          : role.toLowerCase();
-        const cards = typeof cardRenderer === 'function'
-          ? entries.map(record => cardRenderer(record)).join('')
-          : '';
-        return '<section class="rn-role-column rn-synergy-role-column" data-role="' + role.toLowerCase() + '">' +
-          '<div class="rn-role-column-head"><span class="role-pill ' + roleClass + '">' + role + '</span>' +
-          '<span class="rn-role-column-count">' + entries.length + ' ' + (entries.length === 1 ? 'PICK' : 'PICKS') + '</span></div>' +
-          '<div class="rn-role-card-stack">' +
-          (cards || '<div class="rn-role-empty">No Official Team-Ups</div>') +
-          '</div></section>';
-      }).join('');
-      const officialMarkup = relevantOfficial.length
-        ? '<section class="rn-official-teamups-role-section">' +
-          '<div class="rn-official-teamups-role-heading">OFFICIAL IN-GAME TEAM-UPS</div>' +
-          '<div class="rn-role-columns rn-synergy-columns">' + columns + '</div></section>'
-        : '';
+      }
       if (!privateMarkup && !officialMarkup) {
         panel.mount.innerHTML = '<div class="empty-state">Your My Notebook is empty. Add a synergy or select an allied hero to see Official Team-Ups.</div>';
       } else {
