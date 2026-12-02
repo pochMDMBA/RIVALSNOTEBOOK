@@ -496,8 +496,8 @@
     update();
   }
 
-  /* Green Ally mode mirrors the Enemy modifier. It changes existing selected
-     or clicked icons and makes newly-added hero/skill items green allies. */
+  /* Green Ally mode changes the current selection only when A is pressed and
+     marks newly-added hero/skill items green while the modifier is active. */
   function installGreenAllyModifier() {
     const roleFilters = $('heroRoleFilters');
     const board = $('playBoard');
