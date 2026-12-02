@@ -106,7 +106,7 @@
           </div>
           <div class="rn-field"><label for="rnPassword">PASSWORD</label><input id="rnPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div>
           <div class="rn-modal-actions"><button class="btn primary" type="button" id="rnSignInBtn">SIGN IN</button><button class="btn" type="button" id="rnSignUpBtn">CREATE ACCOUNT</button></div>
-          <div class="rn-modal-actions"><button class="btn danger hidden" type="button" id="rnSignOutBtn">SIGN OUT</button><button class="btn hidden" type="button" id="rnImportLocalBtn">IMPORT THIS DEVICE'S LOCAL DATA</button></div>
+          <div class="rn-modal-actions"><button class="btn danger hidden" type="button" id="rnSignOutBtn">SIGN OUT</button></div>
           <div class="rn-modal-message" id="rnAuthMessage" role="status" aria-live="polite"></div>
           <details class="rn-config-box" id="rnConfigDetails">
             <summary>CONNECT SUPABASE PROJECT</summary>
@@ -144,7 +144,6 @@
     $('rnSignUpBtn')?.addEventListener('click', signUp);
     $('rnSaveDisplayNameBtn')?.addEventListener('click', saveDisplayName);
     $('rnSignOutBtn')?.addEventListener('click', signOut);
-    $('rnImportLocalBtn')?.addEventListener('click', importLocalWorkspace);
     $('rnSaveConfigBtn')?.addEventListener('click', saveConfigFromModal);
     $('rnCreateShareBtn')?.addEventListener('click', createShareLink);
     $('rnCopyShareBtn')?.addEventListener('click', copyShareLink);
@@ -157,7 +156,6 @@
     if ($('rnSupabaseUrl') && !$('rnSupabaseUrl').value) $('rnSupabaseUrl').value = config.supabaseUrl;
     if ($('rnSupabaseKey') && !$('rnSupabaseKey').value) $('rnSupabaseKey').value = config.supabaseAnonKey;
     $('rnSignOutBtn')?.classList.toggle('hidden', !currentUser);
-    $('rnImportLocalBtn')?.classList.toggle('hidden', !currentUser || !pendingLocalImport);
     $('rnSignInBtn')?.classList.toggle('hidden', !!currentUser);
     $('rnSignUpBtn')?.classList.toggle('hidden', !!currentUser);
     $('rnSignUpDisplayNameRow')?.classList.toggle('hidden', !!currentUser);
