@@ -125,6 +125,8 @@
   }
   function privateRows(kind) {
     return localRecords(kind)
+      .filter(record => String(record.source || '') !== 'Player-submitted mechanics tip')
+      .filter(record => !/^rn-v135-c\\d+$/i.test(String(record.id || '')))
       .filter(record => !isBundledDefaultRecord(record,kind))
       .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
       .filter(record => kind === 'counter_tip' || importedFilters[kind] || !record.importedFromCommunity)
@@ -133,21 +135,9 @@
       .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
   }
   function legacyCommunityRows(kind) {
-    // v13.5 player-submitted counter tips predate the shared Community table.
-    // Keep them in the public Community view, never in a member's private notebook.
-    if (kind !== 'counter_tip' || !Array.isArray(DEFAULT_COUNTER_TIPS)) return [];
-    return DEFAULT_COUNTER_TIPS
-      .filter(record => record && String(record.source || '') === 'Player-submitted mechanics tip')
-      .map(record => ({
-        id:String(record.id),
-        owner_id:null,
-        content_type:kind,
-        source_id:String(record.id),
-        payload:Object.assign({},record),
-        submitted_by_name:'Community contributor',
-        created_at:'',
-        legacyBundled:true
-      }));
+    // Community tabs now show only rows explicitly published to the shared
+    // Community directory. Bundled legacy creator examples are not submissions.
+    return [];
   }
   function combineCommunityRows(kind,remoteRows) {
     const rows = Array.isArray(remoteRows) ? remoteRows.slice() : [];
