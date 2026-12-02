@@ -318,14 +318,14 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $$
   select exists (
     select 1 from auth.users u
     where u.id = auth.uid()
       and lower(coalesce(u.email, '')) = 'pocholoansay@gmail.com'
       and u.email_confirmed_at is not null
   );
-$;
+$$;
 revoke all on function public.is_rn_community_admin() from public, anon;
 grant execute on function public.is_rn_community_admin() to authenticated;
 alter table public.community_matchups enable row level security;
@@ -494,12 +494,12 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $$
   select c.id
   from public.community_matchup_comments c
   where c.thread_key = any(coalesce(p_thread_keys, array[]::text[]))
     and (c.owner_id = auth.uid() or public.is_rn_community_admin());
-$;
+$$;
 
 revoke all on function public.my_community_matchup_comment_ids(text[]) from public;
 grant execute on function public.my_community_matchup_comment_ids(text[]) to authenticated;
