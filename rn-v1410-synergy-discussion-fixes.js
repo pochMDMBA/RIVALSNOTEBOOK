@@ -9,7 +9,7 @@
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = \`
+    style.textContent = `
       #synergiesPage .rn-notebook-synergy-edit-actions {
         display:flex!important;align-items:center!important;justify-content:flex-end!important;
         flex-wrap:wrap!important;gap:6px!important;width:100%!important;box-sizing:border-box!important;
@@ -62,12 +62,12 @@
         stroke-linejoin:round!important;pointer-events:none!important;
       }
       .rn-comment-delete.rn-comment-trash:disabled {opacity:.5!important;cursor:default!important}
-    \`;
+    `;
     document.head.appendChild(style);
   }
 
   function normalizeText(node) {
-    return String(node?.textContent || '').replace(/\\s+/g, ' ').trim();
+    return String(node?.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
   function placeTotalPoints(card, header) {
@@ -174,7 +174,7 @@
 
     function signature(values) {
       return [...new Set((values || []).map(value => String(value || '').trim()).filter(Boolean))]
-        .sort().join('\\u001f');
+        .sort().join('\u001f');
     }
 
     function cached(map, key, loader) {
