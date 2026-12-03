@@ -63,7 +63,7 @@
     (Array.isArray(records) ? records : []).forEach(record => {
       const details = officialTeamupAbilityDetails(record);
       if (!details) return;
-      record.reason = details.title + '\\nBase Effect: ' + details.base + '\\nEnhanced Effect: ' + details.enhanced;
+      record.reason = details.title + '\nBase Effect: ' + details.base + '\nEnhanced Effect: ' + details.enhanced;
     });
   }
   function renderOfficialTeamupAbilityDescription(card,record) {
@@ -78,7 +78,7 @@
       '<div class="rn-official-teamup-effect"><strong>Enhanced Effect:</strong> ' + esc(details.enhanced) + '</div>';
   }
   function cleanSubmitterName(value) {
-    return String(value || '').trim().replace(/^submitted by\\s*/i,'').trim();
+    return String(value || '').trim().replace(/^submitted by\s*/i,'').trim();
   }
   function makeSubmittedToCommunityStatus() {
     const status = document.createElement('span');
