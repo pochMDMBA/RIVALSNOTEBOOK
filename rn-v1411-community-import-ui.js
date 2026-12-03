@@ -136,7 +136,8 @@
     const button=$('#counterPage .rn-counter-hide-all');
     if(!root||!button)return;
     root.classList.toggle('rn-counter-details-hidden',counterDetailsHidden);
-    button.textContent=counterDetailsHidden?'SHOW ALL':'HIDE ALL';
+    const nextLabel=counterDetailsHidden?'SHOW ALL':'HIDE ALL';
+    if(button.textContent!==nextLabel)button.textContent=nextLabel;
     button.title=counterDetailsHidden?'Show all Counterpicker details and discussions':'Hide all Counterpicker details and discussions';
     button.setAttribute('aria-expanded',String(!counterDetailsHidden));
     button.disabled=!root.querySelector('.pick-card,.counter-post');
