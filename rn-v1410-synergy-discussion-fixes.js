@@ -45,14 +45,17 @@
         padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
         box-shadow:none!important;color:#b5c0cb!important;font-size:8px!important;font-weight:750!important;
       }
+      /* Keep the WITH + teammate portrait + name grouped at the right edge in
+         every My Notebook synergy entry, not only Official Team-Up entries. */
       #synergiesPage .rn-synergy-team-entry-header {
-        display:flex!important;align-items:center!important;justify-content:flex-start!important;
-        gap:8px!important;width:100%!important;min-width:0!important;
+        display:flex!important;align-items:center!important;justify-content:flex-end!important;
+        flex-wrap:nowrap!important;gap:8px!important;width:100%!important;min-width:0!important;
       }
       #synergiesPage .rn-synergy-team-entry-header>.rn-synergy-team-identity {
         display:flex!important;align-items:center!important;justify-content:flex-end!important;
-        gap:6px!important;margin-left:auto!important;min-width:0!important;flex:0 0 auto!important;
-        text-align:right!important;
+        gap:6px!important;margin-left:auto!important;margin-right:0!important;
+        min-width:0!important;max-width:100%!important;flex:0 0 auto!important;
+        text-align:right!important;white-space:nowrap!important;
       }
       #synergiesPage .rn-synergy-team-entry .rn-post-points:not(.rn-synergy-total-points),
       #synergiesPage .rn-synergy-team-entry .points-badge:not(.rn-synergy-total-points),
