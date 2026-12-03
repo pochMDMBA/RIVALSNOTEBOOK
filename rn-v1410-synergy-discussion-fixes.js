@@ -40,6 +40,20 @@
         padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
         box-shadow:none!important;color:#b5c0cb!important;font-size:8px!important;font-weight:750!important;
       }
+      #synergiesPage .rn-synergy-entry .rn-synergy-contribution-points {
+        display:inline-flex!important;align-items:baseline!important;gap:4px!important;margin-left:auto!important;
+        padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+        box-shadow:none!important;color:#b5c0cb!important;font-size:8px!important;font-weight:750!important;
+      }
+      #synergiesPage .rn-synergy-entry-action-row {
+        display:flex!important;align-items:center!important;justify-content:flex-end!important;
+        flex-wrap:wrap!important;width:100%!important;box-sizing:border-box!important;
+        margin:5px 0 6px!important;
+      }
+      #synergiesPage .rn-synergy-entry-action-row .rn-notebook-synergy-edit-actions {
+        display:flex!important;align-items:center!important;justify-content:flex-end!important;
+        flex-wrap:wrap!important;gap:6px!important;width:100%!important;margin:0!important;
+      }
       #synergiesPage .combo-card .points-badge,
       #synergiesPage .synergy-post .points-badge,
       #synergiesPage .synergy-match-card .points-badge {
@@ -89,14 +103,39 @@
 
   function applyCardLayout(card) {
     if (!card || !card.isConnected) return;
+
+    // My Notebook renders an aggregate suggestion card containing several
+    // individual Synergy entries. Put each entry's Submit/Edit controls below
+    // its description, not inside the lower source/vote footer.
+    const entries = [...card.querySelectorAll('.rn-synergy-team-entry')];
+    if (entries.length) {
+      entries.forEach(entry => {
+        const description = entry.querySelector('.rn-synergy-entry-description, .rn-post-description, .combo-reason');
+        const actionPair = entry.querySelector('.rn-notebook-synergy-edit-actions');
+        if (!description || !actionPair) return;
+
+        let actionRow = entry.querySelector(':scope > .rn-synergy-entry-action-row');
+        if (!actionRow) {
+          actionRow = document.createElement('div');
+          actionRow.className = 'rn-synergy-entry-action-row';
+        }
+        if (actionRow.previousElementSibling !== description) {
+          description.insertAdjacentElement('afterend', actionRow);
+        }
+        const previousHost = actionPair.parentElement;
+        if (previousHost !== actionRow) actionRow.appendChild(actionPair);
+        if (previousHost && previousHost !== actionRow &&
+            previousHost.classList?.contains('reason-actions') &&
+            !previousHost.children.length && !previousHost.textContent.trim()) {
+          previousHost.remove();
+        }
+      });
+      return;
+    }
+
     const header = card.querySelector('.rn-post-header');
     placeTotalPoints(card, header);
-
     const description = card.querySelector('.rn-post-description, .combo-reason');
-    const personalActions = card.querySelector('.rn-notebook-synergy-edit-actions');
-    if (description && personalActions && personalActions.previousElementSibling !== description) {
-      description.insertAdjacentElement('afterend', personalActions);
-    }
     const communityActions = card.querySelector('.rn-synergy-community-submit-actions');
     if (description && communityActions && communityActions.previousElementSibling !== description) {
       description.insertAdjacentElement('afterend', communityActions);
