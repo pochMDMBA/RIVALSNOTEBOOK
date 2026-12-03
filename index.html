@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>RIVALSNOTEBOOK · v14.08</title>
+<title>RIVALSNOTEBOOK · v14.09</title>
 <style>
 :root{--bg:#2d333f;--panel:#383f4c;--panel2:#303641;--line:#4b5361;--text:#f3f5f8;--muted:#b8c0cc;--yellow:#f5d54e;--blue:#48a9ed;--red:#f16d5d;--green:#56c77d;--orange:#f3a23c;--shadow:0 12px 30px #0003}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.38 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;max-width:1600px;margin:auto;padding:17px 24px 18px;display:flex;flex-direction:column;gap:13px;min-height:0}
@@ -2656,16 +2656,115 @@ bindPlaybook();render();renderPlaybook();
     return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[kind] || paths.ability}</svg>`;
   };
 
-  // Track the previous board state on every existing persist() call, so old app
-  // actions and the new direct-manipulation actions share one reliable Undo stack.
-  const basePersist = persist;
+  // Keep independent Undo/Redo timelines for every saved play and map view.
+  // Switching maps or saved plays changes the active timeline without erasing the others.
+  const BOARD_HISTORY_STORAGE_KEY = 'rnPlaybookBoardHistoryV2';
+  const BOARD_CLIPBOARD_STORAGE_KEY = 'rnPlaybookBoardClipboardV2';
+  let boardHistoryByContext = {};
+  try {
+    const storedHistory = JSON.parse(localStorage.getItem(BOARD_HISTORY_STORAGE_KEY) || '{}');
+    if (storedHistory && typeof storedHistory === 'object' && !Array.isArray(storedHistory)) {
+      boardHistoryByContext = storedHistory;
+    }
+  } catch (_) {}
   let historyPaused = false;
+  let currentHistoryKey = '';
+  let currentHistoryMeta = null;
+  let undoStack = [];
+  let redoStack = [];
   let lastCommittedBoard = JSON.stringify(state.playItems || []);
-  const undoStack = [];
-  const redoStack = [];
-  window.__rnResetBoardHistory = () => { undoStack.length = 0; redoStack.length = 0; lastCommittedBoard = JSON.stringify(state.playItems || []); syncActionButtons(); };
   let copiedItem = null;
+
+  function boardHistoryContext() {
+    const playId = String(state.activePlayId || '');
+    const mapId = String(window.__rnGetTacticalMap?.() || '');
+    const mapView = String(window.__rnGetTacticalMapView?.() || '2d');
+    return {
+      playId,
+      mapId,
+      mapView,
+      key: [playId ? 'play:' + playId : 'draft', mapId || 'no-map', mapView || '2d'].join('::')
+    };
+  }
+  function ensureHistoryRecord(key) {
+    let record = boardHistoryByContext[key];
+    if (!record || typeof record !== 'object') {
+      record = boardHistoryByContext[key] = {undo:[],redo:[],updatedAt:Date.now()};
+    }
+    if (!Array.isArray(record.undo)) record.undo = [];
+    if (!Array.isArray(record.redo)) record.redo = [];
+    return record;
+  }
+  function saveBoardHistory() {
+    // Keep storage bounded. Large pasted images can make individual history entries
+    // substantial, so retain a useful recent window and skip storage safely if it
+    // still exceeds the browser's localStorage quota.
+    const sorted = Object.entries(boardHistoryByContext)
+      .sort((a,b)=>(Number(b[1]?.updatedAt)||0)-(Number(a[1]?.updatedAt)||0))
+      .slice(0,14);
+    const packed = {};
+    sorted.forEach(([key,value]) => {
+      packed[key] = {
+        undo:(Array.isArray(value?.undo)?value.undo:[]).slice(-24),
+        redo:(Array.isArray(value?.redo)?value.redo:[]).slice(-24),
+        updatedAt:Number(value?.updatedAt)||0
+      };
+    });
+    let serialized = JSON.stringify(packed);
+    while (serialized.length > 1500000) {
+      const keys = Object.keys(packed);
+      const oldest = keys[keys.length-1];
+      if (!oldest) break;
+      const target = packed[oldest];
+      if (target.undo.length > 4) target.undo.shift();
+      else if (target.redo.length > 4) target.redo.shift();
+      else if (oldest !== currentHistoryKey) delete packed[oldest];
+      else break;
+      serialized = JSON.stringify(packed);
+    }
+    try { localStorage.setItem(BOARD_HISTORY_STORAGE_KEY,serialized); } catch (_) {
+      // The in-memory timelines still work during this session if storage is full.
+    }
+  }
+  function activateBoardHistory(force=false) {
+    const context = boardHistoryContext();
+    if (context.key === currentHistoryKey) {
+      if (force) lastCommittedBoard = JSON.stringify(state.playItems || []);
+      const active = currentHistoryKey ? ensureHistoryRecord(currentHistoryKey) : null;
+      if (active) active.updatedAt = Date.now();
+      syncActionButtons();
+      return;
+    }
+
+    // When a draft is first saved as a named play, carry its map/view edit history
+    // forward to that new play so the Save action does not break Undo/Redo.
+    if (currentHistoryMeta && !currentHistoryMeta.playId && context.playId &&
+        currentHistoryMeta.mapId === context.mapId &&
+        currentHistoryMeta.mapView === context.mapView &&
+        !boardHistoryByContext[context.key]) {
+      const previous = ensureHistoryRecord(currentHistoryKey);
+      boardHistoryByContext[context.key] = {
+        undo:[...previous.undo],
+        redo:[...previous.redo],
+        updatedAt:Date.now()
+      };
+    }
+
+    currentHistoryKey = context.key;
+    currentHistoryMeta = context;
+    const active = ensureHistoryRecord(currentHistoryKey);
+    undoStack = active.undo;
+    redoStack = active.redo;
+    lastCommittedBoard = JSON.stringify(state.playItems || []);
+    active.updatedAt = Date.now();
+    saveBoardHistory();
+    syncActionButtons();
+  }
+  window.__rnResetBoardHistory = () => activateBoardHistory(true);
+
+  const basePersist = persist;
   persist = function() {
+    activateBoardHistory();
     const next = JSON.stringify(state.playItems || []);
     if (!historyPaused && next !== lastCommittedBoard) {
       undoStack.push(lastCommittedBoard);
@@ -2674,6 +2773,8 @@ bindPlaybook();render();renderPlaybook();
       redoStack.length = 0;
     }
     const result = basePersist();
+    if (currentHistoryKey) ensureHistoryRecord(currentHistoryKey).updatedAt = Date.now();
+    saveBoardHistory();
     syncActionButtons();
     return result;
   };
@@ -2687,7 +2788,8 @@ bindPlaybook();render();renderPlaybook();
     if (v) v.disabled = !copiedItem;
     if (d) d.disabled = !selected;
   }
-  function historyApply(from, to) {
+  function historyApply(from,to) {
+    activateBoardHistory();
     if (!from.length) return;
     const current = JSON.stringify(state.playItems || []);
     const next = from.pop();
@@ -2695,14 +2797,17 @@ bindPlaybook();render();renderPlaybook();
     historyPaused = true;
     state.playItems = JSON.parse(next);
     state.selectedBoardItem = null;
+    state.selectedBoardItems = [];
     lastCommittedBoard = next;
     renderBoard();
     persist();
     historyPaused = false;
+    if (currentHistoryKey) ensureHistoryRecord(currentHistoryKey).updatedAt = Date.now();
+    saveBoardHistory();
     syncActionButtons();
   }
-  function undoBoard() { historyApply(undoStack, redoStack); }
-  function redoBoard() { historyApply(redoStack, undoStack); }
+  function undoBoard() { historyApply(undoStack,redoStack); }
+  function redoBoard() { historyApply(redoStack,undoStack); }
   function deleteSelectedBoardItem() {
     if (!state.selectedBoardItem) return;
     state.playItems = state.playItems.filter(x => x.id !== state.selectedBoardItem);
@@ -2714,15 +2819,24 @@ bindPlaybook();render();renderPlaybook();
     const item = state.playItems.find(x => x.id === state.selectedBoardItem);
     if (!item) return;
     copiedItem = JSON.parse(JSON.stringify(item));
+    try { localStorage.setItem(BOARD_CLIPBOARD_STORAGE_KEY,JSON.stringify([copiedItem])); } catch (_) {
+      try { sessionStorage.setItem(BOARD_CLIPBOARD_STORAGE_KEY,JSON.stringify([copiedItem])); } catch (_) {}
+    }
     toast('Board object copied. Press Ctrl+V to paste.');
     syncActionButtons();
   }
   function pasteCopiedBoardItem() {
+    if (!copiedItem) {
+      try {
+        const stored = JSON.parse(localStorage.getItem(BOARD_CLIPBOARD_STORAGE_KEY) || '[]');
+        copiedItem = Array.isArray(stored) ? stored[0] || null : null;
+      } catch (_) {}
+    }
     if (!copiedItem) return;
     const clone = JSON.parse(JSON.stringify(copiedItem));
-    clone.id = `board-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
-    clone.x = Math.max(0, Math.min(96, Number(clone.x || 10) + 3));
-    clone.y = Math.max(0, Math.min(94, Number(clone.y || 10) + 3));
+    clone.id = 'board-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+    clone.x = Math.max(0,Math.min(96,Number(clone.x || 10)+3));
+    clone.y = Math.max(0,Math.min(94,Number(clone.y || 10)+3));
     state.playItems.push(clone);
     state.selectedBoardItem = clone.id;
     renderBoard();
@@ -3518,7 +3632,22 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
   let panX = 0, panY = 0;
   let selectedIds = new Set(state.selectedBoardItem ? [state.selectedBoardItem] : []);
   let moving = null, rotating = null, resizing = null, panning = null, marquee = null;
-  let copiedItems = [];
+  const BOARD_CLIPBOARD_STORAGE_KEY = 'rnPlaybookBoardClipboardV2';
+  function loadPersistentBoardClipboard() {
+    for (const storage of [localStorage,sessionStorage]) {
+      try {
+        const stored = JSON.parse(storage.getItem(BOARD_CLIPBOARD_STORAGE_KEY) || '[]');
+        if (Array.isArray(stored)) return stored.filter(item => item && typeof item === 'object').slice(0,40);
+      } catch (_) {}
+    }
+    return [];
+  }
+  function savePersistentBoardClipboard(items) {
+    const serialized = JSON.stringify(Array.isArray(items) ? items : []);
+    try { localStorage.setItem(BOARD_CLIPBOARD_STORAGE_KEY,serialized); }
+    catch (_) { try { sessionStorage.setItem(BOARD_CLIPBOARD_STORAGE_KEY,serialized); } catch (_) {} }
+  }
+  let copiedItems = loadPersistentBoardClipboard();
   try{localStorage.setItem('mrPlaybookHideAbilityLabels','1');localStorage.setItem('rnV1380LogoOnlyDefaultApplied','1');}catch(_){} let hideAbilityLabels=true;
   let penModeActive = false, penStyle = 'solid', activeTool = 'select', pendingTextPlacement = false, penStroke = null;
   const storedNumber=(key,fallback)=>{const raw=localStorage.getItem(key);if(raw===null)return fallback;const value=Number(raw);return Number.isFinite(value)?value:fallback;};
@@ -3857,8 +3986,9 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
   }
   function copySelectedItems() {
     copiedItems=state.playItems.filter(item=>selectedIds.has(item.id)).map(item=>JSON.parse(JSON.stringify(item)));
+    savePersistentBoardClipboard(copiedItems);
     syncMultiActionButtons();
-    if(copiedItems.length)toast(`${copiedItems.length} object${copiedItems.length===1?'':'s'} copied. Press Ctrl+V to paste.`);
+    if(copiedItems.length)toast(`${copiedItems.length} object${copiedItems.length===1?'':'s'} copied. Clipboard is available on other maps and saved plays.`);
   }
   function pasteCopiedItems(center=null) {
     if(!copiedItems.length)return;
@@ -9013,7 +9143,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1423"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1424"></script>
 
 </body>
 </html>
