@@ -138,3 +138,15 @@ body.playbook-mode .board-pen-tool-row{display:grid!important;grid-template-colu
   .rn-group-synergy-title{padding:5px 0 34px!important}
   .rn-group-synergy-meta{top:auto!important;bottom:0!important;right:50%!important;transform:translateX(50%)!important}
 }
+
+/* Account display-name availability and cooldown guidance. */
+.rn-profile-name-note{
+  margin:4px 0 0!important;
+  color:#aebbc8!important;
+  font-size:9px!important;
+  line-height:1.35!important;
+}
+#rnProfileDisplayName:disabled{
+  opacity:.72;
+  cursor:not-allowed;
+}
