@@ -1180,15 +1180,47 @@
     if (groupView === 'mine') renderMyGroups();
     else { renderCommunityGroups(); loadCommunityGroups().catch(err => console.warn(err)); }
   }
+  function communityGroupSnapshot(group) {
+    return {
+      name:String(group?.name||'').trim(),
+      icon:String(group?.icon||'✦'),
+      description:String(group?.description||'').trim(),
+      members:(Array.isArray(group?.members)?group.members:[]).map(String)
+    };
+  }
+  function sameCommunityGroupSnapshot(group,snapshot) {
+    if(!snapshot||typeof snapshot!=='object')return false;
+    const current=communityGroupSnapshot(group);
+    const saved=communityGroupSnapshot(snapshot);
+    return current.name===saved.name&&current.icon===saved.icon&&current.description===saved.description
+      &&current.members.join('|')===saved.members.join('|');
+  }
   function renderMyGroups() {
     baseRenderGroupManager();
     const cards = document.querySelectorAll('#groupManagerList .group-manage-card[data-drop-group]');
     cards.forEach(card => {
-      const group = (state.groups || []).find(g => g.id === card.dataset.dropGroup);
+      const group = (state.groups || []).find(g => String(g.id) === String(card.dataset.dropGroup));
       const actions = card.querySelector('.group-actions');
-      if (!group || !actions || actions.querySelector('[data-rn-publish-group]')) return;
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'edit-btn rn-publish-group';
-      button.dataset.rnPublishGroup = group.id; button.textContent = 'SUBMIT TO COMMUNITY'; button.title = 'Publish a copy of this private group to Community Groups';
+      if (!group || !actions) return;
+      let status=actions.querySelector('.rn-group-community-status');
+      let button=actions.querySelector('[data-rn-publish-group]');
+      const fromCommunity=!!group.importedFromCommunity&&sameCommunityGroupSnapshot(group,group.communityImportSnapshot);
+      const alreadySubmitted=!!group.communityPublishedSnapshot&&sameCommunityGroupSnapshot(group,group.communityPublishedSnapshot);
+      if(fromCommunity||alreadySubmitted){
+        button?.remove();
+        if(!status){
+          status=document.createElement('span');
+          status.className='rn-group-community-status';
+          actions.appendChild(status);
+        }
+        status.textContent=fromCommunity?'FROM COMMUNITY':'SUBMITTED TO COMMUNITY';
+        status.title=fromCommunity?'Imported from Community Groups. Edit this group to publish your own version.':'This version has already been submitted. Edit it to submit an update.';
+        return;
+      }
+      status?.remove();
+      if(button)return;
+      button = document.createElement('button'); button.type = 'button'; button.className = 'edit-btn rn-publish-group';
+      button.dataset.rnPublishGroup = group.id; button.textContent = 'SUBMIT TO COMMUNITY'; button.title = 'Publish this private or edited group to Community Groups';
       actions.appendChild(button);
     });
   }
@@ -1256,9 +1288,12 @@
     if (error) { toast(`Could not publish group: ${databaseErrorHelp(error)}`); return; }
     // Verify the in-memory private source is unchanged before refreshing public data.
     const stillPrivate = (state.groups || []).find(item => String(item.id) === group.id);
-    if (stillPrivate && (stillPrivate.name !== group.name || stillPrivate.icon !== group.icon)) {
-      console.warn('Private group metadata changed during community publish; keeping the original saved values.');
-      stillPrivate.name = group.name; stillPrivate.icon = group.icon;
+    if (stillPrivate) {
+      if (stillPrivate.name !== group.name || stillPrivate.icon !== group.icon) {
+        console.warn('Private group metadata changed during community publish; keeping the original saved values.');
+        stillPrivate.name = group.name; stillPrivate.icon = group.icon;
+      }
+      stillPrivate.communityPublishedSnapshot = communityGroupSnapshot(stillPrivate);
       if (typeof persist === 'function') persist();
     }
     await loadCommunityGroups(); toast('Group submitted to the community'); setGroupView('community');
@@ -1278,7 +1313,12 @@
     const members = (Array.isArray(group.members) ? group.members : []).filter(name => HEROES.some(h => h.name === name));
     const nameExists = (state.groups || []).some(g => g.name.toLowerCase() === String(group.name).toLowerCase());
     const name = nameExists ? `${group.name} (Community)` : group.name;
-    state.groups = normalizeGroups([...(state.groups || []), {id:makeId('group'),name,icon:group.icon||'✦',description:group.description||'',members}]);
+    const imported=normalizeGroups([{id:makeId('group'),name,icon:group.icon||'✦',description:group.description||'',members}])[0];
+    if(!imported){toast('This Community Group has no valid hero members.');return;}
+    imported.importedFromCommunity=true;
+    imported.communitySourceId=String(group.id);
+    imported.communityImportSnapshot=communityGroupSnapshot(imported);
+    state.groups = normalizeGroups([...(state.groups || []), imported]);
     persist(); renderGroupManager(); toast('Added to My Groups'); setGroupView('mine');
   }
   function onGroupListClick(e) {

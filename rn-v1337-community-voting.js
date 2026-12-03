@@ -705,26 +705,28 @@
   }
 
   function installFilters() {
+    document.querySelectorAll('.rn-upvoted-filter').forEach(label=>label.remove());
+    $('rnShowOnlyUpvotedCounter')?.closest('label')?.remove();
+    $('rnShowOnlyUpvotedSynergy')?.closest('label')?.remove();
+    onlyUpvoted.counter=false;
+    onlyUpvoted.synergy=false;
+
     const counterTitle = document.querySelector('#counterPage .result-scroll > .section-title');
     if (counterTitle) {
       const target = counterTitle.querySelector('#addCounterBtn')?.parentElement || counterTitle;
-      if (!$('rnShowOnlyUpvotedCounter')) {
-        target.insertBefore(createFilter('rnShowOnlyUpvotedCounter','counter','Show Only Upvoted Counter Picks'),target.firstChild);
+      let toggle=$('rnIncludeGroupCounterRules');
+      let label=toggle?.closest('label');
+      if(!toggle){
+        label=createGroupCounterRulesFilter();
+        toggle=label.querySelector('input');
       }
-      if (!$('rnIncludeGroupCounterRules')) {
-        const toggle = createGroupCounterRulesFilter();
-        const upvoted = $('rnShowOnlyUpvotedCounter')?.parentElement;
-        target.insertBefore(toggle,upvoted?.nextSibling || target.firstChild);
+      if(label){
+        if(label.parentElement!==target)target.appendChild(label);
+        const addButton=target.querySelector('#addCounterBtn');
+        if(addButton&&addButton.nextElementSibling!==label)addButton.insertAdjacentElement('afterend',label);
       }
     }
 
-    const synergyMount = $('synergyAddMount');
-    if (synergyMount && !$('rnShowOnlyUpvotedSynergy')) {
-      synergyMount.insertBefore(
-        createFilter('rnShowOnlyUpvotedSynergy','synergy','Show Only Upvoted Synergies'),
-        synergyMount.firstChild
-      );
-    }
     const counterGroupRulesToggle = $('rnIncludeGroupCounterRules');
     if (counterGroupRulesToggle && !counterGroupRulesToggle.dataset.rnV1364Bound) {
       counterGroupRulesToggle.dataset.rnV1364Bound = '1';
@@ -740,22 +742,6 @@
       groupRulesToggle.dataset.rnV1350Bound = '1';
       groupRulesToggle.addEventListener('change', () => window.renderComboResults?.());
     }
-
-    document.querySelectorAll('.rn-upvoted-filter input').forEach(input => {
-      if (input.dataset.rnV1337Bound) return;
-      input.dataset.rnV1337Bound = '1';
-      input.addEventListener('change', () => {
-        const kind = input.id === 'rnShowOnlyUpvotedCounter' ? 'counter' : 'synergy';
-        if (input.checked && !window.__rnIsSignedIn?.()) {
-          input.checked = false;
-          window.__rnRequireCommunityAccount?.(`view only the ${kind === 'counter' ? 'counter picks' : 'synergies'} you have upvoted`);
-          return;
-        }
-        onlyUpvoted[kind] = !!input.checked;
-        if (kind === 'counter') window.renderCounterResults?.();
-        else window.renderComboResults?.();
-      });
-    });
   }
 
   function applyCounterFilter() {

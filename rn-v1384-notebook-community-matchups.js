@@ -200,7 +200,14 @@
   function makeSubmittedToCommunityStatus() {
     const status = document.createElement('span');
     status.className = 'rn-notebook-submitted-status';
-    status.textContent = '[Submitted to Community]';
+    status.textContent = 'Submitted to Community';
+    return status;
+  }
+  function makeFromCommunityStatus() {
+    const status = document.createElement('span');
+    status.className = 'rn-notebook-origin-status';
+    status.textContent = 'FROM COMMUNITY';
+    status.title = 'Imported from the public Community directory';
     return status;
   }
   function renderCounterSubmitter(reason,host,record) {
@@ -416,6 +423,20 @@
       && identityText(record?.against)===identityText(payload.against)
       && identityText(record?.tier)===identityText(payload.tier)
       && identityText(record?.reason)===identityText(payload.reason);
+  }
+  function isUnchangedCommunityImport(record,kind) {
+    if(!record?.importedFromCommunity)return false;
+    const snapshot=record.communityImportSnapshot;
+    if(!snapshot||typeof snapshot!=='object')return false;
+    if(kind==='synergy'){
+      return identityText(record.a)===identityText(snapshot.a)
+        &&identityText(record.b)===identityText(snapshot.b)
+        &&identityText(record.reason)===identityText(snapshot.reason);
+    }
+    return identityText(record.hero)===identityText(snapshot.hero)
+      &&identityText(record.against)===identityText(snapshot.against)
+      &&identityText(record.tier)===identityText(snapshot.tier)
+      &&identityText(record.reason)===identityText(snapshot.reason);
   }
   function publishedRowForPrivateRecord(panel,recordId,record) {
     const id=String(record?.id||recordId||'');
@@ -670,7 +691,10 @@
         return;
       }
       makeNotebookCommentsReadOnly(card);
-      const published=publishedRowForPrivateRecord(panel,id,record);
+      const fromCommunity=isUnchangedCommunityImport(record,panel.kind);
+      const published=record.importedFromCommunity&&!fromCommunity
+        ? null
+        : publishedRowForPrivateRecord(panel,id,record);
       card.querySelectorAll('.rn-notebook-upvote').forEach(button=>button.remove());
       if(published){
         const sharedVote=communityVoteButton(published,panel.kind);
@@ -686,12 +710,19 @@
       existingSubmitButtons.slice(1).forEach(button=>button.remove());
       let submittedStatus=card.querySelector('.rn-notebook-submitted-status');
 
-      if(published){
+      let actionStatus;
+      if(fromCommunity){
+        existingSubmitButtons.forEach(button=>button.remove());
+        submittedStatus?.remove();
+        actionStatus=makeFromCommunityStatus();
+      }else if(published){
         existingSubmitButtons.forEach(button=>button.remove());
         if(!submittedStatus) submittedStatus=makeSubmittedToCommunityStatus();
+        actionStatus=submittedStatus;
       }else{
         submittedStatus?.remove();
         if(!submitButton) submitButton=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+        actionStatus=submitButton;
       }
 
       if(editButton){
@@ -701,9 +732,9 @@
           actionPair.className='rn-notebook-synergy-edit-actions';
           editButton.insertAdjacentElement('beforebegin',actionPair);
         }
-        actionPair.replaceChildren(published ? submittedStatus : submitButton,editButton);
+        actionPair.replaceChildren(actionStatus,editButton);
       }else{
-        actionHost.appendChild(published ? submittedStatus : submitButton);
+        actionHost.appendChild(actionStatus);
       }
       moveSynergySubmitter(card,actionHost,record,published);
     });
@@ -789,7 +820,10 @@
         const record=findPrivateRecord(panel.kind,id);
         if(!record)return;
         renderCounterSubmitter(reason,host,record);
-        const published=publishedRowForPrivateRecord(panel,id,record);
+        const fromCommunity=isUnchangedCommunityImport(record,panel.kind);
+        const published=record.importedFromCommunity&&!fromCommunity
+          ? null
+          : publishedRowForPrivateRecord(panel,id,record);
         if(published){
           // Keep one upvote control per public submission UUID in the rendered card.
           if(String(published.id)===String(topRow?.id||'')){
@@ -803,9 +837,11 @@
         }
 
         let editControl=host.querySelector('[data-edit-counter],[data-edit-generated-counter]');
-        host.querySelectorAll('[data-rn-action="submit"],.rn-notebook-submitted-status').forEach(node=>node.remove());
+        host.querySelectorAll('[data-rn-action="submit"],.rn-notebook-submitted-status,.rn-notebook-origin-status').forEach(node=>node.remove());
         let submitOrStatus;
-        if(published){
+        if(fromCommunity){
+          submitOrStatus=makeFromCommunityStatus();
+        }else if(published){
           submitOrStatus=makeSubmittedToCommunityStatus();
         }else{
           submitOrStatus=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
@@ -1229,7 +1265,8 @@
       button.classList.toggle('active',active);
       button.setAttribute('aria-selected',String(active));
     });
-    const counterGroupLabel = panel.bar.querySelector('.rn-include-group-counter-rules');
+    const counterGroupLabel = $('rnIncludeGroupCounterRules')?.closest('label')
+      || panel.bar.querySelector('.rn-include-group-counter-rules');
     if (counterGroupLabel) counterGroupLabel.hidden = panel.view !== 'mine';
     if (panel.kind === 'synergy') {
       const synergyGroupLabel = $('rnIncludeGroupSynergyRules')?.closest('label');
@@ -1274,7 +1311,12 @@
         groupLabel.innerHTML = '<input type="checkbox" id="rnIncludeGroupCounterRules" checked><span>Include Group Rules</span>';
         groupToggle = groupLabel.querySelector('input');
       }
-      if (groupLabel && groupLabel.parentElement !== panel.bar) panel.bar.appendChild(groupLabel);
+      const counterActions=document.querySelector('#counterPage .result-scroll > .section-title > div');
+      if(groupLabel&&counterActions&&groupLabel.parentElement!==counterActions){
+        const addButton=counterActions.querySelector('#addCounterBtn');
+        if(addButton)addButton.insertAdjacentElement('afterend',groupLabel);
+        else counterActions.appendChild(groupLabel);
+      }
       if (groupToggle && !groupToggle.dataset.rnNotebookCounterRuleBound) {
         groupToggle.dataset.rnNotebookCounterRuleBound = '1';
         groupToggle.addEventListener('change',() => { const live=panels.counter_tip; if(live) renderPanel(live); });
@@ -1400,7 +1442,13 @@
     copy.communitySourceId = String(row.id);
     copy.communityMatchupId = String(row.id);
     copy.communityThreadKey = 'community-matchup:' + String(row.id);
-    copy.communitySubmitterName = String(row.submitted_by_name || 'Community member');
+    const originalSubmitter=String(row.submitted_by_name || row.payload.submittedByName || 'Community member').trim() || 'Community member';
+    copy.submittedByName = originalSubmitter;
+    copy.communitySubmitterName = originalSubmitter;
+    copy.sourceSubmitterName = originalSubmitter;
+    copy.communityImportSnapshot = panel.kind === 'synergy'
+      ? {a:String(copy.a||''),b:String(copy.b||''),reason:String(copy.reason||'')}
+      : {hero:String(copy.hero||''),against:String(copy.against||''),tier:String(copy.tier||''),reason:String(copy.reason||'')};
     copy.source = 'Community import';
     copy.votes = 0;
     copy.myVote = false;
@@ -1426,7 +1474,14 @@
       else {
         if(result?.data?.id) {
           record.communityMatchupId=String(result.data.id);
+          record.communitySourceId=String(result.data.id);
           record.communityThreadKey='community-matchup:'+String(result.data.id);
+          record.importedFromCommunity=false;
+          delete record.communityImportSnapshot;
+          delete record.communitySubmitterName;
+          delete record.sourceSubmitterName;
+          const newSubmitter=String(result.data.submitted_by_name||'').trim();
+          if(newSubmitter) record.submittedByName=newSubmitter;
           window.persist?.();
         }
         await loadCommunity(panel,true);
@@ -1480,11 +1535,12 @@
     }
   }
   function installNotebookStatusStyles() {
-    if ($('rn-v1409-notebook-status-styles')) return;
+    if ($('rn-v1411-notebook-status-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1409-notebook-status-styles';
+    style.id = 'rn-v1411-notebook-status-styles';
     style.textContent =
-      '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 7px!important;border:1px solid #6a9c89!important;border-radius:5px!important;background:#213c35!important;color:#c8f0de!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
+      '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #7d8793!important;border-radius:6px!important;background:#56616d!important;color:#f0f3f6!important;box-shadow:inset 0 1px 0 #ffffff12!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
+      '.rn-notebook-origin-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #536d83!important;border-radius:6px!important;background:#263c4d!important;color:#c6d9e8!important;font-size:7px!important;font-weight:900!important;letter-spacing:.04em!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
       '.rn-official-teamup-ability{display:block!important;white-space:normal!important;color:#d6e0e8!important;font-size:9px!important;line-height:1.45!important}' +
       '.rn-official-teamup-name{display:block!important;margin:0 0 6px!important;color:#f1d98b!important;font-size:10px!important;font-weight:950!important;letter-spacing:.025em!important}' +
