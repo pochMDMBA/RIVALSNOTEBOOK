@@ -1265,9 +1265,11 @@
       button.classList.toggle('active',active);
       button.setAttribute('aria-selected',String(active));
     });
-    const counterGroupLabel = $('rnIncludeGroupCounterRules')?.closest('label')
-      || panel.bar.querySelector('.rn-include-group-counter-rules');
-    if (counterGroupLabel) counterGroupLabel.hidden = panel.view !== 'mine';
+    if (panel.kind === 'counter_tip') {
+      const counterGroupLabel = $('rnIncludeGroupCounterRules')?.closest('label')
+        || panel.bar.querySelector('.rn-include-group-counter-rules');
+      if (counterGroupLabel) counterGroupLabel.hidden = panel.view !== 'mine';
+    }
     if (panel.kind === 'synergy') {
       const synergyGroupLabel = $('rnIncludeGroupSynergyRules')?.closest('label');
       if (synergyGroupLabel) synergyGroupLabel.style.display = panel.view === 'mine' ? 'inline-flex' : 'none';
