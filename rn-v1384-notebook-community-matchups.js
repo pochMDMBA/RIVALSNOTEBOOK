@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v14.06: Official Team-Up ability descriptions and My Notebook submission states. */
+/* RIVALSNOTEBOOK v14.07: Synergies-first landing page and Community-first notebook tabs. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -67,15 +67,26 @@
     });
   }
   function renderOfficialTeamupAbilityDescription(card,record) {
-    const details = officialTeamupAbilityDetails(record);
-    if (!details || !card) return;
+    if (!card || !isOfficialTeamUp(record)) return;
     const description = card.querySelector('.rn-post-description .combo-reason,.combo-reason');
     if (!description) return;
     description.classList.add('rn-official-teamup-ability');
-    description.innerHTML =
-      '<div class="rn-official-teamup-name">' + esc(details.title) + '</div>' +
-      '<div class="rn-official-teamup-effect"><strong>Base Effect:</strong> ' + esc(details.base) + '</div>' +
-      '<div class="rn-official-teamup-effect"><strong>Enhanced Effect:</strong> ' + esc(details.enhanced) + '</div>';
+    const details = officialTeamupAbilityDetails(record);
+    if (details) {
+      description.innerHTML =
+        '<div class="rn-official-teamup-name">' + esc(details.title) + '</div>' +
+        '<div class="rn-official-teamup-effect"><strong>Base Effect:</strong> ' + esc(details.base) + '</div>' +
+        '<div class="rn-official-teamup-effect"><strong>Enhanced Effect:</strong> ' + esc(details.enhanced) + '</div>';
+    } else {
+      description.textContent = 'Open Marvel’s official Team-Up database for this ability’s complete Base Effect and Enhanced Effect.';
+    }
+    const link = document.createElement('a');
+    link.className = 'rn-official-teamup-source-link';
+    link.href = String(record.sourceUrl || 'https://www.marvelrivals.com/heroes/teamup.html');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'VIEW OFFICIAL ABILITY DETAILS';
+    description.appendChild(link);
   }
   function cleanSubmitterName(value) {
     return String(value || '').trim().replace(/^submitted by\s*/i,'').trim();
@@ -1119,9 +1130,9 @@
       panel.bar.innerHTML =
         '<div class="rn-notebook-tabs" role="tablist" aria-label="' +
         (kind === 'synergy' ? 'Synergies' : 'Counterpicker') + ' views">' +
-        '<button type="button" data-rn-notebook-view="mine" role="tab" aria-selected="false">MY NOTEBOOK</button>' +
         '<button type="button" class="active" data-rn-notebook-view="community" role="tab" aria-selected="true">' +
-        (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>';
+        (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button>' +
+        '<button type="button" data-rn-notebook-view="mine" role="tab" aria-selected="false">MY NOTEBOOK</button></div>';
       panel.bar.addEventListener('click',async event => {
         const tab = event.target.closest('[data-rn-notebook-view]');
         if (!tab) return;
@@ -1347,7 +1358,7 @@
     }
   }
   function installNotebookStatusStyles() {
-    if ($('rn-v1406-notebook-status-styles')) return;
+    if ($('rn-v1407-notebook-status-styles')) return;
     const style = document.createElement('style');
     style.id = 'rn-v1406-notebook-status-styles';
     style.textContent =
@@ -1356,13 +1367,15 @@
       '.rn-official-teamup-ability{display:block!important;white-space:normal!important;color:#d6e0e8!important;font-size:9px!important;line-height:1.45!important}' +
       '.rn-official-teamup-name{display:block!important;margin:0 0 6px!important;color:#f1d98b!important;font-size:10px!important;font-weight:950!important;letter-spacing:.025em!important}' +
       '.rn-official-teamup-effect{display:block!important;margin:5px 0 0!important;color:#d6e0e8!important}' +
-      '.rn-official-teamup-effect strong{color:#f4f6f8!important;font-weight:900!important}';
+      '.rn-official-teamup-effect strong{color:#f4f6f8!important;font-weight:900!important}' +
+      '.rn-official-teamup-source-link{display:inline-flex!important;margin-top:7px!important;color:#95d8e5!important;font-size:8px!important;font-weight:900!important;letter-spacing:.035em!important;text-decoration:none!important}' +
+      '.rn-official-teamup-source-link:hover{text-decoration:underline!important}';
     document.head.appendChild(style);
   }
   function installStyles() {
     if ($('rn-v1396-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1406-synergy-corrections-styles';
+    style.id = 'rn-v1407-synergy-corrections-styles';
     style.textContent =
       '.rn-notebook-inline-head{box-sizing:border-box!important;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding-top:0!important;border-top:0!important}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
