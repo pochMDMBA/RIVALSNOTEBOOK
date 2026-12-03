@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v14.07: Synergies-first landing page and Community-first notebook tabs. */
+/* RIVALSNOTEBOOK v14.09: Notebook action placement and persistent Playbook clipboard/history. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -800,19 +800,25 @@
             else reasonActions.appendChild(sharedVote);
             legacyVotes.slice(1).forEach(button=>button.remove());
           }
-          host.querySelectorAll('[data-rn-action="submit"],.rn-notebook-submitted-status').forEach(node=>node.remove());
-          const status=makeSubmittedToCommunityStatus();
-          const currentEdit=host.querySelector('[data-edit-counter],[data-edit-generated-counter]');
-          if(currentEdit) currentEdit.insertAdjacentElement('beforebegin',status);
-          else host.appendChild(status);
-          return;
         }
-        host.querySelectorAll('.rn-notebook-submitted-status').forEach(node=>node.remove());
-        let submit=host.querySelector('[data-rn-action="submit"]');
-        if(!submit) submit=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
-        const currentEdit=host.querySelector('[data-edit-counter],[data-edit-generated-counter]');
-        if(currentEdit) currentEdit.insertAdjacentElement('beforebegin',submit);
-        else if(!host.contains(submit)) host.appendChild(submit);
+
+        let editControl=host.querySelector('[data-edit-counter],[data-edit-generated-counter]');
+        host.querySelectorAll('[data-rn-action="submit"],.rn-notebook-submitted-status').forEach(node=>node.remove());
+        let submitOrStatus;
+        if(published){
+          submitOrStatus=makeSubmittedToCommunityStatus();
+        }else{
+          submitOrStatus=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+        }
+        let actionPair=host.querySelector('.rn-notebook-synergy-edit-actions');
+        if(!actionPair){
+          actionPair=document.createElement('span');
+          actionPair.className='rn-notebook-synergy-edit-actions';
+          if(editControl)editControl.insertAdjacentElement('beforebegin',actionPair);
+          else host.appendChild(actionPair);
+        }
+        actionPair.replaceChildren(submitOrStatus);
+        if(editControl)actionPair.appendChild(editControl);
       });
     });
   }
@@ -1019,17 +1025,16 @@
             categoryEdit = document.createElement('span');
             categoryEdit.className = 'rn-post-category-edit';
           }
+          let actionPair = null;
           if (!isOfficialTeamUp(item.record)) {
-            const editButton = categoryEdit.querySelector('[data-edit-combo],[data-edit-combo-rule],.edit-btn');
+            // Always move the actual edit control, regardless of which native card
+            // wrapper currently owns it, then put Submit immediately to its left.
+            const editButton = card.querySelector('[data-edit-combo],[data-edit-combo-rule],.edit-btn');
             const submittedStatus = card.querySelector('.rn-notebook-submitted-status');
             const submitButton = card.querySelector('[data-rn-action="submit"]')
               || (!submittedStatus ? makeButton('submit',item.record.id,'SUBMIT TO COMMUNITY','rn-notebook-submit') : null);
-            let actionPair = categoryEdit.querySelector('.rn-notebook-synergy-edit-actions');
-            if (!actionPair) {
-              actionPair = document.createElement('span');
-              actionPair.className = 'rn-notebook-synergy-edit-actions';
-              categoryEdit.appendChild(actionPair);
-            }
+            actionPair = card.querySelector('.rn-notebook-synergy-edit-actions') || document.createElement('span');
+            actionPair.className = 'rn-notebook-synergy-edit-actions';
             actionPair.replaceChildren();
             if (submittedStatus) actionPair.appendChild(submittedStatus);
             else if (submitButton) actionPair.appendChild(submitButton);
@@ -1082,6 +1087,17 @@
           if (pocketFooter) {
             pocketFooter.classList.add('rn-synergy-entry-footer');
             entry.appendChild(pocketFooter);
+          }
+          if (actionPair) {
+            let footerActions = pocketFooter?.querySelector('.reason-actions');
+            if (!footerActions) {
+              footerActions = document.createElement('div');
+              footerActions.className = 'reason-actions rn-synergy-entry-actions';
+              entry.appendChild(footerActions);
+            } else {
+              footerActions.classList.add('rn-synergy-entry-actions');
+            }
+            footerActions.appendChild(actionPair);
           }
 
           list.appendChild(entry);
@@ -1464,9 +1480,9 @@
     }
   }
   function installNotebookStatusStyles() {
-    if ($('rn-v1407-notebook-status-styles')) return;
+    if ($('rn-v1409-notebook-status-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1406-notebook-status-styles';
+    style.id = 'rn-v1409-notebook-status-styles';
     style.textContent =
       '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 7px!important;border:1px solid #6a9c89!important;border-radius:5px!important;background:#213c35!important;color:#c8f0de!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
@@ -1511,9 +1527,10 @@
       '#synergiesPage #allyLineup .team-slot.filled{overflow:visible!important}' +
       '#synergiesPage #allyLineup .team-slot.filled .slot-portrait{flex:0 0 40px!important;width:39px!important;height:40px!important}' +
       '#synergiesPage #allyLineup .team-slot.filled .slot-name{display:block!important;visibility:visible!important;opacity:1!important;position:static!important;flex:0 0 auto!important;margin:0!important;max-width:calc(100% - 4px)!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:8px!important;line-height:1.05!important;color:#f1f3f6!important;text-align:center!important}' +
-      '.rn-official-teamup-entry .rn-synergy-team-entry-header{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important}' +
-      '.rn-official-teamup-entry .rn-synergy-team-entry-header>.rn-post-category-edit{order:0!important;flex:0 0 auto!important;margin:0 auto 0 0!important;text-align:left!important}' +
-      '.rn-official-teamup-entry .rn-synergy-team-entry-header>.rn-synergy-team-identity{order:1!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex:0 1 auto!important;margin-left:auto!important;text-align:right!important;min-width:0!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-entry-header{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-entry-header>.rn-post-category-edit{order:0!important;flex:0 0 auto!important;margin:0!important;text-align:right!important}' +
+      '.rn-official-teamup-entry .rn-synergy-team-entry-header>.rn-synergy-team-identity{order:1!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex:0 0 auto!important;margin:0!important;text-align:right!important;min-width:0!important}' +
+      '.rn-synergy-entry-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;width:100%!important;margin:6px 0 0!important}' +
       '.rn-official-teamup-entry .rn-synergy-team-identity .rn-synergy-team-name{white-space:nowrap!important;text-align:right!important}' +
       'body.groups-mode #groupRulesManagerList .group-rules-grid,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start!important;align-content:start!important;justify-items:stretch!important;gap:8px!important}' +
       'body.groups-mode #groupRulesManagerList .group-rules-grid>.group-rule-card,body.groups-mode #groupSynergyRulesManagerList .group-rules-grid>.group-rule-card{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;justify-self:stretch!important;align-self:start!important}' +
