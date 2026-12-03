@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v14.09: Notebook action placement and persistent Playbook clipboard/history. */
+/* RIVALSNOTEBOOK v14.15: Community submission metadata and My Notebook synergy alignment. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -378,16 +378,15 @@
   function appendDateSubmittedFooter(host,row) {
     if(!host||!row)return;
     host.querySelectorAll(':scope > .rn-community-date-submitted').forEach(node=>node.remove());
-    const ownerId=communityApi.currentUserId();
-    if(!ownerId||String(row.owner_id||'')!==ownerId)return;
-    const rawDate=row.created_at||row.updated_at;
+    // Display the original publication timestamp on every public Community entry.
+    const rawDate=row.created_at;
     if(!rawDate)return;
     const submittedDate=new Date(rawDate);
     if(!Number.isFinite(submittedDate.getTime()))return;
     const isoDate=submittedDate.toISOString();
     const date=document.createElement('span');
     date.className='rn-community-date-submitted';
-    date.textContent='DATE SUBMITTED: '+isoDate;
+    date.textContent='Date Submitted: '+isoDate;
     date.setAttribute('aria-label','Date submitted '+isoDate);
     date.title='ISO 8601 UTC';
     host.appendChild(date);
@@ -817,11 +816,13 @@
           if (!byline) {
             byline = document.createElement('div');
             byline.className = 'rn-notebook-counter-submitter';
-            const actions = reason.querySelector('.reason-bottom-actions');
-            if (actions) reason.insertBefore(byline,actions);
-            else reason.appendChild(byline);
           }
           byline.textContent = 'Submitted by ' + (submitter || 'Community member');
+          const reasonText = reason.querySelector('.reason-text');
+          const actions = reason.querySelector('.reason-bottom-actions');
+          if (reasonText) reasonText.insertAdjacentElement('afterend',byline);
+          else if (actions) actions.insertAdjacentElement('beforebegin',byline);
+          else if (byline.parentElement !== reason) reason.appendChild(byline);
           appendDateSubmittedFooter(host,row);
           return;
         }
@@ -1553,7 +1554,7 @@
     style.textContent =
       '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #7d8793!important;border-radius:6px!important;background:#56616d!important;color:#f0f3f6!important;box-shadow:inset 0 1px 0 #ffffff12!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-origin-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #536d83!important;border-radius:6px!important;background:#263c4d!important;color:#c6d9e8!important;font-size:7px!important;font-weight:900!important;letter-spacing:.04em!important;line-height:1.2!important;white-space:nowrap!important}' +
-      '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
+      '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid rgba(255,255,255,.72)!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
       '.rn-community-date-submitted{display:block!important;max-width:100%!important;margin:0 0 0 auto!important;color:#8fa4b3!important;font-size:7px!important;font-weight:850!important;letter-spacing:.025em!important;line-height:1.35!important;text-align:right!important;white-space:nowrap!important;overflow-wrap:normal!important}' +
       '.rn-matchup-community-actions>.rn-community-date-submitted,.reason-bottom-actions>.rn-community-date-submitted{display:inline-flex!important;flex:0 1 auto!important;align-items:center!important;justify-content:flex-end!important;margin-left:auto!important}' +
       '.rn-matchup-community-actions.rn-community-date-footer{display:flex!important;align-items:center!important;justify-content:flex-end!important;width:100%!important;min-height:24px!important;margin-top:6px!important}' +
