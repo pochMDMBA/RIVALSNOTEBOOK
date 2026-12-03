@@ -12,7 +12,6 @@
     try { if (typeof state !== 'undefined' && state) return state; } catch (_) {}
     return window.state || null;
   };
-  const importedFilters = {synergy:false,counter_tip:false};
   const panels = {};
   // Capture the app's original renderers before wrapping them below.
   const nativeRenderers = {
@@ -131,7 +130,6 @@
       .filter(record => !/^rn-v135-c\d+$/i.test(String(record.id || '')))
       .filter(record => !isBundledDefaultRecord(record,kind))
       .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
-      .filter(record => kind === 'counter_tip' || importedFilters[kind] || !record.importedFromCommunity)
       .filter(record => matchesSelectedHero(record,kind))
       .slice()
       .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
@@ -588,11 +586,33 @@
           }
           if(!host.querySelector('[data-rn-action="import"]'))host.appendChild(addToNotebookButton(row,panel.kind));
           appendSubmissionDeleteButton(host,row);
+          const submitter = String(row.submitted_by_name || row.payload?.submittedByName || 'Community member').trim();
+          let byline = reason.querySelector(':scope > .rn-notebook-counter-submitter');
+          if (!byline) {
+            byline = document.createElement('div');
+            byline.className = 'rn-notebook-counter-submitter';
+            const actions = reason.querySelector('.reason-bottom-actions');
+            if (actions) reason.insertBefore(byline,actions);
+            else reason.appendChild(byline);
+          }
+          byline.textContent = 'Submitted by ' + (submitter || 'Community member');
           return;
         }
 
         const record=findPrivateRecord(panel.kind,id);
         if(!record)return;
+        if (record.importedFromCommunity || record.communitySubmitterName || record.submittedByName) {
+          const submitter = String(record.communitySubmitterName || record.submittedByName || 'Community member').trim();
+          let byline = reason.querySelector(':scope > .rn-notebook-counter-submitter');
+          if (!byline) {
+            byline = document.createElement('div');
+            byline.className = 'rn-notebook-counter-submitter';
+            const actions = reason.querySelector('.reason-bottom-actions');
+            if (actions) reason.insertBefore(byline,actions);
+            else reason.appendChild(byline);
+          }
+          byline.textContent = 'Submitted by ' + (submitter || 'Community member');
+        }
         const published=publishedRowForPrivateRecord(panel,id,record);
         if(published){
           // Keep one upvote control per public submission UUID in the rendered card.
@@ -914,6 +934,21 @@
     return staging.innerHTML;
   }
 
+  function applyGroupCounterRulesFilter(panel) {
+    const include = $('rnIncludeGroupCounterRules')?.checked !== false;
+    const root = panel?.mount;
+    if (!root) return;
+    root.querySelectorAll('.reason').forEach(reason => {
+      const isGroupRule = !!reason.querySelector('[data-vote-groupcounter],[data-edit-generated-counter]');
+      reason.classList.toggle('rn-notebook-group-rule-hidden',isGroupRule && !include);
+    });
+    root.querySelectorAll('.pick-card').forEach(card => {
+      const reasons = [...card.querySelectorAll('.reason')];
+      if (reasons.length) card.classList.toggle('rn-notebook-group-rule-hidden',reasons.every(reason =>
+        reason.classList.contains('rn-notebook-group-rule-hidden')
+      ));
+    });
+  }
   function renderUsingNativeCards(panel,rows,isCommunity) {
     const s = stateRef();
     const renderer = nativeRenderers[panel.kind];
@@ -937,8 +972,13 @@
     const officialTeamUps = isPrivateSynergy && showOfficial
       ? (saved.combos || []).filter(isOfficialTeamUp)
       : [];
+    const expandedGroupSynergies = isPrivateSynergy &&
+      document.getElementById('rnIncludeGroupSynergyRules')?.checked !== false &&
+      typeof window.expandComboRules === 'function'
+        ? window.expandComboRules(s.ally || [])
+        : [];
     const privateSynergies = isPrivateSynergy
-      ? records.filter(record => !isOfficialTeamUp(record))
+      ? [...records.filter(record => !isOfficialTeamUp(record)), ...expandedGroupSynergies]
       : records;
 
     if (isPrivateSynergy) {
@@ -956,10 +996,10 @@
       try {
         if (panel.kind === 'synergy') {
           s.combos = records.filter(record => !isOfficialTeamUp(record));
-          s.comboRules = [];
+          s.comboRules = isCommunity ? [] : saved.comboRules;
         } else {
           s.counterTips = records;
-          s.groupRules = [];
+          s.groupRules = isCommunity ? [] : saved.groupRules;
         }
         renderer.call(window);
       } catch (error) {
@@ -975,6 +1015,7 @@
 
     if (panel.kind === 'synergy' && !isPrivateSynergy) decorateSynergyCards(panel,rows,isCommunity);
     else if (panel.kind !== 'synergy') decorateCounterCards(panel,rows,isCommunity);
+    if (panel.kind === 'counter_tip' && !isCommunity) applyGroupCounterRulesFilter(panel);
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);
     window.__rnLoadOpenCommunityComments?.(panel.mount);
   }
@@ -986,13 +1027,11 @@
       button.classList.toggle('active',active);
       button.setAttribute('aria-selected',String(active));
     });
-    const filter = panel.bar.querySelector('[data-rn-notebook-filter]');
-    if (panel.kind === 'counter_tip') {
-      filter?.remove();
-    } else if (filter) {
-      filter.hidden = panel.view !== 'mine';
-      const input = filter.querySelector('input');
-      if (input) input.checked = !!importedFilters[panel.kind];
+    const counterGroupLabel = panel.bar.querySelector('.rn-include-group-counter-rules');
+    if (counterGroupLabel) counterGroupLabel.hidden = panel.view !== 'mine';
+    if (panel.kind === 'synergy') {
+      const synergyGroupLabel = $('rnIncludeGroupSynergyRules')?.closest('label');
+      if (synergyGroupLabel) synergyGroupLabel.style.display = panel.view === 'mine' ? 'inline-flex' : 'none';
     }
     const communityButton = panel.bar.querySelector('[data-rn-notebook-view="community"]');
     if (communityButton) communityButton.textContent = communityLabel;
@@ -1001,7 +1040,7 @@
     const mount = mountFor(kind);
     if (!mount) return null;
     const panel = panels[kind] || (panels[kind] = {
-      kind, mount, view:'community', rows:[], loading:false, error:'', loadToken:0, bar:null, header:null
+      kind, mount, view:'community', rows:[], rowsLoaded:false, loading:false, error:'', loadToken:0, bar:null, header:null
     });
     panel.mount = mount;
     if (!panel.header) panel.header = relatedHeader(mount);
@@ -1013,10 +1052,7 @@
         (kind === 'synergy' ? 'Synergies' : 'Counterpicker') + ' views">' +
         '<button type="button" data-rn-notebook-view="mine" role="tab" aria-selected="false">MY NOTEBOOK</button>' +
         '<button type="button" class="active" data-rn-notebook-view="community" role="tab" aria-selected="true">' +
-        (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>' +
-        (kind === 'synergy'
-          ? '<label class="rn-notebook-filter" data-rn-notebook-filter><input type="checkbox" data-rn-notebook-imported> <span>Include Imported from Community</span></label>'
-          : '');
+        (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>';
       panel.bar.addEventListener('click',async event => {
         const tab = event.target.closest('[data-rn-notebook-view]');
         if (!tab) return;
@@ -1025,11 +1061,22 @@
         renderPanel(panel);
         if (panel.view === 'community') await loadCommunity(panel);
       });
-      panel.bar.addEventListener('change',event => {
-        if (!event.target.closest('[data-rn-notebook-imported]')) return;
-        importedFilters[kind] = !!event.target.checked;
-        renderPanel(panel);
-      });
+
+    }
+    if (panel.kind === 'counter_tip') {
+      let groupToggle = $('rnIncludeGroupCounterRules');
+      let groupLabel = groupToggle?.closest('label');
+      if (!groupToggle) {
+        groupLabel = document.createElement('label');
+        groupLabel.className = 'rn-include-group-counter-rules';
+        groupLabel.innerHTML = '<input type="checkbox" id="rnIncludeGroupCounterRules" checked><span>Include Group Rules</span>';
+        groupToggle = groupLabel.querySelector('input');
+      }
+      if (groupLabel && groupLabel.parentElement !== panel.bar) panel.bar.appendChild(groupLabel);
+      if (groupToggle && !groupToggle.dataset.rnNotebookCounterRuleBound) {
+        groupToggle.dataset.rnNotebookCounterRuleBound = '1';
+        groupToggle.addEventListener('change',() => { const live=panels.counter_tip; if(live) renderPanel(live); });
+      }
     }
     if (panel.bar.parentElement !== mount.parentElement) mount.parentElement.insertBefore(panel.bar,mount);
     return panel;
@@ -1056,8 +1103,9 @@
       return;
     }
 
-    // The existing toolbar controls duplicate these tab actions and stay out of the way.
-    document.querySelectorAll('.rn-include-group-rules,#synergyCount').forEach(node => { node.style.display = 'none'; });
+    // Keep Group Rules controls available in My Notebook. Only the duplicate count
+    // is suppressed by the inline notebook tabs.
+    document.querySelectorAll('#synergyCount').forEach(node => { node.style.display = 'none'; });
     if (view === 'mine') {
       const rows = privateRows(kind);
       renderUsingNativeCards(panel,rows,false);
@@ -1089,13 +1137,21 @@
       if (panel) renderPanel(panel);
     });
   }
-  async function loadCommunity(panel) {
+  async function loadCommunity(panel,force=false) {
+    if (!panel) return;
+    if (panel.loading && !force) return;
+    if (panel.loading && force) { panel.loadToken++; panel.loading = false; }
+    if (panel.rowsLoaded && !force) {
+      renderPanel(panel);
+      return;
+    }
     const token = ++panel.loadToken;
     panel.loading = true;
     panel.error = '';
     renderPanel(panel);
     if (!communityApi.isConfigured()) {
       panel.rows = combineCommunityRows(panel.kind,[]);
+      panel.rowsLoaded = true;
       panel.loading = false;
       panel.error = panel.rows.length
         ? ''
@@ -1123,6 +1179,7 @@
         ? ''
         : 'Community submissions are temporarily unavailable. Please refresh and try again.';
     }
+    panel.rowsLoaded = true;
     panel.loading = false;
     renderPanel(panel);
   }
@@ -1155,7 +1212,7 @@
     window.persist?.();
     window.render?.();
     renderPanel(panel);
-    notify('Added to My Notebook. Enable Include Imported from Community to display it.');
+    notify('Added to My Notebook.');
   }
   async function submitPrivateRecord(panel,id,button) {
     const record = findPrivateRecord(panel.kind,id);
@@ -1241,6 +1298,7 @@
       '.rn-notebook-synergy-edit-actions .edit-btn,.rn-notebook-synergy-edit-actions .rn-notebook-submit{display:inline-flex!important;align-items:center!important;white-space:nowrap!important;margin:0!important}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
       '.rn-notebook-inline-head[hidden]{display:none!important}' +
+      '#counterPage .rn-notebook-group-rule-hidden{display:none!important}' +
       '.rn-notebook-inline-action.rn-notebook-import.already-in-notebook{border-color:#7d927e;background:#35483d;color:#d5e6d6;opacity:.92}' +
       '#synergiesPage .synergy-post .rn-post-category-edit{display:inline-flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important;white-space:nowrap!important}' +
       '#synergiesPage .synergy-post .rn-post-category-edit .rn-notebook-submit{margin:0!important;min-height:23px!important;padding:4px 8px!important;white-space:nowrap!important}' +
@@ -1334,10 +1392,12 @@
     window.render = wrapped;
   }
   window.addEventListener('rn-account-state-changed',() => {
+    Object.values(panels).forEach(panel => {
+      if (panel) { panel.rowsLoaded = false; loadCommunity(panel,true); }
+    });
     renderAll();
-    Object.values(panels).forEach(panel => { if(panel) loadCommunity(panel); });
   });
   window.addEventListener('rn-community-matchups-changed',() => {
-    Object.values(panels).forEach(panel => { if(panel) loadCommunity(panel); });
+    Object.values(panels).forEach(panel => { if(panel) loadCommunity(panel,true); });
   });
 })();
