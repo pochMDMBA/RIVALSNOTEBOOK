@@ -1177,8 +1177,15 @@
     const page = $('groupsPage');
     page?.classList.toggle('rn-community-view', groupView === 'community');
     document.querySelectorAll('#rnGroupViewTabs [data-group-view]').forEach(btn => btn.classList.toggle('active', btn.dataset.groupView === groupView));
-    if (groupView === 'mine') renderMyGroups();
-    else { renderCommunityGroups(); loadCommunityGroups().catch(err => console.warn(err)); }
+    if (groupView === 'mine') {
+      // Route through the shared renderer so the active Group card-layout wrapper
+      // also runs after the private list is rebuilt.
+      if (typeof window.renderGroupManager === 'function') window.renderGroupManager();
+      else renderMyGroups();
+    } else {
+      renderCommunityGroups();
+      loadCommunityGroups().catch(err => console.warn(err));
+    }
   }
   function communityGroupSnapshot(group) {
     return {
@@ -1520,7 +1527,10 @@
     } else {
       updateAccountButton();
     }
-    if (groupView === 'mine') renderMyGroups();
+    if (groupView === 'mine') {
+      if (typeof window.renderGroupManager === 'function') window.renderGroupManager();
+      else renderMyGroups();
+    }
     const shareToken = new URLSearchParams(location.search).get('notebook');
     if (shareToken && !currentUser) { showModal('rnAuthModal'); message('Sign in to join the shared notebook.'); }
   };

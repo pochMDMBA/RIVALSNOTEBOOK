@@ -1111,10 +1111,11 @@
           const submittedBy = card.querySelector('.rn-notebook-synergy-submitter,.rn-submitted-by');
           const originalActions = card.querySelector('.rn-post-actions');
           const communityRow = card.querySelector('.rn-synergy-community-actions,.rn-matchup-community-actions');
-          const pointsNode = originalActions?.querySelector('.rn-post-points');
-          if (pointsNode && communityRow && !communityRow.contains(pointsNode)) {
+          const pointsNode = originalActions?.querySelector('.rn-post-points,.points-badge')
+            || communityRow?.querySelector('.rn-post-points,.points-badge,.rn-synergy-contribution-points');
+          if (pointsNode) {
             pointsNode.classList.add('rn-synergy-contribution-points');
-            communityRow.appendChild(pointsNode);
+            if (communityRow && !communityRow.contains(pointsNode)) communityRow.appendChild(pointsNode);
           }
           if (communityRow) entry.appendChild(communityRow);
           // Keep the submitter attribution after the vote / comment-count row.

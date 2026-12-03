@@ -45,6 +45,27 @@
         padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
         box-shadow:none!important;color:#b5c0cb!important;font-size:8px!important;font-weight:750!important;
       }
+      #synergiesPage .rn-synergy-team-entry-header {
+        display:flex!important;align-items:center!important;justify-content:flex-start!important;
+        gap:8px!important;width:100%!important;min-width:0!important;
+      }
+      #synergiesPage .rn-synergy-team-entry-header>.rn-synergy-team-identity {
+        display:flex!important;align-items:center!important;justify-content:flex-end!important;
+        gap:6px!important;margin-left:auto!important;min-width:0!important;flex:0 0 auto!important;
+        text-align:right!important;
+      }
+      #synergiesPage .rn-synergy-team-entry .rn-post-points:not(.rn-synergy-total-points),
+      #synergiesPage .rn-synergy-team-entry .points-badge:not(.rn-synergy-total-points),
+      #synergiesPage .rn-synergy-team-entry .rn-synergy-contribution-points {
+        display:inline-flex!important;align-items:baseline!important;gap:4px!important;margin-left:auto!important;
+        padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+        box-shadow:none!important;color:#b5c0cb!important;font-size:8px!important;font-weight:750!important;
+        white-space:nowrap!important;
+      }
+      #synergiesPage .rn-synergy-team-entry .rn-post-points:not(.rn-synergy-total-points) strong,
+      #synergiesPage .rn-synergy-team-entry .rn-post-points:not(.rn-synergy-total-points) span {
+        color:inherit!important;font-size:8px!important;font-weight:750!important;
+      }
       #synergiesPage .rn-synergy-entry-action-row {
         display:flex!important;align-items:center!important;justify-content:flex-end!important;
         flex-wrap:wrap!important;width:100%!important;box-sizing:border-box!important;
