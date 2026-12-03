@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v14.00: Synergies roster labels, hero identity and card layout corrections. */
+/* RIVALSNOTEBOOK v14.06: Official Team-Up ability descriptions and My Notebook submission states. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -42,6 +42,70 @@
     if (!s) return [];
     return kind === 'synergy' ? (s.combos || []) : (s.counterTips || []);
   };
+
+  const OFFICIAL_TEAMUP_ABILITY_DETAILS = Object.freeze({
+    'r11-b42': {
+      title: 'METALLIC CHAOS (Magneto)',
+      base: 'Summons a Chaos Greatsword that deals damage to enemies in front.',
+      enhanced: 'When teaming up with Scarlet Witch, Magnetic Cannon becomes a charged ability. Charging consumes passive energy, and each energy segment consumed fires a Chaos Greatsword that deals damage to enemies.'
+    },
+    'r11-b85': {
+      title: 'FAVORABLE ODDS (Gambit)',
+      base: 'Throw two magnetic playing cards forward. Upon hitting the environment or a character, the two cards magnetically repel and unfurl, spinning in place for a duration. They heal allies they hit, while damaging and launching enemies.',
+      enhanced: 'When teaming up with Magneto, after the duration ends, the magnetic poles of the two cards reverse. They violently slam back together and explode, providing an extra burst of healing to allies and damage to enemies.'
+    }
+  });
+  function officialTeamupAbilityDetails(record) {
+    if (!isOfficialTeamUp(record)) return null;
+    return OFFICIAL_TEAMUP_ABILITY_DETAILS[String(record?.id || '')] || null;
+  }
+  function applyOfficialTeamupDescriptions(records) {
+    (Array.isArray(records) ? records : []).forEach(record => {
+      const details = officialTeamupAbilityDetails(record);
+      if (!details) return;
+      record.reason = details.title + '\\nBase Effect: ' + details.base + '\\nEnhanced Effect: ' + details.enhanced;
+    });
+  }
+  function renderOfficialTeamupAbilityDescription(card,record) {
+    const details = officialTeamupAbilityDetails(record);
+    if (!details || !card) return;
+    const description = card.querySelector('.rn-post-description .combo-reason,.combo-reason');
+    if (!description) return;
+    description.classList.add('rn-official-teamup-ability');
+    description.innerHTML =
+      '<div class="rn-official-teamup-name">' + esc(details.title) + '</div>' +
+      '<div class="rn-official-teamup-effect"><strong>Base Effect:</strong> ' + esc(details.base) + '</div>' +
+      '<div class="rn-official-teamup-effect"><strong>Enhanced Effect:</strong> ' + esc(details.enhanced) + '</div>';
+  }
+  function cleanSubmitterName(value) {
+    return String(value || '').trim().replace(/^submitted by\\s*/i,'').trim();
+  }
+  function makeSubmittedToCommunityStatus() {
+    const status = document.createElement('span');
+    status.className = 'rn-notebook-submitted-status';
+    status.textContent = '[Submitted to Community]';
+    return status;
+  }
+  function renderCounterSubmitter(reason,host,record) {
+    if (!reason) return;
+    const oldLabels = [...reason.querySelectorAll(
+      '.rn-submitted-by,.rn-notebook-counter-submitter,.rn-counter-submitted-by'
+    )];
+    const storedName = cleanSubmitterName(
+      record?.submittedByName || record?.communitySubmitterName || record?.sourceSubmitterName
+    );
+    const visibleName = oldLabels.map(node => cleanSubmitterName(node.textContent)).find(Boolean) || '';
+    oldLabels.forEach(node => node.remove());
+    const name = storedName || visibleName;
+    if (!name) return;
+    const byline = document.createElement('div');
+    byline.className = 'rn-notebook-counter-submitter';
+    byline.textContent = 'Submitted by ' + name;
+    const footer = reason.querySelector('.rn-matchup-community-actions') || host;
+    if (footer && footer.parentElement === reason) footer.insertAdjacentElement('afterend',byline);
+    else reason.appendChild(byline);
+  }
+
   function selectedHeroes(kind) {
     const s = stateRef();
     return kind === 'synergy' ? (s?.ally || []) : (s?.enemy || []);
@@ -502,11 +566,17 @@
       if(!editButton) editButton=card.querySelector('[data-edit-combo],.edit-btn');
       let submitButton=card.querySelector('[data-rn-action="submit"]');
       const existingSubmitButtons=[...card.querySelectorAll('[data-rn-action="submit"]')];
-      if(!submitButton){
-        submitButton=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
-      }
       existingSubmitButtons.slice(1).forEach(button=>button.remove());
-      submitButton.classList.add('rn-notebook-submit-near-edit');
+      let submittedStatus=card.querySelector('.rn-notebook-submitted-status');
+
+      if(published){
+        existingSubmitButtons.forEach(button=>button.remove());
+        if(!submittedStatus) submittedStatus=makeSubmittedToCommunityStatus();
+      }else{
+        submittedStatus?.remove();
+        if(!submitButton) submitButton=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+      }
+
       if(editButton){
         let actionPair=card.querySelector('.rn-notebook-synergy-edit-actions');
         if(!actionPair){
@@ -514,9 +584,9 @@
           actionPair.className='rn-notebook-synergy-edit-actions';
           editButton.insertAdjacentElement('beforebegin',actionPair);
         }
-        actionPair.append(editButton,submitButton);
+        actionPair.replaceChildren(published ? submittedStatus : submitButton,editButton);
       }else{
-        actionHost.appendChild(submitButton);
+        actionHost.appendChild(published ? submittedStatus : submitButton);
       }
       moveSynergySubmitter(card,actionHost,record,published);
     });
@@ -601,18 +671,7 @@
 
         const record=findPrivateRecord(panel.kind,id);
         if(!record)return;
-        if (record.importedFromCommunity || record.communitySubmitterName || record.submittedByName) {
-          const submitter = String(record.communitySubmitterName || record.submittedByName || 'Community member').trim();
-          let byline = reason.querySelector(':scope > .rn-notebook-counter-submitter');
-          if (!byline) {
-            byline = document.createElement('div');
-            byline.className = 'rn-notebook-counter-submitter';
-            const actions = reason.querySelector('.reason-bottom-actions');
-            if (actions) reason.insertBefore(byline,actions);
-            else reason.appendChild(byline);
-          }
-          byline.textContent = 'Submitted by ' + (submitter || 'Community member');
-        }
+        renderCounterSubmitter(reason,host,record);
         const published=publishedRowForPrivateRecord(panel,id,record);
         if(published){
           // Keep one upvote control per public submission UUID in the rendered card.
@@ -624,14 +683,19 @@
             else reasonActions.appendChild(sharedVote);
             legacyVotes.slice(1).forEach(button=>button.remove());
           }
+          host.querySelectorAll('[data-rn-action="submit"],.rn-notebook-submitted-status').forEach(node=>node.remove());
+          const status=makeSubmittedToCommunityStatus();
+          const currentEdit=host.querySelector('[data-edit-counter],[data-edit-generated-counter]');
+          if(currentEdit) currentEdit.insertAdjacentElement('beforebegin',status);
+          else host.appendChild(status);
           return;
         }
-        if(!host.querySelector('[data-rn-action="submit"]')){
-          const submit=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
-          const currentEdit=host.querySelector('[data-edit-counter]');
-          if(currentEdit)currentEdit.insertAdjacentElement('afterend',submit);
-          else host.appendChild(submit);
-        }
+        host.querySelectorAll('.rn-notebook-submitted-status').forEach(node=>node.remove());
+        let submit=host.querySelector('[data-rn-action="submit"]');
+        if(!submit) submit=makeButton('submit',id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+        const currentEdit=host.querySelector('[data-edit-counter],[data-edit-generated-counter]');
+        if(currentEdit) currentEdit.insertAdjacentElement('beforebegin',submit);
+        else if(!host.contains(submit)) host.appendChild(submit);
       });
     });
   }
@@ -660,6 +724,7 @@
       holder.innerHTML = String(cardRenderer(record) || '');
       const card = holder.querySelector('.synergy-post,.synergy-match-card');
       if (!card) return;
+      if (isOfficialTeamUp(record)) renderOfficialTeamupAbilityDescription(card,record);
 
       const a = String(record.a || '').trim();
       const b = String(record.b || '').trim();
@@ -839,16 +904,19 @@
           }
           if (!isOfficialTeamUp(item.record)) {
             const editButton = categoryEdit.querySelector('[data-edit-combo],[data-edit-combo-rule],.edit-btn');
+            const submittedStatus = card.querySelector('.rn-notebook-submitted-status');
             const submitButton = card.querySelector('[data-rn-action="submit"]')
-              || makeButton('submit',item.record.id,'SUBMIT TO COMMUNITY','rn-notebook-submit');
+              || (!submittedStatus ? makeButton('submit',item.record.id,'SUBMIT TO COMMUNITY','rn-notebook-submit') : null);
             let actionPair = categoryEdit.querySelector('.rn-notebook-synergy-edit-actions');
             if (!actionPair) {
               actionPair = document.createElement('span');
               actionPair.className = 'rn-notebook-synergy-edit-actions';
               categoryEdit.appendChild(actionPair);
             }
-            if (editButton && !actionPair.contains(editButton)) actionPair.appendChild(editButton);
-            if (submitButton && !actionPair.contains(submitButton)) actionPair.appendChild(submitButton);
+            actionPair.replaceChildren();
+            if (submittedStatus) actionPair.appendChild(submittedStatus);
+            else if (submitButton) actionPair.appendChild(submitButton);
+            if (editButton) actionPair.appendChild(editButton);
           }
           entryHeader.appendChild(categoryEdit);
 
@@ -967,6 +1035,7 @@
     // In My Notebook, standard and Official Team-Up entries are rendered together
     // as suggested-hero cards with shared role columns.
     const isPrivateSynergy = panel.kind === 'synergy' && !isCommunity;
+    if (isPrivateSynergy) applyOfficialTeamupDescriptions(saved.combos || []);
     const officialControl = document.getElementById('rnIncludeOfficialTeamups');
     const showOfficial = !officialControl || officialControl.checked;
     const officialTeamUps = isPrivateSynergy && showOfficial
@@ -1277,10 +1346,23 @@
       }
     }
   }
+  function installNotebookStatusStyles() {
+    if ($('rn-v1406-notebook-status-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'rn-v1406-notebook-status-styles';
+    style.textContent =
+      '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 7px!important;border:1px solid #6a9c89!important;border-radius:5px!important;background:#213c35!important;color:#c8f0de!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
+      '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
+      '.rn-official-teamup-ability{display:block!important;white-space:normal!important;color:#d6e0e8!important;font-size:9px!important;line-height:1.45!important}' +
+      '.rn-official-teamup-name{display:block!important;margin:0 0 6px!important;color:#f1d98b!important;font-size:10px!important;font-weight:950!important;letter-spacing:.025em!important}' +
+      '.rn-official-teamup-effect{display:block!important;margin:5px 0 0!important;color:#d6e0e8!important}' +
+      '.rn-official-teamup-effect strong{color:#f4f6f8!important;font-weight:900!important}';
+    document.head.appendChild(style);
+  }
   function installStyles() {
     if ($('rn-v1396-native-notebook-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1400-synergy-corrections-styles';
+    style.id = 'rn-v1406-synergy-corrections-styles';
     style.textContent =
       '.rn-notebook-inline-head{box-sizing:border-box!important;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding-top:0!important;border-top:0!important}' +
       '.rn-notebook-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}' +
@@ -1293,8 +1375,8 @@
       '.rn-notebook-inline-action.rn-notebook-delete{border-color:#a85a5a;background:#522f35;color:#ffe3e5}' +
       '.rn-notebook-inline-action.rn-notebook-submit,.rn-notebook-inline-action.rn-notebook-import{border-color:#65aa90;background:#214b40;color:#d7fff0}' +
       '.rn-notebook-synergy-edit-actions{display:inline-flex!important;flex-direction:row!important;direction:ltr!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:5px!important;vertical-align:middle!important}' +
-      '.rn-notebook-synergy-edit-actions>.edit-btn{order:0!important}' +
-      '.rn-notebook-synergy-edit-actions>.rn-notebook-submit{order:1!important}' +
+      '.rn-notebook-synergy-edit-actions>.edit-btn{order:1!important}' +
+      '.rn-notebook-synergy-edit-actions>.rn-notebook-submit,.rn-notebook-synergy-edit-actions>.rn-notebook-submitted-status{order:0!important}' +
       '.rn-notebook-synergy-edit-actions .edit-btn,.rn-notebook-synergy-edit-actions .rn-notebook-submit{display:inline-flex!important;align-items:center!important;white-space:nowrap!important;margin:0!important}' +
       '.rn-notebook-filter[hidden]{display:none!important}' +
       '.rn-notebook-inline-head[hidden]{display:none!important}' +
@@ -1361,6 +1443,7 @@
   function install() {
     if (typeof nativeRenderers.synergy !== 'function' || typeof nativeRenderers.counter_tip !== 'function') return false;
     installStyles();
+    installNotebookStatusStyles();
     installSynergyAllySlotLabels();
     if (!$('counterResults') || !$('comboResults')) return false;
     ['counter_tip','synergy'].forEach(kind => {
