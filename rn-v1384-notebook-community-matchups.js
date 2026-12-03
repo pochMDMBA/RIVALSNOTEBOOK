@@ -212,22 +212,9 @@
   }
   function renderCounterSubmitter(reason,host,record) {
     if (!reason) return;
-    const oldLabels = [...reason.querySelectorAll(
+    reason.querySelectorAll(
       '.rn-submitted-by,.rn-notebook-counter-submitter,.rn-counter-submitted-by'
-    )];
-    const storedName = cleanSubmitterName(
-      record?.submittedByName || record?.communitySubmitterName || record?.sourceSubmitterName
-    );
-    const visibleName = oldLabels.map(node => cleanSubmitterName(node.textContent)).find(Boolean) || '';
-    oldLabels.forEach(node => node.remove());
-    const name = storedName || visibleName;
-    if (!name) return;
-    const byline = document.createElement('div');
-    byline.className = 'rn-notebook-counter-submitter';
-    byline.textContent = 'Submitted by ' + name;
-    const footer = reason.querySelector('.rn-matchup-community-actions') || host;
-    if (footer && footer.parentElement === reason) footer.insertAdjacentElement('afterend',byline);
-    else reason.appendChild(byline);
+    ).forEach(node => node.remove());
   }
 
   function selectedHeroes(kind) {
@@ -388,6 +375,23 @@
     button.title = 'Delete this public Community submission';
     host.appendChild(button);
   }
+  function appendDateSubmittedFooter(host,row) {
+    if(!host||!row)return;
+    host.querySelectorAll(':scope > .rn-community-date-submitted').forEach(node=>node.remove());
+    const ownerId=communityApi.currentUserId();
+    if(!ownerId||String(row.owner_id||'')!==ownerId)return;
+    const rawDate=row.created_at||row.updated_at;
+    if(!rawDate)return;
+    const submittedDate=new Date(rawDate);
+    if(!Number.isFinite(submittedDate.getTime()))return;
+    const isoDate=submittedDate.toISOString();
+    const date=document.createElement('span');
+    date.className='rn-community-date-submitted';
+    date.textContent='DATE SUBMITTED: '+isoDate;
+    date.setAttribute('aria-label','Date submitted '+isoDate);
+    date.title='ISO 8601 UTC';
+    host.appendChild(date);
+  }
   function makeNotebookCommentsReadOnly(card) {
     if (!card) return;
     card.querySelectorAll('[data-community-comment-panel]').forEach(panel => {
@@ -532,19 +536,14 @@
   }
   function moveSynergySubmitter(card,actionHost,record,row) {
     if(!card||!actionHost)return;
-    // The native card header may already display an attribution, and older versions
-    // could leave an additional attribution element behind. Remove all of them first.
     card.querySelectorAll(
       '.rn-post-byline,.rn-submitted-by,.rn-counter-submitted-by,.rn-post-source-attribution'
     ).forEach(node=>node.remove());
-
-    const rawName = row
-      ? row.submitted_by_name
-      : (record?.submittedByName || record?.communitySubmitterName || '');
-    const name = String(rawName || 'Community member').trim();
-    const byline = document.createElement('div');
-    byline.className = 'rn-post-byline rn-notebook-synergy-submitter';
-    byline.textContent = 'Submitted by ' + name;
+    if(!row)return;
+    const name=String(row.submitted_by_name || 'Community member').trim() || 'Community member';
+    const byline=document.createElement('div');
+    byline.className='rn-post-byline rn-notebook-synergy-submitter';
+    byline.textContent='Submitted by '+name;
     byline.setAttribute('data-rn-submitter-line','true');
     const actionRow=card.querySelector('.rn-post-actions')||actionHost;
     actionRow.insertAdjacentElement('afterend',byline);
@@ -656,6 +655,12 @@
         }else if(legacy){
           card.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
         }
+        if(!communityRow&&String(row.owner_id||'')===communityApi.currentUserId()){
+          communityRow=document.createElement('div');
+          communityRow.className='rn-matchup-community-actions rn-synergy-community-actions rn-community-date-footer';
+          card.appendChild(communityRow);
+        }
+        appendDateSubmittedFooter(communityRow,row);
 
         moveSynergySubmitter(card,actionHost,null,row);
         // Remove the old header-level controls, including the duplicate upvote.
@@ -736,7 +741,7 @@
       }else{
         actionHost.appendChild(actionStatus);
       }
-      moveSynergySubmitter(card,actionHost,record,published);
+      moveSynergySubmitter(card,actionHost,record,null);
     });
   }
   function decorateCounterCards(panel,rows,isCommunity) {
@@ -771,6 +776,9 @@
         if(liveTopRow)bindCommunityThread(card,liveTopRow,panel.kind,null,relatedRows.filter(row => !row.legacyBundled));
         else card.querySelectorAll('[data-community-comment-toggle],[data-community-comment-panel]').forEach(node=>node.remove());
       }else{
+        card.querySelectorAll(
+          '.rn-post-byline,.rn-submitted-by,.rn-counter-submitted-by,.rn-notebook-counter-submitter'
+        ).forEach(node=>node.remove());
         makeNotebookCommentsReadOnly(card);
         if(topRow&&postActions){
           const sharedVote=communityVoteButton(topRow,panel.kind);
@@ -814,6 +822,7 @@
             else reason.appendChild(byline);
           }
           byline.textContent = 'Submitted by ' + (submitter || 'Community member');
+          appendDateSubmittedFooter(host,row);
           return;
         }
 
@@ -1537,13 +1546,16 @@
     }
   }
   function installNotebookStatusStyles() {
-    if ($('rn-v1411-notebook-status-styles')) return;
+    if ($('rn-v1413-notebook-status-styles')) return;
     const style = document.createElement('style');
-    style.id = 'rn-v1411-notebook-status-styles';
+    style.id = 'rn-v1413-notebook-status-styles';
     style.textContent =
       '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #7d8793!important;border-radius:6px!important;background:#56616d!important;color:#f0f3f6!important;box-shadow:inset 0 1px 0 #ffffff12!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-origin-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #536d83!important;border-radius:6px!important;background:#263c4d!important;color:#c6d9e8!important;font-size:7px!important;font-weight:900!important;letter-spacing:.04em!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid #344451!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
+      '.rn-community-date-submitted{display:block!important;max-width:100%!important;margin:0 0 0 auto!important;color:#8fa4b3!important;font-size:7px!important;font-weight:850!important;letter-spacing:.025em!important;line-height:1.35!important;text-align:right!important;white-space:nowrap!important;overflow-wrap:normal!important}' +
+      '.rn-matchup-community-actions>.rn-community-date-submitted,.reason-bottom-actions>.rn-community-date-submitted{display:inline-flex!important;flex:0 1 auto!important;align-items:center!important;justify-content:flex-end!important;margin-left:auto!important}' +
+      '.rn-matchup-community-actions.rn-community-date-footer{display:flex!important;align-items:center!important;justify-content:flex-end!important;width:100%!important;min-height:24px!important;margin-top:6px!important}' +
       '.rn-official-teamup-ability{display:block!important;white-space:normal!important;color:#d6e0e8!important;font-size:9px!important;line-height:1.45!important}' +
       '.rn-official-teamup-name{display:block!important;margin:0 0 6px!important;color:#f1d98b!important;font-size:10px!important;font-weight:950!important;letter-spacing:.025em!important}' +
       '.rn-official-teamup-effect{display:block!important;margin:5px 0 0!important;color:#d6e0e8!important}' +
