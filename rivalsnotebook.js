@@ -12,6 +12,7 @@
 
   let sb = null;
   let currentUser = null;
+  let currentProfile = null;
   window.__rnCurrentUser = null;
   let authSubscription = null;
   let workspaceTimer = null;
@@ -102,12 +103,20 @@
           <div class="rn-modal-head"><h2 id="rnAuthTitle">YOUR RIVALSNOTEBOOK ACCOUNT</h2><button class="rn-modal-close" type="button" data-rn-close="rnAuthModal" aria-label="Close">×</button></div>
           <p class="rn-modal-copy">Sign in to sync your private workspace, vote in the community, publish hero groups, and collaborate on shared tactical notebooks.</p>
           <div class="rn-field"><label for="rnEmail">EMAIL</label><input id="rnEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
-          <div class="rn-field rn-signup-display-name-row" id="rnSignUpDisplayNameRow"><label for="rnSignUpDisplayName">DISPLAY NAME</label><input id="rnSignUpDisplayName" type="text" maxlength="48" autocomplete="nickname" placeholder="How your submissions should be credited"></div>
+          <div class="rn-field"><label for="rnPassword">PASSWORD</label><input id="rnPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div>
+          <div class="rn-field rn-signup-display-name-row" id="rnSignUpDisplayNameRow">
+            <label for="rnSignUpDisplayName">DISPLAY NAME</label>
+            <input id="rnSignUpDisplayName" type="text" maxlength="48" autocomplete="nickname" placeholder="Choose a unique display name">
+            <p class="rn-profile-name-note" id="rnSignUpDisplayNameNote">Unique across all accounts. You can change it every 14 days.</p>
+          </div>
           <div class="rn-profile-display-name-row hidden" id="rnProfileDisplayNameRow">
-            <div class="rn-field"><label for="rnProfileDisplayName">DISPLAY NAME</label><input id="rnProfileDisplayName" type="text" maxlength="48" autocomplete="nickname" placeholder="Choose a display name"></div>
+            <div class="rn-field">
+              <label for="rnProfileDisplayName">DISPLAY NAME</label>
+              <input id="rnProfileDisplayName" type="text" maxlength="48" autocomplete="nickname" placeholder="Your account display name">
+              <p class="rn-profile-name-note" id="rnProfileDisplayNameNote">Loading your account profile…</p>
+            </div>
             <button class="btn primary" type="button" id="rnSaveDisplayNameBtn">SAVE NAME</button>
           </div>
-          <div class="rn-field"><label for="rnPassword">PASSWORD</label><input id="rnPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters"></div>
           <div class="rn-modal-actions"><button class="btn primary" type="button" id="rnSignInBtn">SIGN IN</button><button class="btn" type="button" id="rnSignUpBtn">CREATE ACCOUNT</button></div>
           <div class="rn-modal-actions"><button class="btn danger hidden" type="button" id="rnSignOutBtn">SIGN OUT</button></div>
           <div class="rn-modal-message" id="rnAuthMessage" role="status" aria-live="polite"></div>
@@ -166,7 +175,25 @@
     $('rnEmail')?.toggleAttribute('disabled', !!currentUser);
     $('rnPassword')?.toggleAttribute('disabled', !!currentUser);
     if ($('rnEmail') && currentUser) $('rnEmail').value = currentUser.email || '';
-    if ($('rnProfileDisplayName') && currentUser) $('rnProfileDisplayName').value = String(currentUser.user_metadata?.display_name || '');
+    const canonicalName = String(currentProfile?.display_name || currentUser?.user_metadata?.display_name || '');
+    const profileInput = $('rnProfileDisplayName');
+    const profileSave = $('rnSaveDisplayNameBtn');
+    const profileNote = $('rnProfileDisplayNameNote');
+    if (profileInput && currentUser) {
+      profileInput.value = canonicalName;
+      profileInput.disabled = !currentProfile || currentProfile.can_change !== true;
+    }
+    if (profileSave && currentUser) profileSave.disabled = !currentProfile || currentProfile.can_change !== true;
+    if (profileNote && currentUser) {
+      if (!currentProfile) profileNote.textContent = 'Your account display name is loading. Try again in a moment.';
+      else if (currentProfile.can_change) profileNote.textContent = 'Your display name is unique to this account. You may change it once every 14 days.';
+      else {
+        const nextDate = currentProfile.next_change_at ? new Date(currentProfile.next_change_at) : null;
+        profileNote.textContent = nextDate && !Number.isNaN(nextDate.getTime())
+          ? 'You can change your display name again on ' + nextDate.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}) + '.'
+          : 'You can change your display name once every 14 days.';
+      }
+    }
     const details = $('rnConfigDetails');
     if (details) details.open = !hasConfig();
     if (!hasConfig()) message('Account registration is blocked until Supabase is connected. Scroll down to CONNECT SUPABASE PROJECT, enter the project URL and publishable/anon key, then select SAVE CONNECTION.');
@@ -645,6 +672,22 @@
     }
     previousSessionUserId = nextUserId;
     currentUser = nextUser;
+    currentProfile = null;
+    if (currentUser && sb) {
+      try {
+        const {data:profileData,error:profileError} = await sb.rpc('get_my_display_name');
+        if (profileError) throw profileError;
+        currentProfile = Array.isArray(profileData) ? (profileData[0] || null) : profileData;
+        if (currentProfile?.display_name) {
+          currentUser = {
+            ...currentUser,
+            user_metadata:{...(currentUser.user_metadata || {}),display_name:currentProfile.display_name}
+          };
+        }
+      } catch (profileError) {
+        console.warn('RIVALSNOTEBOOK profile load:',profileError);
+      }
+    }
     window.__rnCurrentUser = currentUser;
     updateAccountButton(); refreshAuthModal();
     window.dispatchEvent(new CustomEvent('rn-account-state-changed', {detail:{signedIn:!!currentUser}}));
@@ -707,6 +750,9 @@
     if (!displayName) { message('Choose a display name for your account.'); $('rnSignUpDisplayName')?.focus(); return; }
     const button = $('rnSignUpBtn'); if (button) button.disabled = true;
     try {
+      const {data:available,error:availabilityError} = await sb.rpc('is_display_name_available',{p_display_name:displayName});
+      if (availabilityError) { message('Could not verify that display name. Please try again.'); return; }
+      if (available !== true) { message('That display name is already taken. Choose another name.'); $('rnSignUpDisplayName')?.focus(); return; }
       const { data, error } = await sb.auth.signUp({email, password, options:{data:{display_name:displayName}}});
       if (error) { message(error.message); return; }
       if (data.session) message('Account created. Your workspace is being initialized.', true);
@@ -725,11 +771,22 @@
     const button = $('rnSaveDisplayNameBtn');
     if (button) button.disabled = true;
     try {
-      const metadata = {...(currentUser.user_metadata || {}), display_name:displayName};
-      const {data,error} = await sb.auth.updateUser({data:metadata});
-      if (error) { message(error.message); return; }
-      currentUser = data?.user || {...currentUser,user_metadata:metadata};
+      const {data,error} = await sb.rpc('set_my_display_name',{p_display_name:displayName});
+      if (error) { message(error.message || 'Could not save the display name.'); return; }
+      const profile = Array.isArray(data) ? data[0] : data;
+      if (!profile?.display_name) { message('The database did not confirm the display-name update.'); return; }
+      currentProfile = profile;
+      const metadata = {...(currentUser.user_metadata || {}), display_name:profile.display_name};
+      currentUser = {...currentUser,user_metadata:metadata};
       window.__rnCurrentUser = currentUser;
+      // Keep Auth metadata aligned for older clients; the profile table remains authoritative.
+      try {
+        const authUpdate = await sb.auth.updateUser({data:metadata});
+        if (!authUpdate.error && authUpdate.data?.user) currentUser = authUpdate.data.user;
+        window.__rnCurrentUser = currentUser;
+      } catch (syncError) {
+        console.warn('RIVALSNOTEBOOK display-name metadata sync:',syncError);
+      }
       updateAccountButton();
       refreshAuthModal();
       window.dispatchEvent(new CustomEvent('rn-account-state-changed',{detail:{signedIn:true,profileUpdated:true}}));
@@ -737,7 +794,7 @@
     } catch (error) {
       message(error?.message || 'Could not save the display name. Please try again.');
     } finally {
-      if (button) button.disabled = false;
+      if (button) button.disabled = !currentProfile || currentProfile.can_change !== true;
     }
   }
   async function signOut() {
@@ -923,7 +980,7 @@
   function communitySubmitterDisplayName() {
     const metadata = currentUser?.user_metadata || {};
     const email = String(currentUser?.email || '').trim();
-    const candidate = metadata.display_name || metadata.displayName || metadata.username
+    const candidate = currentProfile?.display_name || metadata.display_name || metadata.displayName || metadata.username
       || metadata.user_name || metadata.preferred_username || metadata.full_name
       || metadata.name || email.split('@')[0] || 'Community member';
     return String(candidate).trim().slice(0,48) || 'Community member';
@@ -1450,8 +1507,9 @@
       lastVisibleRefreshAt = now;
       visibleRefreshBusy = true;
       try {
+        // Refresh vote totals after a long background interval without rebuilding
+        // the active Community notebook or resetting its loaded rows.
         if (sb) await refreshCommunityVotes(false);
-        if (typeof window.render === 'function') window.render();
       } catch (error) {
         console.warn('RIVALSNOTEBOOK resume refresh:', error);
       } finally {
@@ -1461,7 +1519,6 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') refreshOnResume();
     });
-    window.addEventListener('focus', refreshOnResume);
   }
   installVisibleAppRefresh();
   startup().catch(err => { console.error('RIVALSNOTEBOOK startup:',err); setLiveStatus('CLOUD SYNC ERROR',''); });
