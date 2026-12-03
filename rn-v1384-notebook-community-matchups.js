@@ -1179,7 +1179,7 @@
         ? ''
         : 'Community submissions are temporarily unavailable. Please refresh and try again.';
     }
-    panel.rowsLoaded = true;
+    panel.rowsLoaded = !panel.error;
     panel.loading = false;
     renderPanel(panel);
   }
@@ -1227,7 +1227,7 @@
           record.communityThreadKey='community-matchup:'+String(result.data.id);
           window.persist?.();
         }
-        await loadCommunity(panel);
+        await loadCommunity(panel,true);
         notify('Submitted to the public community.');
       }
     } catch (error) {
@@ -1258,7 +1258,7 @@
         const result=await communityApi.deletePublished(panel.kind,row);
         if(result?.error)notify('Could not delete this submission: '+String(result.error.message||result.error));
         else if(!result?.deleted)notify('The submission was not deleted. It may already be gone or you may not have permission.');
-        else {notify('Community submission deleted.');await loadCommunity(panel);}
+        else {notify('Community submission deleted.');await loadCommunity(panel,true);}
       }catch(error){
         notify('Could not delete this submission: '+String(error?.message||error));
       }finally{
