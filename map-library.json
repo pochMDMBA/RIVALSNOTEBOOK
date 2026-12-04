@@ -66,7 +66,7 @@
       "id": "thebes",
       "name": "Thebes",
       "mode": "Convoy",
-      "cover": "assets/maps/covers/thebes.jpg",
+      "cover": "https://r.res.easebar.com/pic/20260722/9068701e-0881-4ba2-9cc4-75ac34a26ed5.jpg",
       "image": "assets/maps/thebes.jpg",
       "points": {
         "A": "assets/maps/thebes-point-a.jpg",
