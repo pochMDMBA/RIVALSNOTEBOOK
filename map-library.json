@@ -5,7 +5,7 @@
       "id": "yggdrasil-path",
       "name": "Yggdrasill Path",
       "mode": "Convoy",
-      "cover": "assets/maps/covers/yggdrasil-path.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Yggsgard_-_Yggdrasill_Path_Map_Image.png",
       "image": "assets/maps/yggdrasil-path.jpg",
       "points": {
         "A": "assets/maps/yggdrasil-path-point-a.jpg",
@@ -17,7 +17,7 @@
       "id": "spider-islands",
       "name": "Spider-Islands",
       "mode": "Convoy",
-      "cover": "assets/maps/covers/spider-islands.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Tokyo_2099_-_Spider-Islands_Map_Image.png",
       "image": "assets/maps/spider-islands.jpg",
       "points": {
         "A": "assets/maps/spider-islands-point-a.jpg",
@@ -29,7 +29,7 @@
       "id": "midtown",
       "name": "Midtown",
       "mode": "Convoy",
-      "cover": "assets/maps/covers/midtown.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Empire_of_Eternal_Night_-_Midtown_Map_Image.png",
       "image": "assets/maps/midtown.jpg",
       "points": {
         "A": "assets/maps/midtown-point-a.jpg",
@@ -41,7 +41,7 @@
       "id": "arakko",
       "name": "Arakko",
       "mode": "Convoy",
-      "cover": "assets/maps/covers/arakko.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Hellfire_Gala_-_Arakko_Map_Image.png",
       "image": "assets/maps/arakko.jpg",
       "points": {
         "A": "assets/maps/arakko-point-a.jpg",
@@ -53,7 +53,7 @@
       "id": "museum-of-contemplation",
       "name": "Museum of Contemplation",
       "mode": "Convoy",
-      "cover": "assets/maps/covers/museum-of-contemplation.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Museum_of_Contemplation_Map.png",
       "image": "https://rivals.gs/img/layouts/museume01.webp",
       "points": {
         "A": "assets/maps/museum-of-contemplation-point-a.jpg",
@@ -66,7 +66,7 @@
       "id": "thebes",
       "name": "Thebes",
       "mode": "Convoy",
-      "cover": "https://r.res.easebar.com/pic/20260722/9068701e-0881-4ba2-9cc4-75ac34a26ed5.jpg",
+      "cover": "assets/maps/covers/thebes.jpg",
       "image": "assets/maps/thebes.jpg",
       "points": {
         "A": "assets/maps/thebes-point-a.jpg",
@@ -78,7 +78,7 @@
       "id": "shin-shibuya",
       "name": "Shin-Shibuya",
       "mode": "Convergence",
-      "cover": "assets/maps/covers/shin-shibuya.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Tokyo_2099_-_Shin-Shibuya_Map_Image.png",
       "image": "assets/maps/shin-shibuya.jpg",
       "points": {
         "A": "assets/maps/shin-shibuya-point-a.jpg",
@@ -90,7 +90,7 @@
       "id": "hall-of-djalia",
       "name": "Hall of Djalia",
       "mode": "Convergence",
-      "cover": "assets/maps/covers/hall-of-djalia.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Wakanda_-_Hall_of_Djalia_Map_Image.png",
       "image": "assets/maps/hall-of-djalia.jpg",
       "points": {
         "A": "assets/maps/hall-of-djalia-point-a.jpg",
@@ -102,7 +102,7 @@
       "id": "central-park",
       "name": "Central Park",
       "mode": "Convergence",
-      "cover": "assets/maps/covers/central-park.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Empire_of_Eternal_Night_-_Central_Park_High_Res.png",
       "image": "assets/maps/central-park.jpg",
       "points": {
         "A": "assets/maps/central-park-point-a.jpg",
@@ -114,7 +114,7 @@
       "id": "symbiotic-surface",
       "name": "Symbiotic Surface",
       "mode": "Convergence",
-      "cover": "assets/maps/covers/symbiotic-surface.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Klyntar_-_Symbiotic_Surface_Map_Image.png",
       "image": "assets/maps/symbiotic-surface.jpg",
       "points": {
         "A": "assets/maps/symbiotic-surface-point-a.jpg",
@@ -126,7 +126,7 @@
       "id": "heart-of-heaven",
       "name": "Heart of Heaven",
       "mode": "Convergence",
-      "cover": "assets/maps/covers/heart-of-heaven.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/K'un-Lun_Heart_of_Heaven_Map.png",
       "image": "assets/maps/heart-of-heaven.jpg",
       "points": {
         "A": "assets/maps/heart-of-heaven-point-a.jpg",
@@ -138,7 +138,7 @@
       "id": "lower-manhattan",
       "name": "Lower Manhattan",
       "mode": "Convergence",
-      "cover": "https://api.rivalsheroes.com/public/maps-rivalsapi/map_lower-manhattan_1778889484.webp",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Lower_Manhattan_Map.png",
       "coverFallback": "/assets/maps/lower-manhattan-point-a.jpg",
       "image": "",
       "points": {
@@ -153,7 +153,7 @@
       "name": "Royal Palace",
       "mode": "Domination",
       "competitive": true,
-      "cover": "assets/maps/covers/domination-royal-palace.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Yggsgard_-_Royal_Palace_-_Throne_Room_Map_Image.png",
       "image": "",
       "viewType": "submap",
       "points": {
@@ -178,7 +178,7 @@
       "name": "Birnin T'Challa",
       "mode": "Domination",
       "competitive": true,
-      "cover": "assets/maps/covers/domination-birnin-tchalla.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Wakanda_-_Birnin_T'Challa_and_Practice_Range_Map_Image.png",
       "image": "",
       "viewType": "submap",
       "points": {
@@ -203,7 +203,7 @@
       "name": "Hell's Heaven",
       "mode": "Domination",
       "competitive": true,
-      "cover": "assets/maps/covers/domination-hells-heaven.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Hydra_Charteris_Base_-_Hell's_Heaven_Map_Image.png",
       "image": "",
       "viewType": "submap",
       "points": {
@@ -228,7 +228,7 @@
       "name": "Krakoa",
       "mode": "Domination",
       "competitive": true,
-      "cover": "assets/maps/covers/domination-krakoa.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Hellfire_Gala_Krakoa_map.png",
       "image": "",
       "viewType": "submap",
       "points": {
@@ -253,7 +253,7 @@
       "name": "Celestial Husk",
       "mode": "Domination",
       "competitive": true,
-      "cover": "assets/maps/covers/domination-celestial-husk.jpg",
+      "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Celestial_Heart_map.png",
       "image": "",
       "viewType": "submap",
       "points": {
@@ -309,6 +309,7 @@
     "dominationPool": "Competitive Domination entries: Royal Palace, Birnin T’Challa, Hell’s Heaven, Krakoa, Celestial Husk and God Quarry. Each has three numbered area controls and an independent 2D floor-plan view beneath each number.",
     "dominationSubmapNames": "Royal Palace: 1 Bifrost Garden, 2 Throne Room, 3 Odin’s Archive; Birnin T’Challa: 1 Imperial Institute of Science, 2 Warrior Falls, 3 Stellar Spaceport; Hell’s Heaven: 1 Super-Soldier Factory, 2 Frozen Airfield, 3 Eldritch Monument; Krakoa: 1 Cradle, 2 The Grove, 3 Carousel; Celestial Husk: 1 Celestial Hand, 2 Celestial Codex, 3 Celestial Vault (order carried forward because guide is incomplete); God Quarry: 1 Confessional Eternity, 2 Halls of All-Knowing, 3 House of Ideas.",
     "domination2DLayouts": "The app references distinct published top-down image URLs on rivals.gs: asgardc01–03, wakandac01–03, hydrac01–03, krakoac01–03, klyntarc01–03, godquarryc01–03. These layout images remain distinct from cover assets and are never looked up in the cover-image registry.",
-    "coverImageSources": "The six Competitive Domination cover JPEGs are clean crops of the thumbnail panes from the latest unannotated user-supplied screenshot of https://marvelrivals.gg/maps/. Each crop is bundled under assets/maps/covers/ and mirrored in the embedded cover registry."
+    "coverImageSources": "The six Competitive Domination cover JPEGs are clean crops of the thumbnail panes from the latest unannotated user-supplied screenshot of https://marvelrivals.gg/maps/. Each crop is bundled under assets/maps/covers/ and mirrored in the embedded cover registry.",
+    "mapPickerPreviewAttribution": "Map preview artwork is linked to the corresponding image files on the Marvel Rivals Wiki (Fandom) Maps page. Thebes and God Quarry are retained with their existing local preview artwork because they are not shown in the Maps page preview list."
   }
 }
