@@ -228,10 +228,21 @@
 
   function setPlacementMode(active) {
     placementArmed=!!active;
-    $('boardVisionIndicatorBtn')?.classList.toggle('active',placementArmed);
+    // Select is the underlying board tool, but it also refreshes toolbar states.
+    // Apply VISION's active state after that refresh so it remains visibly armed.
+    if(placementArmed)window.__rnSetBoardTool?.('select');
+    const button=$('boardVisionIndicatorBtn');
+    button?.classList.toggle('active',placementArmed);
+    button?.setAttribute('aria-pressed',String(placementArmed));
     board.classList.toggle('rn-vision-placement-active',placementArmed);
     board.style.cursor=placementArmed?'crosshair':'';
-    if(placementArmed)window.__rnSetBoardTool?.('select');
+    const hint=$('rnVisionPlacementHint');
+    if(hint){
+      hint.textContent=placementArmed
+        ? 'VISION ACTIVE · Drag on the map to place the source and set its direction and range. Press Esc to cancel.'
+        : 'Select VISION, then drag on the map to place a cone.';
+      hint.classList.toggle('active',placementArmed);
+    }
     if(!placementArmed){placement=null;preview=null;scheduleRender();}
   }
   function createAt(origin,end,clickOnly=false) {
@@ -306,24 +317,33 @@
   }
 
   function install() {
-    // Always mount VISION inside the Playbook's named tactical-shapes palette,
-    // rather than the first generic .board-shape-tools element elsewhere in the app.
+    // Mount VISION as the first icon tile in the Playbook's named tactical-shapes palette.
     const palette=document.querySelector('#playbookPage .rn-shape-palette') ||
       document.querySelector('#playbookPage .board-shape-tools');
     if(palette){
-      let button=$('boardVisionIndicatorBtn');
-      if(!button){
-        button=document.createElement('button');
-        button.type='button';button.className='btn';button.id='boardVisionIndicatorBtn';
-        button.title='Vision Indicator. Select, then drag across the map to place. Drag the diamond to rotate and change reach.';
-        button.setAttribute('aria-label','Vision Indicator');
-        button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><path d="M7.5 10.2 21 4v16L7.5 13.8Z" fill="currentColor" opacity=".28" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 10.2 21 4M7.5 13.8 21 20" stroke="currentColor" stroke-width="1.2" fill="none"/></svg><span>VISION</span>';
-        button.addEventListener('click',()=>setPlacementMode(!placementArmed));
+      // Recreate the control so no stale click handler or clipped text-only version remains.
+      $('boardVisionIndicatorBtn')?.remove();
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='btn rn-shape-tool rn-vision-tool';
+      button.id='boardVisionIndicatorBtn';
+      button.title='VISION: click to arm, then drag on the map to place. Drag the diamond handle to rotate and change reach.';
+      button.setAttribute('aria-label','Vision Indicator');
+      button.setAttribute('aria-pressed','false');
+      button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><path d="M7.5 10.2 21 4v16L7.5 13.8Z" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 10.2 21 4M7.5 13.8 21 20" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>';
+      button.addEventListener('click',event=>{
+        event.preventDefault();event.stopPropagation();
+        setPlacementMode(!placementArmed);
+      });
+      palette.insertBefore(button,palette.firstElementChild);
+      let hint=$('rnVisionPlacementHint');
+      if(!hint){
+        hint=document.createElement('div');
+        hint.id='rnVisionPlacementHint';
+        hint.className='rn-vision-placement-hint';
+        palette.insertAdjacentElement('afterend',hint);
       }
-      // Keep it as the first, clearly labelled tile directly beneath TACTICAL SHAPES & MARKERS.
-      if(button.parentElement!==palette || palette.firstElementChild!==button){
-        palette.insertBefore(button,palette.firstElementChild);
-      }
+      hint.textContent='Select VISION, then drag on the map to place a cone.';
     }
     $('addBoardWallBtn')?.setAttribute('title','Wall obstruction. Vision cones stop at this wall.');
     $('penSolidBtn')?.setAttribute('title','Solid freehand stroke. Pen strokes also block vision.');
@@ -337,9 +357,11 @@
         'body.playbook-mode .rn-vision-origin-handle,body.playbook-mode .rn-vision-range-handle{pointer-events:all!important;cursor:grab!important;touch-action:none!important}',
         'body.playbook-mode .rn-vision-origin-handle:active,body.playbook-mode .rn-vision-range-handle:active{cursor:grabbing!important}',
         'body.playbook-mode #playBoard.rn-vision-placement-active{cursor:crosshair!important}',
-        'body.playbook-mode #boardVisionIndicatorBtn{display:flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;font-size:8px!important;white-space:nowrap!important}',
-        'body.playbook-mode #boardVisionIndicatorBtn svg{display:block!important;width:15px!important;height:15px!important;flex:none!important}',
-        'body.playbook-mode #boardVisionIndicatorBtn.active{border-color:#78e5dc!important;background:#24545a!important;color:#e8fffc!important;box-shadow:inset 0 0 0 1px #78e5dc66!important}'
+        'body.playbook-mode #boardVisionIndicatorBtn{display:grid!important;place-items:center!important;width:100%!important;min-width:0!important;height:36px!important;min-height:36px!important;padding:1px!important;overflow:hidden!important}',
+        'body.playbook-mode #boardVisionIndicatorBtn svg{display:block!important;width:21px!important;height:21px!important;max-width:100%!important;max-height:100%!important;flex:none!important;overflow:visible!important}',
+        'body.playbook-mode #boardVisionIndicatorBtn.active{border:1px solid #63eadb!important;outline:2px solid #f6d66a!important;outline-offset:1px!important;background:linear-gradient(145deg,#176b75,#174b5d)!important;color:#fff!important;box-shadow:0 0 0 2px #07131b,0 0 12px #38d7cd88,inset 0 0 0 1px #ffffff2c!important;z-index:3!important}',
+        'body.playbook-mode .rn-vision-placement-hint{grid-column:1/-1;margin:5px 0 2px;color:#9eacb8;font-size:9px;line-height:1.4}',
+        'body.playbook-mode .rn-vision-placement-hint.active{color:#8ff1e6;font-weight:800}'
       ].join('');
       document.head.appendChild(style);
     }
