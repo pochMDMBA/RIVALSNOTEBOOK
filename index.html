@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>RIVALSNOTEBOOK · v14.21</title>
+<title>RIVALSNOTEBOOK · v14.22</title>
 <style>
 :root{--bg:#2d333f;--panel:#383f4c;--panel2:#303641;--line:#4b5361;--text:#f3f5f8;--muted:#b8c0cc;--yellow:#f5d54e;--blue:#48a9ed;--red:#f16d5d;--green:#56c77d;--orange:#f3a23c;--shadow:0 12px 30px #0003}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.38 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;max-width:1600px;margin:auto;padding:17px 24px 18px;display:flex;flex-direction:column;gap:13px;min-height:0}
@@ -5591,13 +5591,12 @@ body.playbook-mode #playBoardStage > .board-item{z-index:2}
 .rn-map-mode-heading::before{content:'';width:3px;height:13px;border-radius:4px;background:#f2cc5c}
 .rn-map-mode-heading small{font-size:8px;color:#8099aa;font-weight:750;letter-spacing:.03em}
 .rn-map-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px}
-.rn-map-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;text-align:left;padding:0;border:1px solid #344c5c;border-radius:7px;background:#192a37;color:#eff6fb;cursor:pointer;transition:border-color .12s,transform .12s,box-shadow .12s}
+.rn-map-card{position:relative;display:block;min-width:0;overflow:hidden;aspect-ratio:309/128;text-align:left;padding:0;border:1px solid #344c5c;border-radius:7px;background:#192a37;color:#eff6fb;cursor:pointer;transition:border-color .12s,transform .12s,box-shadow .12s}
 .rn-map-card:hover{border-color:#78c9d5;transform:translateY(-2px);box-shadow:0 6px 18px #0006}
 .rn-map-card.selected{border-color:#f2d36b;box-shadow:0 0 0 2px #f2d36b55,0 6px 18px #0008}
-.rn-map-card img{display:block;width:100%;height:auto;aspect-ratio:309/128;object-fit:cover;background:#0c151e}
-.rn-map-card-copy{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:7px 8px;min-height:34px}
-.rn-map-card-copy strong{font-size:9px;line-height:1.2;font-weight:900;overflow-wrap:anywhere}
-.rn-map-card-copy span{font-size:7px;color:#7f9caf;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.rn-map-card img{display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;background:#0c151e}
+.rn-map-card-title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px 14px;text-align:center;color:#fff;font-size:clamp(10px,1.05vw,14px);font-weight:950;line-height:1.12;letter-spacing:.09em;text-transform:uppercase;white-space:normal;text-wrap:balance;text-shadow:0 2px 4px #000,0 0 10px #000d;background:linear-gradient(90deg,#030a1160 0%,#030a1112 48%,#030a1160 100%);pointer-events:none}
+.rn-map-card-copy{display:none!important}
 .rn-map-coming-soon{margin-top:14px;padding:9px 10px;border:1px dashed #405565;border-radius:6px;color:#9ab0bf;font-size:9px;line-height:1.4;background:#101d27}
 @media(max-width:900px){.rn-map-library-overlay{inset:52px 10px 14px 242px;padding:8px}.rn-map-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:580px){.rn-map-library-overlay{inset:48px 0 104px 150px;padding:5px}.rn-map-library-head{padding:9px}.rn-map-library-scroll{padding:8px}.rn-map-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.rn-map-card-copy{padding:6px;min-height:30px}.rn-map-card-copy strong{font-size:8px}}
@@ -5699,7 +5698,7 @@ window.RN_MAP_COVER_IMAGES={"arakko.jpg":"data:image/jpeg;base64,/9j/4AAQSkZJRgA
   const makeCards=mode=>MAPS.filter(m=>m.mode===mode).map(m=>`
     <button type="button" class="rn-map-card${m.id===currentMapId?' selected':''}" data-map-id="${m.id}" aria-label="Load ${m.name}" aria-pressed="${m.id===currentMapId?'true':'false'}">
       <img data-map-source="${m.cover}" data-cover-fallback="${m.coverFallback||''}" alt="${m.name} cover" loading="lazy">
-      
+      <span class="rn-map-card-title" aria-hidden="true">${escapeHtml(String(m.name).toUpperCase())}</span>
     </button>`).join('');
   overlay.innerHTML=`
     <section class="rn-map-library-dialog" role="dialog" aria-modal="true" aria-labelledby="rnMapLibraryTitle">
@@ -9211,7 +9210,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>
 
-<script src="./rn-v1420-playbook-trash.js?v=2"></script>
+<script src="./rn-v1420-playbook-trash.js?v=3"></script>
 </body>
 </html>
 
