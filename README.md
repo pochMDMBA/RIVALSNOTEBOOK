@@ -376,3 +376,12 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - The visible map-card footer label remains removed to avoid duplicate names.
 - The trash control is now a compact icon-only button anchored to the bottom-right of the visible whiteboard viewport. It remains fixed relative to the canvas while the map stage pans and zooms, and it is no longer mounted in the hero/tools panel.
 - No Supabase schema migration is required.
+
+
+## V14.23 exact Fandom map previews and sidebar simplification
+
+- Updated all 18 map-picker preview sources to the exact `static.wikia.nocookie.net` image URLs and revision/cache parameters supplied by the project owner.
+- Kept the centered, uppercase white overlay using the map's game name only. Region/world prefixes are excluded from the displayed text; the image itself remains the preview background.
+- Removed the duplicate map-name line from the sidebar. The compact map widget now shows the selected preview, then only the game mode and view (for example, `Convoy · POINT A`), followed by MAP VIEW controls.
+- Existing fallback covers and tactical map layouts remain unchanged.
+- No Supabase schema migration is required.
