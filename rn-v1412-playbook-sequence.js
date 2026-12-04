@@ -65,6 +65,7 @@
   let currentContext = '';
   let record = null;
   let persisting = false;
+  let pendingNewPlayTransition = false;
 
   function contextToken() {
     const play = activePlay();
@@ -92,8 +93,13 @@
     if (!force && token === currentContext && record) return false;
 
     let saved = play?.sequenceBoards?.[key] || null;
-    if (!play) saved = readDrafts()[key] || null;
-    record = normalizeRecord(saved, s.playItems || []);
+    if (!play && pendingNewPlayTransition) {
+      record = normalizeRecord(null, []);
+      pendingNewPlayTransition = false;
+    } else {
+      if (!play) saved = readDrafts()[key] || null;
+      record = normalizeRecord(saved, s.playItems || []);
+    }
     currentPlayId = playId;
     currentBoardKey = key;
     currentContext = token;
@@ -310,14 +316,21 @@
       }
 
       if (button.id === 'newPlayBtn') {
+        pendingNewPlayTransition = true;
         window.setTimeout(() => {
           const s = appState();
           if (!s || activePlay()) return;
+          s.playItems = [];
+          s.selectedBoardItem = null;
+          s.selectedBoardItems = [];
           record = normalizeRecord(null, []);
           currentPlayId = '';
           currentBoardKey = boardKey();
           currentContext = 'draft::' + currentBoardKey;
+          pendingNewPlayTransition = false;
           storeRecord();
+          clearSelectionAndRender();
+          persistCurrent();
           paint();
         }, 40);
         return;
@@ -334,14 +347,23 @@
       }
 
       if (button.id === 'deletePlayBtn') {
+        const s = appState();
+        const selectedId = String($('savedPlaySelect')?.value || s?.activePlayId || '');
+        if (selectedId && selectedId === String(s?.activePlayId || '')) pendingNewPlayTransition = true;
         window.setTimeout(() => {
-          const s = appState();
-          if (!s?.activePlayId) {
+          const current = appState();
+          if (!current?.activePlayId) {
+            current.playItems = [];
+            current.selectedBoardItem = null;
+            current.selectedBoardItems = [];
             record = normalizeRecord(null, []);
             currentPlayId = '';
             currentBoardKey = boardKey();
             currentContext = 'draft::' + currentBoardKey;
+            pendingNewPlayTransition = false;
             storeRecord();
+            clearSelectionAndRender();
+            persistCurrent();
             paint();
           }
         }, 60);
@@ -399,6 +421,8 @@
     installTransitionButtons();
     installRenderHook();
     ensureContext(true);
+    window.__rnRenderBoard?.();
+    if (typeof window.renderPlaybook === 'function') window.renderPlaybook();
     return true;
   }
 
