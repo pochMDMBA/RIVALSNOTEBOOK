@@ -138,12 +138,27 @@
     paint();
     return true;
   }
+  function propagateFromStep(stepIndex) {
+    if (!record || stepIndex < 0 || stepIndex >= STEP_COUNT - 1) return;
+    const snapshot = clone(record.steps[stepIndex] || []);
+    for (let index = stepIndex + 1; index < STEP_COUNT; index++) {
+      record.steps[index] = clone(snapshot);
+      record.initialized[index] = true;
+    }
+  }
   function captureActiveStep() {
     const s = appState();
-    if (!s || !record) return;
-    record.steps[record.activeStep - 1] = normalizeItems(s.playItems || []);
-    record.initialized[record.activeStep - 1] = true;
+    if (!s || !record) return false;
+    const index = record.activeStep - 1;
+    const latest = normalizeItems(s.playItems || []);
+    const changed = JSON.stringify(latest) !== JSON.stringify(record.steps[index] || []);
+    record.steps[index] = latest;
+    record.initialized[index] = true;
+    // Treat sequence steps as cumulative snapshots: a real edit to this step
+    // becomes the new starting board for every following step.
+    if (changed) propagateFromStep(index);
     storeRecord();
+    return changed;
   }
   function clearSelectionAndRender() {
     const s = appState();
@@ -224,20 +239,22 @@
     const step = record.activeStep;
     const answer = await askDelete({
       title:'Delete this sequence step?',
-      message:'Clear all board objects from Sequence Step ' + step + '? Other steps will remain unchanged.',
+      message:'Clear Sequence Step ' + step + ' and make every following step inherit the cleared board?',
       confirmText:'DELETE STEP ' + step,
       danger:true
     });
     if (!answer?.ok) return;
     const s = appState();
-    record.steps[step - 1] = [];
-    record.initialized[step - 1] = true;
     if (s) {
       s.playItems = [];
       s.selectedBoardItem = null;
       s.selectedBoardItems = [];
       s.boardDrag = null;
     }
+    record.steps[step - 1] = [];
+    record.initialized[step - 1] = true;
+    // Clearing a step also clears every later inherited snapshot.
+    propagateFromStep(step - 1);
     storeRecord();
     persistCurrent();
     clearSelectionAndRender();
