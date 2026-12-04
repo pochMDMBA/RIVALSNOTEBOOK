@@ -314,7 +314,7 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
  </section>
  <section class="panel playbook-board-panel">
   <div class="board-panel-head"><div><div class="panel-title">Tactical Whiteboard</div><div class="panel-sub">Drag hero icons, callouts and arrows to illustrate your play. Double-click text to edit it.</div></div><span class="tiny-tag" id="boardItemCount">0 OBJECTS</span></div>
-  <div id="playBoard" class="play-board" aria-label="Tactical playbook whiteboard"><div class="board-empty-hint" id="boardEmptyHint">Add hero icons, text and arrows from the left panel to build a play.</div></div>
+  <div id="playBoard" class="play-board" aria-label="Tactical playbook whiteboard"></div>
  </section>
 </main>
 </div>
@@ -3229,7 +3229,6 @@ bindPlaybook();render();renderPlaybook();
   if ($('addBoardTextBtn')) $('addBoardTextBtn').title='Add a text callout';
   if ($('addBoardArrowBtn')) $('addBoardArrowBtn').title='Add a direction arrow';
   if ($('boardTextInput')) $('boardTextInput').placeholder='Type a short callout…';
-  if ($('boardEmptyHint')) $('boardEmptyHint').textContent='Select or multi-select objects, sketch with the pen tools, add shapes, or drag heroes and skills onto the board. Choose T, then click the board to type.';
   if ($('boardSelectionHint')) $('boardSelectionHint').textContent='Select an object to move it. Drag the top handle to rotate the whole element around its centre, or the corner handle to resize.';
   if ($('deleteBoardItemBtn')) $('deleteBoardItemBtn').textContent='DELETE SELECTED';
 
