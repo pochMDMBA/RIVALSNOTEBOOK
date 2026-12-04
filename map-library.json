@@ -149,7 +149,7 @@
       "name": "Lower Manhattan",
       "mode": "Convergence",
       "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Lower_Manhattan_Map.png",
-      "coverFallback": "https://api.rivalsheroes.com/public/maps-rivalsapi/map_lower-manhattan_1778889484.webp",
+      "coverFallback": "./assets/maps/lower-manhattan-point-a.jpg",
       "image": "",
       "points": {
         "A": "assets/maps/lower-manhattan-point-a.jpg",
