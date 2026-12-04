@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v14.15: Community submission metadata and My Notebook synergy alignment. */
+/* RIVALSNOTEBOOK v14.16: Final Community attribution placement and Synergy identity alignment. */
 (() => {
   'use strict';
   if (window.__rnV1396NativeNotebookTabsLoaded) return;
@@ -383,12 +383,12 @@
     if(!rawDate)return;
     const submittedDate=new Date(rawDate);
     if(!Number.isFinite(submittedDate.getTime()))return;
-    const isoDate=submittedDate.toISOString();
+    const isoDate=submittedDate.toISOString().slice(0,10);
     const date=document.createElement('span');
     date.className='rn-community-date-submitted';
     date.textContent='Date Submitted: '+isoDate;
     date.setAttribute('aria-label','Date submitted '+isoDate);
-    date.title='ISO 8601 UTC';
+    date.title='ISO 8601 date (UTC)';
     host.appendChild(date);
   }
   function makeNotebookCommentsReadOnly(card) {
@@ -767,6 +767,23 @@
       const threadRow=topRow||relatedRows[0]||null;
 
       if(isCommunity){
+        // The native Counterpicker card has one primary submitter line after
+        // the matchup details. Rebuild it from the canonical Community row so
+        // it cannot inherit a stale source label or be left inside the header.
+        const topSubmitterRow=topRow||relatedRows[0]||null;
+        card.querySelectorAll(':scope > .rn-post-byline.rn-counter-submitted-by').forEach(node=>node.remove());
+        if(topSubmitterRow){
+          let primaryByline=card.querySelector(':scope > .rn-community-counter-submitter');
+          if(!primaryByline){
+            primaryByline=document.createElement('div');
+            primaryByline.className='rn-community-counter-submitter';
+          }
+          const primaryName=String(topSubmitterRow.submitted_by_name||topSubmitterRow.payload?.submittedByName||'Community member').trim();
+          primaryByline.textContent='Submitted by '+(primaryName||'Community member');
+          const matchupBody=card.querySelector(':scope > .counter-card-body');
+          if(matchupBody)matchupBody.insertAdjacentElement('afterend',primaryByline);
+          else card.appendChild(primaryByline);
+        }
         topVote?.remove();
         const liveTopRow = topRow && !topRow.legacyBundled
           ? topRow
@@ -818,11 +835,16 @@
             byline.className = 'rn-notebook-counter-submitter';
           }
           byline.textContent = 'Submitted by ' + (submitter || 'Community member');
-          const reasonText = reason.querySelector('.reason-text');
-          const actions = reason.querySelector('.reason-bottom-actions');
-          if (reasonText) reasonText.insertAdjacentElement('afterend',byline);
-          else if (actions) actions.insertAdjacentElement('beforebegin',byline);
-          else if (byline.parentElement !== reason) reason.appendChild(byline);
+          if(String(row.id)===String(topSubmitterRow?.id||'')){
+            // The primary attribution lives below the complete matchup body.
+            byline.remove();
+          }else{
+            const reasonText = reason.querySelector('.reason-text');
+            const actions = reason.querySelector('.reason-bottom-actions');
+            if (reasonText) reasonText.insertAdjacentElement('afterend',byline);
+            else if (actions) actions.insertAdjacentElement('beforebegin',byline);
+            else if (byline.parentElement !== reason) reason.appendChild(byline);
+          }
           appendDateSubmittedFooter(host,row);
           return;
         }
@@ -1555,6 +1577,7 @@
       '.rn-notebook-submitted-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #7d8793!important;border-radius:6px!important;background:#56616d!important;color:#f0f3f6!important;box-shadow:inset 0 1px 0 #ffffff12!important;font-size:7px!important;font-weight:900!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-origin-status{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:23px!important;padding:4px 8px!important;border:1px solid #536d83!important;border-radius:6px!important;background:#263c4d!important;color:#c6d9e8!important;font-size:7px!important;font-weight:900!important;letter-spacing:.04em!important;line-height:1.2!important;white-space:nowrap!important}' +
       '.rn-notebook-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:4px 0 0!important;padding:4px 0 0!important;border-top:1px solid rgba(255,255,255,.72)!important;color:#96a8b9!important;font-size:8px!important;font-weight:750!important;line-height:1.3!important;text-align:left!important}' +
+      '#counterPage .counter-post>.rn-community-counter-submitter{display:block!important;box-sizing:border-box!important;width:100%!important;margin:6px 0 4px!important;padding:6px 0 0!important;border-top:1px solid rgba(255,255,255,.82)!important;color:#aebbc7!important;font-size:8px!important;font-weight:800!important;line-height:1.35!important;text-align:left!important}' +
       '.rn-community-date-submitted{display:block!important;max-width:100%!important;margin:0 0 0 auto!important;color:#8fa4b3!important;font-size:7px!important;font-weight:850!important;letter-spacing:.025em!important;line-height:1.35!important;text-align:right!important;white-space:nowrap!important;overflow-wrap:normal!important}' +
       '.rn-matchup-community-actions>.rn-community-date-submitted,.reason-bottom-actions>.rn-community-date-submitted{display:inline-flex!important;flex:0 1 auto!important;align-items:center!important;justify-content:flex-end!important;margin-left:auto!important}' +
       '.rn-matchup-community-actions.rn-community-date-footer{display:flex!important;align-items:center!important;justify-content:flex-end!important;width:100%!important;min-height:24px!important;margin-top:6px!important}' +
