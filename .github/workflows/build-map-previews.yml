@@ -1,0 +1,43 @@
+name: Build local Marvel Rivals map previews
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "scripts/map-preview-sources.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: map-preview-assets-main
+  cancel-in-progress: false
+
+jobs:
+  build-previews:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Install image processing dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - name: Download source images and bake map labels
+        run: python scripts/build_map_previews.py
+
+      - name: Commit generated local image assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/map-previews
+          if git diff --cached --quiet; then
+            echo "No preview image changes to commit."
+            exit 0
+          fi
+          git commit -m "Add local map preview images with baked-in labels"
+          git push origin HEAD:main
