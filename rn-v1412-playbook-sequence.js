@@ -207,7 +207,7 @@
     if (!answer?.ok) return;
     const s = appState();
     record.steps = Array.from({length:STEP_COUNT}, () => []);
-    record.initialized = Array.from({length:STEP_COUNT}, () => true);
+    record.initialized = Array.from({length:STEP_COUNT}, (_,index) => index === 0);
     record.activeStep = 1;
     if (s) {
       s.playItems = [];
