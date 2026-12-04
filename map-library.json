@@ -11,7 +11,8 @@
         "A": "assets/maps/yggdrasil-path-point-a.jpg",
         "B": "assets/maps/yggdrasil-path-point-b.jpg",
         "C": "assets/maps/yggdrasil-path-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/yggdrasil-path.jpg"
     },
     {
       "id": "spider-islands",
@@ -23,7 +24,8 @@
         "A": "assets/maps/spider-islands-point-a.jpg",
         "B": "assets/maps/spider-islands-point-b.jpg",
         "C": "assets/maps/spider-islands-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/spider-islands.jpg"
     },
     {
       "id": "midtown",
@@ -35,7 +37,8 @@
         "A": "assets/maps/midtown-point-a.jpg",
         "B": "assets/maps/midtown-point-b.jpg",
         "C": "assets/maps/midtown-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/midtown.jpg"
     },
     {
       "id": "arakko",
@@ -47,7 +50,8 @@
         "A": "assets/maps/arakko-point-a.jpg",
         "B": "assets/maps/arakko-point-b.jpg",
         "C": "assets/maps/arakko-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/arakko.jpg"
     },
     {
       "id": "museum-of-contemplation",
@@ -60,7 +64,8 @@
         "B": "assets/maps/museum-of-contemplation-point-b.jpg",
         "C": "assets/maps/museum-of-contemplation-point-c.jpg"
       },
-      "layoutSource": "https://rivals.gs/maps/museum-of-contemplation/"
+      "layoutSource": "https://rivals.gs/maps/museum-of-contemplation/",
+      "coverFallback": "assets/maps/covers/museum-of-contemplation.jpg"
     },
     {
       "id": "thebes",
@@ -84,7 +89,8 @@
         "A": "assets/maps/shin-shibuya-point-a.jpg",
         "B": "assets/maps/shin-shibuya-point-b.jpg",
         "C": "assets/maps/shin-shibuya-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/shin-shibuya.jpg"
     },
     {
       "id": "hall-of-djalia",
@@ -96,7 +102,8 @@
         "A": "assets/maps/hall-of-djalia-point-a.jpg",
         "B": "assets/maps/hall-of-djalia-point-b.jpg",
         "C": "assets/maps/hall-of-djalia-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/hall-of-djalia.jpg"
     },
     {
       "id": "central-park",
@@ -108,7 +115,8 @@
         "A": "assets/maps/central-park-point-a.jpg",
         "B": "assets/maps/central-park-point-b.jpg",
         "C": "assets/maps/central-park-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/central-park.jpg"
     },
     {
       "id": "symbiotic-surface",
@@ -120,7 +128,8 @@
         "A": "assets/maps/symbiotic-surface-point-a.jpg",
         "B": "assets/maps/symbiotic-surface-point-b.jpg",
         "C": "assets/maps/symbiotic-surface-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/symbiotic-surface.jpg"
     },
     {
       "id": "heart-of-heaven",
@@ -132,14 +141,15 @@
         "A": "assets/maps/heart-of-heaven-point-a.jpg",
         "B": "assets/maps/heart-of-heaven-point-b.jpg",
         "C": "assets/maps/heart-of-heaven-point-c.jpg"
-      }
+      },
+      "coverFallback": "assets/maps/covers/heart-of-heaven.jpg"
     },
     {
       "id": "lower-manhattan",
       "name": "Lower Manhattan",
       "mode": "Convergence",
       "cover": "https://marvelrivals.fandom.com/wiki/Special:FilePath/Lower_Manhattan_Map.png",
-      "coverFallback": "/assets/maps/lower-manhattan-point-a.jpg",
+      "coverFallback": "https://api.rivalsheroes.com/public/maps-rivalsapi/map_lower-manhattan_1778889484.webp",
       "image": "",
       "points": {
         "A": "assets/maps/lower-manhattan-point-a.jpg",
@@ -171,7 +181,8 @@
         "1": "https://rivals.gs/img/layouts/asgardc01.webp",
         "2": "https://rivals.gs/img/layouts/asgardc02.webp",
         "3": "https://rivals.gs/img/layouts/asgardc03.webp"
-      }
+      },
+      "coverFallback": "assets/maps/covers/domination-royal-palace.jpg"
     },
     {
       "id": "birnin-tchalla",
@@ -196,7 +207,8 @@
         "1": "https://rivals.gs/img/layouts/wakandac01.webp",
         "2": "https://rivals.gs/img/layouts/wakandac02.webp",
         "3": "https://rivals.gs/img/layouts/wakandac03.webp"
-      }
+      },
+      "coverFallback": "assets/maps/covers/domination-birnin-tchalla.jpg"
     },
     {
       "id": "hells-heaven",
@@ -221,7 +233,8 @@
         "1": "https://rivals.gs/img/layouts/hydrac01.webp",
         "2": "https://rivals.gs/img/layouts/hydrac02.webp",
         "3": "https://rivals.gs/img/layouts/hydrac03.webp"
-      }
+      },
+      "coverFallback": "assets/maps/covers/domination-hells-heaven.jpg"
     },
     {
       "id": "krakoa",
@@ -246,7 +259,8 @@
         "1": "https://rivals.gs/img/layouts/krakoac01.webp",
         "2": "https://rivals.gs/img/layouts/krakoac02.webp",
         "3": "https://rivals.gs/img/layouts/krakoac03.webp"
-      }
+      },
+      "coverFallback": "assets/maps/covers/domination-krakoa.jpg"
     },
     {
       "id": "celestial-husk",
@@ -271,7 +285,8 @@
         "1": "https://rivals.gs/img/layouts/klyntarc01.webp",
         "2": "https://rivals.gs/img/layouts/klyntarc02.webp",
         "3": "https://rivals.gs/img/layouts/klyntarc03.webp"
-      }
+      },
+      "coverFallback": "assets/maps/covers/domination-celestial-husk.jpg"
     },
     {
       "id": "god-quarry",
