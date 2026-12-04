@@ -49,13 +49,14 @@
          every My Notebook synergy entry, not only Official Team-Up entries. */
       #synergiesPage .rn-synergy-team-entry-header {
         display:flex!important;align-items:center!important;justify-content:flex-end!important;
-        flex-wrap:nowrap!important;gap:8px!important;width:100%!important;min-width:0!important;
+        flex-wrap:wrap!important;gap:8px!important;width:100%!important;min-width:0!important;
+        align-self:stretch!important;box-sizing:border-box!important;
       }
       #synergiesPage .rn-synergy-team-entry-header>.rn-synergy-team-identity {
         display:flex!important;align-items:center!important;justify-content:flex-end!important;
-        gap:6px!important;margin-left:auto!important;margin-right:0!important;
-        min-width:0!important;max-width:100%!important;flex:0 0 auto!important;
-        text-align:right!important;white-space:nowrap!important;
+        gap:6px!important;margin:0!important;padding:0!important;
+        min-width:0!important;max-width:100%!important;flex:0 0 100%!important;width:100%!important;
+        box-sizing:border-box!important;text-align:right!important;white-space:nowrap!important;
       }
       #synergiesPage .rn-synergy-team-entry .rn-post-points:not(.rn-synergy-total-points),
       #synergiesPage .rn-synergy-team-entry .points-badge:not(.rn-synergy-total-points),
@@ -125,6 +126,34 @@
     header.appendChild(badge);
   }
 
+  function alignNotebookSynergyIdentity(entry) {
+    const header = entry?.querySelector(':scope > .rn-synergy-team-entry-header');
+    const identity = header?.querySelector('.rn-synergy-team-identity');
+    if (!header || !identity) return;
+
+    // Flatten the identity row out of any wrapper that may constrain its width.
+    if (identity.parentElement !== header) header.appendChild(identity);
+    const set = (node, property, value) => node.style.setProperty(property,value,'important');
+    set(header,'display','flex');
+    set(header,'flex-wrap','wrap');
+    set(header,'justify-content','flex-end');
+    set(header,'align-self','stretch');
+    set(header,'width','100%');
+    set(header,'min-width','0');
+    set(header,'box-sizing','border-box');
+    set(identity,'display','flex');
+    set(identity,'flex','0 0 100%');
+    set(identity,'width','100%');
+    set(identity,'max-width','100%');
+    set(identity,'box-sizing','border-box');
+    set(identity,'align-items','center');
+    set(identity,'justify-content','flex-end');
+    set(identity,'margin-left','0');
+    set(identity,'margin-right','0');
+    set(identity,'text-align','right');
+    set(identity,'white-space','nowrap');
+  }
+
   function applyCardLayout(card) {
     if (!card || !card.isConnected) return;
 
@@ -134,6 +163,7 @@
     const entries = [...card.querySelectorAll('.rn-synergy-team-entry')];
     if (entries.length) {
       entries.forEach(entry => {
+        alignNotebookSynergyIdentity(entry);
         const description = entry.querySelector('.rn-synergy-entry-description, .rn-post-description, .combo-reason');
         const actionPair = entry.querySelector('.rn-notebook-synergy-edit-actions');
         if (!description || !actionPair) return;
