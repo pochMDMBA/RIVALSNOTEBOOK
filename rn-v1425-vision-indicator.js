@@ -306,14 +306,24 @@
   }
 
   function install() {
-    const palette=$('.board-shape-tools');
-    if(palette&&!$('boardVisionIndicatorBtn')){
-      const button=document.createElement('button');
-      button.type='button';button.className='btn';button.id='boardVisionIndicatorBtn';
-      button.title='Vision Indicator. Select, then drag across the map to place. Drag the diamond to rotate and change reach.';
-      button.setAttribute('aria-label','Vision Indicator');
-      button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><path d="M7.5 10.2 21 4v16L7.5 13.8Z" fill="currentColor" opacity=".28" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 10.2 21 4M7.5 13.8 21 20" stroke="currentColor" stroke-width="1.2" fill="none"/></svg><span>VISION</span>';
-      palette.appendChild(button);button.addEventListener('click',()=>setPlacementMode(!placementArmed));
+    // Always mount VISION inside the Playbook's named tactical-shapes palette,
+    // rather than the first generic .board-shape-tools element elsewhere in the app.
+    const palette=document.querySelector('#playbookPage .rn-shape-palette') ||
+      document.querySelector('#playbookPage .board-shape-tools');
+    if(palette){
+      let button=$('boardVisionIndicatorBtn');
+      if(!button){
+        button=document.createElement('button');
+        button.type='button';button.className='btn';button.id='boardVisionIndicatorBtn';
+        button.title='Vision Indicator. Select, then drag across the map to place. Drag the diamond to rotate and change reach.';
+        button.setAttribute('aria-label','Vision Indicator');
+        button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><path d="M7.5 10.2 21 4v16L7.5 13.8Z" fill="currentColor" opacity=".28" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 10.2 21 4M7.5 13.8 21 20" stroke="currentColor" stroke-width="1.2" fill="none"/></svg><span>VISION</span>';
+        button.addEventListener('click',()=>setPlacementMode(!placementArmed));
+      }
+      // Keep it as the first, clearly labelled tile directly beneath TACTICAL SHAPES & MARKERS.
+      if(button.parentElement!==palette || palette.firstElementChild!==button){
+        palette.insertBefore(button,palette.firstElementChild);
+      }
     }
     $('addBoardWallBtn')?.setAttribute('title','Wall obstruction. Vision cones stop at this wall.');
     $('penSolidBtn')?.setAttribute('title','Solid freehand stroke. Pen strokes also block vision.');
