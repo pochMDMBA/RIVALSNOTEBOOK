@@ -66,6 +66,7 @@
   let record = null;
   let persisting = false;
   let pendingNewPlayTransition = false;
+  let pendingLoadPlayTransition = false;
 
   function contextToken() {
     const play = activePlay();
@@ -91,6 +92,13 @@
     const key = boardKey();
     const token = (playId || 'draft') + '::' + key;
     if (!force && token === currentContext && record) return false;
+    if (pendingLoadPlayTransition && play && token !== currentContext) {
+      currentPlayId = playId;
+      currentBoardKey = key;
+      currentContext = token;
+      record = null;
+      return true;
+    }
 
     let saved = play?.sequenceBoards?.[key] || null;
     if (!play && pendingNewPlayTransition) {
@@ -337,12 +345,15 @@
       }
 
       if (button.id === 'loadPlayBtn') {
+        pendingLoadPlayTransition = true;
         window.setTimeout(() => {
+          pendingLoadPlayTransition = false;
           if (ensureContext(true)) {
             window.__rnRenderBoard?.();
+            if (typeof window.renderPlaybook === 'function') window.renderPlaybook();
             paint();
           }
-        }, 80);
+        }, 100);
         return;
       }
 
