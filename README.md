@@ -385,3 +385,13 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - Removed the duplicate map-name line from the sidebar. The compact map widget now shows the selected preview, then only the game mode and view (for example, `Convoy · POINT A`), followed by MAP VIEW controls.
 - Existing fallback covers and tactical map layouts remain unchanged.
 - No Supabase schema migration is required.
+
+
+## V14.24 locally stored, labeled map-preview images
+
+- All 18 map-picker thumbnails are generated local files in `assets/map-previews/*.webp`. Runtime map selection no longer downloads preview images from Fandom.
+- `scripts/map-preview-sources.json` records the exact 18 image URLs supplied by the project owner.
+- `scripts/build_map_previews.py` downloads each source and permanently renders the map's uppercase white title, centered on the image, with a subtle dark outline for legibility.
+- GitHub Actions workflow `.github/workflows/build-map-previews.yml` builds and commits the binary image assets to `main` when the source manifest changes. It can also be run manually using `workflow_dispatch`.
+- The map picker no longer adds a separate HTML text overlay, preventing duplicate labels and ensuring the downloaded images themselves contain the titles.
+- Existing map layouts and point-view assets remain unchanged.
