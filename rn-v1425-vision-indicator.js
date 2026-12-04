@@ -245,6 +245,33 @@
     }
     if(!placementArmed){placement=null;preview=null;scheduleRender();}
   }
+  function findVacantVisionOrigin() {
+    const size=stageSize(),margin=18,gap=12;
+    const markerW=Math.max(34,size.width*.055),markerH=Math.max(30,size.height*.065);
+    const occupied=[...stage.querySelectorAll('.board-item[data-board-item]')].map(el=>{
+      const left=Number(el.offsetLeft)||0,top=Number(el.offsetTop)||0;
+      const width=Math.max(1,Number(el.offsetWidth)||markerW),height=Math.max(1,Number(el.offsetHeight)||markerH);
+      return {left:left-gap,top:top-gap,right:left+width+gap,bottom:top+height+gap};
+    });
+    // Keep previously placed vision origins separated even though their saved board
+    // records are intentionally invisible beneath the SVG cone overlay.
+    visionItems().forEach(item=>{
+      const x=Number(item.x||0)*size.width/100,y=Number(item.y||0)*size.height/100;
+      occupied.push({left:x-markerW/2-gap,top:y-markerH/2-gap,right:x+markerW/2+gap,bottom:y+markerH/2+gap});
+    });
+    const minX=margin+markerW/2,maxX=size.width-margin-markerW/2;
+    const minY=margin+markerH/2,maxY=size.height-margin-markerH/2;
+    if(maxX<minX||maxY<minY)return null;
+    const stepX=Math.max(24,Math.min(48,markerW*.7)),stepY=Math.max(24,Math.min(48,markerH*.7));
+    const candidates=[];
+    for(let y=minY;y<=maxY;y+=stepY)for(let x=minX;x<=maxX;x+=stepX)candidates.push({x,y});
+    candidates.sort((a,b)=>Math.hypot(a.x-size.width/2,a.y-size.height/2)-Math.hypot(b.x-size.width/2,b.y-size.height/2));
+    for(const point of candidates){
+      const box={left:point.x-markerW/2,top:point.y-markerH/2,right:point.x+markerW/2,bottom:point.y+markerH/2};
+      if(!occupied.some(area=>box.left<area.right&&box.right>area.left&&box.top<area.bottom&&box.bottom>area.top))return point;
+    }
+    return null;
+  }
   function createAt(origin,end,clickOnly=false) {
     const size=stageSize(),dx=end.x-origin.x,dy=end.y-origin.y,length=Math.hypot(dx,dy);
     const angle=length>5?Math.atan2(dy,dx)*180/Math.PI:-28;
@@ -254,7 +281,8 @@
       visionAngle:angle,visionRange:range,visionFov:DEFAULT_FOV
     });
     if(item?.id)window.__rnSetBoardSelection?.([item.id]);
-    setPlacementMode(false);
+    scheduleRender();
+    return item;
   }
   function onPointerDown(event) {
     if(!document.body.classList.contains('playbook-mode')||event.button!==0)return;
@@ -327,14 +355,32 @@
       button.type='button';
       button.className='btn rn-shape-tool rn-vision-tool';
       button.id='boardVisionIndicatorBtn';
-      button.title='VISION: click to arm, then drag on the map to place. Drag the diamond handle to rotate and change reach.';
+      button.title='VISION: click to add a cone to the board, or drag this tool onto the exact position you want.';
       button.setAttribute('aria-label','Vision Indicator');
       button.setAttribute('aria-pressed','false');
       button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.2" fill="currentColor"/><path d="M7.5 10.2 21 4v16L7.5 13.8Z" fill="currentColor" opacity=".2" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 10.2 21 4M7.5 13.8 21 20" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>';
+      button.draggable=true;
       button.addEventListener('click',event=>{
         event.preventDefault();event.stopPropagation();
-        setPlacementMode(!placementArmed);
+        const center=findVacantVisionOrigin();
+        if(!center){
+          if(typeof window.toast==='function')window.toast('No clear space is available. Move or remove an object first.');
+          return;
+        }
+        window.__rnSetBoardTool?.('select');
+        palette.querySelectorAll('.rn-shape-tool').forEach(tile=>tile.classList.toggle('active',tile===button));
+        createAt(center,center,true);
       });
+      button.addEventListener('dragstart',event=>{
+        window.__rnSetBoardTool?.('select');
+        palette.querySelectorAll('.rn-shape-tool').forEach(tile=>tile.classList.toggle('active',tile===button));
+        const payload={kind:'vision',visionAngle:-28,visionRange:DEFAULT_RANGE,visionFov:DEFAULT_FOV,w:1,h:1};
+        event.dataTransfer.setData('application/x-rn-board-tool',JSON.stringify(payload));
+        event.dataTransfer.setData('text/plain',JSON.stringify(payload));
+        event.dataTransfer.effectAllowed='copy';
+        button.classList.add('dragging');
+      });
+      button.addEventListener('dragend',()=>button.classList.remove('dragging'));
       palette.insertBefore(button,palette.firstElementChild);
       let hint=$('rnVisionPlacementHint');
       if(!hint){
@@ -343,7 +389,7 @@
         hint.className='rn-vision-placement-hint';
         palette.insertAdjacentElement('afterend',hint);
       }
-      hint.textContent='Select VISION, then drag on the map to place a cone.';
+      hint.textContent='Click VISION to add a cone automatically, or drag it onto the board. Drag the diamond handle to adjust it.';
     }
     $('addBoardWallBtn')?.setAttribute('title','Wall obstruction. Vision cones stop at this wall.');
     $('penSolidBtn')?.setAttribute('title','Solid freehand stroke. Pen strokes also block vision.');
