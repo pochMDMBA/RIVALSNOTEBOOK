@@ -367,3 +367,12 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - Map picker cards use the matching preview images linked from the [Marvel Rivals Wiki Maps page](https://marvelrivals.fandom.com/wiki/Maps). Card labels were removed because the preview artwork already includes its map/location text.
 - Existing local cover images remain as load-failure fallbacks. Thebes and God Quarry retain their local previews because neither appears in the Fandom Maps page preview list.
 - No Supabase schema migration is required.
+
+
+## V14.22 map labels and canvas trash control
+
+- The map picker renders each map's own name as centered, uppercase white text directly over its preview image. Region/world names such as Empire of Eternal Night are not used as preview labels.
+- The 16 standard-mode previews listed in the Marvel Rivals Wiki Maps gallery use the corresponding Fandom image assets; Thebes and God Quarry retain their existing local preview artwork because they are not included in that gallery.
+- The visible map-card footer label remains removed to avoid duplicate names.
+- The trash control is now a compact icon-only button anchored to the bottom-right of the visible whiteboard viewport. It remains fixed relative to the canvas while the map stage pans and zooms, and it is no longer mounted in the hero/tools panel.
+- No Supabase schema migration is required.
