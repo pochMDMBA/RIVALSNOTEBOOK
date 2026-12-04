@@ -1,4 +1,4 @@
-/* RIVALSNOTEBOOK v14.17: Persistent 10-step Playbook sequence controls. */
+/* RIVALSNOTEBOOK v14.18: Themed sequence controls, cumulative board steps and consistent drag/drop. */
 (() => {
   'use strict';
   if (window.__rnV1412PlaybookSequenceLoaded) return;
@@ -50,14 +50,29 @@
   }
   function normalizeRecord(raw, fallbackItems) {
     const sourceSteps = Array.isArray(raw?.steps) ? raw.steps : [];
+    const sourceInitialized = Array.isArray(raw?.initialized) ? raw.initialized : null;
     const fallback = Array.isArray(fallbackItems) ? fallbackItems : [];
-    return {
-      activeStep: clampStep(raw?.activeStep),
-      steps: Array.from({length:STEP_COUNT}, (_, index) => {
-        if (Array.isArray(sourceSteps[index])) return normalizeItems(sourceSteps[index]);
-        return index === 0 ? normalizeItems(fallback) : [];
-      })
-    };
+    const steps = Array.from({length:STEP_COUNT}, (_, index) => {
+      if (Array.isArray(sourceSteps[index])) return normalizeItems(sourceSteps[index]);
+      return index === 0 ? normalizeItems(fallback) : [];
+    });
+    const initialized = Array.from({length:STEP_COUNT}, (_, index) => {
+      if (sourceInitialized) return sourceInitialized[index] === true;
+      // Older records had no initialization flags. Non-empty saved steps are
+      // established snapshots; an empty later step inherits from its predecessor.
+      return index === 0 || steps[index].length > 0;
+    });
+    initialized[0] = true;
+    return {activeStep:clampStep(raw?.activeStep),steps,initialized};
+  }
+  function initializeThroughStep(stepNumber) {
+    if (!record) return;
+    const target = clampStep(stepNumber);
+    for (let index = 1; index < target; index++) {
+      if (record.initialized[index]) continue;
+      record.steps[index] = clone(record.steps[index - 1] || []);
+      record.initialized[index] = true;
+    }
   }
 
   let currentPlayId = '';
@@ -112,10 +127,12 @@
     currentBoardKey = key;
     currentContext = token;
 
+    initializeThroughStep(record.activeStep);
     if (saved) {
       s.playItems = clone(record.steps[record.activeStep - 1] || []);
       s.selectedBoardItem = null;
       s.selectedBoardItems = [];
+      s.boardDrag = null;
     }
     storeRecord();
     paint();
@@ -125,6 +142,7 @@
     const s = appState();
     if (!s || !record) return;
     record.steps[record.activeStep - 1] = normalizeItems(s.playItems || []);
+    record.initialized[record.activeStep - 1] = true;
     storeRecord();
   }
   function clearSelectionAndRender() {
@@ -160,10 +178,12 @@
     if (!s || !record) return;
     captureActiveStep();
     record.activeStep = clampStep(stepNumber);
+    initializeThroughStep(record.activeStep);
     s.playItems = clone(record.steps[record.activeStep - 1] || []);
     storeRecord();
     s.selectedBoardItem = null;
     s.selectedBoardItems = [];
+    s.boardDrag = null;
     window.__rnSetBoardSelection?.([]);
     persistCurrent();
     clearSelectionAndRender();
@@ -187,6 +207,7 @@
     if (!answer?.ok) return;
     const s = appState();
     record.steps = Array.from({length:STEP_COUNT}, () => []);
+    record.initialized = Array.from({length:STEP_COUNT}, () => true);
     record.activeStep = 1;
     if (s) {
       s.playItems = [];
@@ -210,10 +231,12 @@
     if (!answer?.ok) return;
     const s = appState();
     record.steps[step - 1] = [];
+    record.initialized[step - 1] = true;
     if (s) {
       s.playItems = [];
       s.selectedBoardItem = null;
       s.selectedBoardItems = [];
+      s.boardDrag = null;
     }
     storeRecord();
     persistCurrent();
@@ -405,21 +428,151 @@
     const style = document.createElement('style');
     style.id = 'rn-playbook-sequence-styles';
     style.textContent = [
-      'body.playbook-mode .rn-playbook-sequence-panel{box-sizing:border-box;width:100%;min-width:0;margin:0 0 2px;padding:0 0 8px;border-bottom:1px solid #283542}',
+      'body.playbook-mode .rn-playbook-sequence-panel{box-sizing:border-box;width:100%;min-width:0;margin:0 0 2px;padding:0 0 8px;border-bottom:1px solid #344958}',
       'body.playbook-mode .rn-playbook-sequence-title{margin:0 0 6px;color:#f1f4f7;font-size:12px;font-weight:900;line-height:1.2}',
       'body.playbook-mode .rn-playbook-sequence-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%;min-width:0}',
-      'body.playbook-mode .rn-playbook-sequence-grid button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:30px;padding:0;border:1px solid transparent;border-radius:4px;background:#202a36;color:#f0f3f6;font:800 11px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}',
-      'body.playbook-mode .rn-playbook-sequence-grid button:hover{background:#2c4353;border-color:#496a7e}',
-      'body.playbook-mode .rn-playbook-sequence-grid button.active{border-color:#347b9a;background:#347b9a;color:#fff;box-shadow:inset 0 1px 0 #ffffff20}',
+      'body.playbook-mode .rn-playbook-sequence-grid button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:30px;padding:0;border:1px solid #3f5a6c;border-radius:4px;background:#263746;color:#dcebf5;font:800 11px/1 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background .12s,border-color .12s,color .12s}',
+      'body.playbook-mode .rn-playbook-sequence-grid button:hover{background:#315166;border-color:#6caac0;color:#f2fbff}',
+      'body.playbook-mode .rn-playbook-sequence-grid button.active{border-color:#77d7cd;background:#24525a;color:#e4fffb;box-shadow:inset 0 0 0 1px #77d7cd66}',
       'body.playbook-mode .rn-playbook-sequence-delete-title{margin:9px 0 5px;color:#f1f4f7;font-size:11px;font-weight:900;line-height:1.2}',
-      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything,body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:30px;margin:0;padding:6px 8px;border:1px solid #405a6c;border-radius:4px;font:800 9px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}',
-      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything{background:#34708a;color:#f5fbff}',
-      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step{margin-top:4px;border-color:#303846;background:#252e3a;color:#f0f3f7}',
-      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything:hover{background:#3f819d}',
-      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step:hover{background:#303b49}',
+      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything,body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:30px;margin:0;padding:6px 8px;border:1px solid #3f5a6c;border-radius:4px;font:800 9px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background .12s,border-color .12s,color .12s}',
+      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything{border-color:#53b7b6;background:#246c78;color:#f2ffff}',
+      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step{margin-top:4px;background:#263746;color:#dcebf5}',
+      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything:hover{border-color:#77d7cd;background:#2b7f89}',
+      'body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step:hover{background:#315166;border-color:#6caac0;color:#f2fbff}',
       '@media(max-width:580px){body.playbook-mode .rn-playbook-sequence-panel{padding-bottom:6px}body.playbook-mode .rn-playbook-sequence-grid{gap:2px}body.playbook-mode .rn-playbook-sequence-grid button{height:22px;font-size:8px}body.playbook-mode .rn-playbook-sequence-title{font-size:10px}body.playbook-mode .rn-playbook-sequence-delete-title{margin:6px 0 4px;font-size:9px}body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-everything,body.playbook-mode .rn-playbook-sequence-panel .rn-sequence-delete-step{min-height:24px;padding:4px 2px;font-size:7px}}'
     ].join('');
     document.head.appendChild(style);
+  }
+
+  function installConsistentDragAndDrop() {
+    if (window.__rnV1412SequenceDragHooks) return;
+    window.__rnV1412SequenceDragHooks = true;
+    let previewNode = null;
+
+    const sourcePayload = target => {
+      const skill = target?.closest?.('[data-skill-kind]');
+      if (skill) return {
+        kind:'ability',
+        payload:{
+          heroName:skill.dataset.skillHero,
+          abilityName:skill.dataset.skillName,
+          abilityKey:skill.dataset.skillKey,
+          abilityKind:skill.dataset.skillKind,
+          abilityIconUrl:skill.dataset.skillIconUrl || ''
+        }
+      };
+      const heroCard = target?.closest?.('[data-dock-hero]');
+      if (heroCard) return {kind:'hero',payload:{heroName:heroCard.dataset.dockHero}};
+      return null;
+    };
+
+    const clearPreview = () => {
+      previewNode?.remove();
+      previewNode = null;
+    };
+
+    function setBoardMatchedDragImage(event, source) {
+      const stage = $('playBoardStage');
+      const renderer = window.renderBoardItem;
+      if (!stage || typeof renderer !== 'function') return;
+      const payload = source.payload;
+      const item = source.kind === 'hero'
+        ? {id:'rn-sequence-drag-preview',type:'hero',heroName:payload.heroName,side:'neutral',x:0,y:0,rotate:0,scale:1}
+        : {id:'rn-sequence-drag-preview',type:'ability',heroName:payload.heroName,abilityName:payload.abilityName,abilityKey:payload.abilityKey,abilityKind:payload.abilityKind,abilityIconUrl:payload.abilityIconUrl,x:0,y:0,rotate:0,scale:1};
+
+      try {
+        clearPreview();
+        const preview = renderer(item,false);
+        preview.removeAttribute('data-board-item');
+        preview.dataset.rnSequenceDragPreview = 'true';
+        preview.style.setProperty('position','fixed','important');
+        preview.style.setProperty('left','-10000px','important');
+        preview.style.setProperty('top','0','important');
+        preview.style.setProperty('z-index','2147483647','important');
+        preview.style.setProperty('visibility','visible','important');
+        preview.style.setProperty('opacity','1','important');
+        preview.style.setProperty('pointer-events','none','important');
+        preview.style.setProperty('margin','0','important');
+        stage.appendChild(preview);
+        previewNode = preview;
+        const width = Math.max(1,preview.offsetWidth || preview.getBoundingClientRect().width || 58);
+        const height = Math.max(1,preview.offsetHeight || preview.getBoundingClientRect().height || 58);
+        event.dataTransfer.setDragImage(preview,width/2,height/2);
+      } catch (error) {
+        console.warn('[RIVALSNOTEBOOK] Could not create final-style drag preview',error);
+      }
+    }
+
+    window.addEventListener('dragstart', event => {
+      if (!document.body.classList.contains('playbook-mode')) return;
+      const source = sourcePayload(event.target instanceof Element ? event.target : null);
+      if (!source) return;
+      try {
+        const serialized = JSON.stringify(source.payload);
+        event.dataTransfer.setData(source.kind === 'hero' ? 'application/x-rivals-hero' : 'application/x-rivals-skill',serialized);
+        event.dataTransfer.setData('text/plain',serialized);
+        event.dataTransfer.effectAllowed = 'copy';
+        setBoardMatchedDragImage(event,source);
+      } catch (error) {
+        console.warn('[RIVALSNOTEBOOK] Could not prepare Playbook drag payload',error);
+      }
+    }, true);
+
+    window.addEventListener('dragend',clearPreview,true);
+
+    window.addEventListener('dragover',event => {
+      const target = event.target instanceof Element ? event.target : null;
+      const board = target?.closest?.('#playBoard');
+      if (!board) return;
+      const types = [...(event.dataTransfer?.types || [])];
+      if (!types.includes('application/x-rivals-hero') && !types.includes('application/x-rivals-skill')) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      board.classList.add('drop-ready');
+    },true);
+
+    window.addEventListener('drop',event => {
+      const target = event.target instanceof Element ? event.target : null;
+      const board = target?.closest?.('#playBoard');
+      if (!board) return;
+      const transfer = event.dataTransfer;
+      if (!transfer) return;
+
+      let rawSkill = '',rawHero = '',payload = null,kind = '';
+      try {
+        rawSkill = transfer.getData('application/x-rivals-skill');
+        rawHero = transfer.getData('application/x-rivals-hero');
+        const raw = rawSkill || rawHero;
+        if (!raw) return;
+        payload = JSON.parse(raw);
+        kind = rawSkill ? 'ability' : 'hero';
+      } catch (_) { return; }
+
+      const add = window.newBoardItem;
+      if (typeof add !== 'function') return;
+      const point = window.__rnBoardPoint?.(event);
+      if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.y))) return;
+      if (kind === 'ability' && (!payload.heroName || !payload.abilityName)) return;
+      if (kind === 'hero' && !payload.heroName) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      board.classList.remove('drop-ready');
+      ensureContext();
+      initializeThroughStep(record?.activeStep || 1);
+      clearPreview();
+
+      if (kind === 'ability') add('ability',{...payload,__center:point});
+      else add('hero',{heroName:payload.heroName,side:'neutral',__center:point});
+
+      // Persist and redraw through the ordinary board pipeline so every sequence
+      // step uses exactly the same item model and selection behavior.
+      captureActiveStep();
+      storeRecord();
+      paint();
+    },true);
   }
 
   function boot() {
@@ -431,6 +584,7 @@
     installPlayTransitionHooks();
     installTransitionButtons();
     installRenderHook();
+    installConsistentDragAndDrop();
     ensureContext(true);
     window.__rnRenderBoard?.();
     if (typeof window.renderPlaybook === 'function') window.renderPlaybook();
