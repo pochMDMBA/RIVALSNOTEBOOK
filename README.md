@@ -395,3 +395,13 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - GitHub Actions workflow `.github/workflows/build-map-previews.yml` builds and commits the binary image assets to `main` when the source manifest changes. It can also be run manually using `workflow_dispatch`.
 - The map picker no longer adds a separate HTML text overlay, preventing duplicate labels and ensuring the downloaded images themselves contain the titles.
 - Existing map layouts and point-view assets remain unchanged.
+
+
+## V14.25 obstacle-aware Playbook vision indicator
+
+- Added a **VISION** tool in the Playbook drawing palette. Activate it, then drag on the map to place a vision source and set its initial direction and reach.
+- Each indicator stores a circular observer origin, cone direction, viewing range, and field-of-view angle with the saved Playbook object data.
+- Drag the circular origin to reposition the observer. Drag the diamond handle to rotate the cone and extend or shorten its reach. The cone redraws continuously during interaction and remains aligned with the map during pan and zoom.
+- Uses a translucent radial gradient that fades toward the cone perimeter. A ray-cast visibility polygon is clipped at the first intersection with placed WALL objects, closed shape objects (rectangle, circle, diamond, triangle, and related shapes), and freehand pen strokes.
+- **Raster-map limitation:** walls painted into the background map image do not contain machine-readable collision geometry. To make those specific walls occlude vision, trace them with the existing WALL tool or pen strokes. The vision cone will then clip against those placed obstructions.
+- Vision indicators are part of the existing saved-play item schema and require no Supabase migration.
