@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "maps": [
     {
       "id": "yggdrasil-path",
@@ -325,6 +325,9 @@
     "dominationSubmapNames": "Royal Palace: 1 Bifrost Garden, 2 Throne Room, 3 Odin’s Archive; Birnin T’Challa: 1 Imperial Institute of Science, 2 Warrior Falls, 3 Stellar Spaceport; Hell’s Heaven: 1 Super-Soldier Factory, 2 Frozen Airfield, 3 Eldritch Monument; Krakoa: 1 Cradle, 2 The Grove, 3 Carousel; Celestial Husk: 1 Celestial Hand, 2 Celestial Codex, 3 Celestial Vault (order carried forward because guide is incomplete); God Quarry: 1 Confessional Eternity, 2 Halls of All-Knowing, 3 House of Ideas.",
     "domination2DLayouts": "The app references distinct published top-down image URLs on rivals.gs: asgardc01–03, wakandac01–03, hydrac01–03, krakoac01–03, klyntarc01–03, godquarryc01–03. These layout images remain distinct from cover assets and are never looked up in the cover-image registry.",
     "coverImageSources": "The six Competitive Domination cover JPEGs are clean crops of the thumbnail panes from the latest unannotated user-supplied screenshot of https://marvelrivals.gg/maps/. Each crop is bundled under assets/maps/covers/ and mirrored in the embedded cover registry.",
-    "mapPickerPreviewAttribution": "Preview images are linked from https://marvelrivals.fandom.com/wiki/Maps. Fandom community contributions are generally licensed under CC BY-SA unless otherwise noted. Local fallback covers are retained if a linked preview is unavailable."
-  }
+    "mapPickerPreviewAttribution": "Preview images are linked from https://marvelrivals.fandom.com/wiki/Maps. Fandom community contributions are generally licensed under CC BY-SA unless otherwise noted. Local fallback covers are retained if a linked preview is unavailable.",
+    "previewArtwork": "Fandom image-file previews are used for the 16 standard-mode maps shown in the Marvel Rivals Wiki Maps gallery. Thebes and God Quarry retain the app's current local artwork because they are not in that gallery.",
+    "previewLabels": "Map names are rendered as centered uppercase white overlays on each preview image; the card footer label is intentionally omitted."
+  },
+  "previewLabelStyle": "Map name in uppercase white text, centered over the image; region/world prefix deliberately excluded."
 }
