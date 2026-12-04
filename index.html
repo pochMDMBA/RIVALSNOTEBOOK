@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>RIVALSNOTEBOOK · v14.24</title>
+<title>RIVALSNOTEBOOK · v14.25</title>
 <style>
 :root{--bg:#2d333f;--panel:#383f4c;--panel2:#303641;--line:#4b5361;--text:#f3f5f8;--muted:#b8c0cc;--yellow:#f5d54e;--blue:#48a9ed;--red:#f16d5d;--green:#56c77d;--orange:#f3a23c;--shadow:0 12px 30px #0003}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.38 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit}.app{height:100vh;max-width:1600px;margin:auto;padding:17px 24px 18px;display:flex;flex-direction:column;gap:13px;min-height:0}
@@ -734,7 +734,7 @@ function normalizePlays(list){
   });
 }
 function normalizePlayItems(list){
-  const allowed = ['hero','text','arrow','wall','pit','broken','number','ability','shape','pen','image'];
+  const allowed = ['hero','text','arrow','wall','pit','broken','number','ability','shape','pen','image','vision'];
   const shapes = ['circle','rectangle','triangle','triangle-down','diamond','cone','star','line','pin','warning','flag','anchor','target','area'];
   return (Array.isArray(list)?list:[])
     .filter(x=>x && allowed.includes(x.type))
@@ -777,6 +777,11 @@ function normalizePlayItems(list){
         color:/^#[0-9a-f]{6}$/i.test(String(x.color||''))?String(x.color):(['white','black','red','yellow','green','blue'].includes(x.color)?x.color:'yellow'),
         opacity:Number.isFinite(Number(x.opacity))?Math.max(0,Math.min(1,Number(x.opacity))):1
       };
+      if(item.type==='vision'){
+        item.visionAngle=Number.isFinite(Number(x.visionAngle))?Number(x.visionAngle):-28;
+        item.visionRange=Math.max(3,Math.min(160,Number(x.visionRange)||28));
+        item.visionFov=Math.max(18,Math.min(120,Number(x.visionFov)||58));
+      }
       return item;
     })
     .filter(x=>x.type!=='hero'||x.heroName)
@@ -1109,7 +1114,7 @@ function normalizeCombos(list){return (Array.isArray(list)?list:[]).map(x=>x?({.
 function normalizeGroupRules(list){return (Array.isArray(list)?list:[]).filter(r=>r&&['hero','group'].includes(r.sourceType)&&['hero','group'].includes(r.targetType)&&String(r.reason||'').trim()&&TIER[r.tier]).map((r,i)=>({id:String(r.id||`grule-${Date.now()}-${i}`),sourceType:r.sourceType,sourceValue: r.sourceType==='hero'?canonicalHeroName(r.sourceValue):String(r.sourceValue||''),targetType:r.targetType,targetValue:r.targetType==='hero'?canonicalHeroName(r.targetValue):String(r.targetValue||''),tier:r.tier,reason:String(r.reason).slice(0,700),votesByPair:r.votesByPair&&typeof r.votesByPair==='object'?r.votesByPair:{},myVotesByPair:r.myVotesByPair&&typeof r.myVotesByPair==='object'?r.myVotesByPair:{},excludedPairs:Array.isArray(r.excludedPairs)?r.excludedPairs:[],source:String(r.source||'User group rule').slice(0,150),pocketPlayId:String(r.pocketPlayId||'')})).filter(r=>selectorExists(r.sourceType,r.sourceValue)&&selectorExists(r.targetType,r.targetValue))}
 function normalizeComboRules(list){return (Array.isArray(list)?list:[]).filter(r=>r&&['hero','group'].includes(r.sourceType)&&['hero','group'].includes(r.targetType)&&String(r.reason||'').trim()).map((r,i)=>({id:String(r.id||`crule-${Date.now()}-${i}`),sourceType:r.sourceType,sourceValue: r.sourceType==='hero'?canonicalHeroName(r.sourceValue):String(r.sourceValue||''),targetType:r.targetType,targetValue:r.targetType==='hero'?canonicalHeroName(r.targetValue):String(r.targetValue||''),reason:String(r.reason).slice(0,700),official:!!r.official,votesByPair:r.votesByPair&&typeof r.votesByPair==='object'?r.votesByPair:{},myVotesByPair:r.myVotesByPair&&typeof r.myVotesByPair==='object'?r.myVotesByPair:{},source:String(r.source||'Community synergy').slice(0,150),sourceUrl:String(r.sourceUrl||'').slice(0,500),icon:normalizeIcon(String(r.icon||'sparkles')),pocketPlayId:String(r.pocketPlayId||''),pocketPlayByPair:r.pocketPlayByPair&&typeof r.pocketPlayByPair==='object'?r.pocketPlayByPair:{}})).filter(r=>selectorExists(r.sourceType,r.sourceValue)&&selectorExists(r.targetType,r.targetValue))}
 function normalizePlayItems(list){
-  const allowed = ['hero','text','arrow','wall','pit','broken','number','ability','shape','pen','image'];
+  const allowed = ['hero','text','arrow','wall','pit','broken','number','ability','shape','pen','image','vision'];
   const shapes = ['circle','rectangle','triangle','triangle-down','diamond','cone','star','line','pin','warning','flag','anchor','target','area'];
   return (Array.isArray(list)?list:[])
     .filter(x=>x && allowed.includes(x.type))
@@ -1152,6 +1157,11 @@ function normalizePlayItems(list){
         color:/^#[0-9a-f]{6}$/i.test(String(x.color||''))?String(x.color):(['white','black','red','yellow','green','blue'].includes(x.color)?x.color:'yellow'),
         opacity:Number.isFinite(Number(x.opacity))?Math.max(0,Math.min(1,Number(x.opacity))):1
       };
+      if(item.type==='vision'){
+        item.visionAngle=Number.isFinite(Number(x.visionAngle))?Number(x.visionAngle):-28;
+        item.visionRange=Math.max(3,Math.min(160,Number(x.visionRange)||28));
+        item.visionFov=Math.max(18,Math.min(120,Number(x.visionFov)||58));
+      }
       return item;
     })
     .filter(x=>x.type!=='hero'||x.heroName)
@@ -3765,6 +3775,7 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
 
   renderBoardItem = function(item, selected = false) {
     const el = baseRenderBoardItem(item, selected);
+    if (item.type === 'vision') { el.classList.add('board-vision-record'); el.setAttribute('aria-hidden','true'); }
     if (item.type === 'text') {
       const toRgba=(hex,alpha)=>{const m=/^#([0-9a-f]{6})$/i.exec(String(hex||''));if(!m)return `rgba(37,56,69,${alpha})`;const n=parseInt(m[1],16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${Math.max(0,Math.min(1,alpha))})`;};
       const fillAlpha=Number.isFinite(Number(item.fillOpacity))?Number(item.fillOpacity):.94;
@@ -3897,6 +3908,9 @@ body.playbook-mode .playboard-zoom-tip{font-size:8px;color:#758998;line-height:1
   window.__rnBoardPoint = e => worldPoint(e);
   window.__rnRenderBoard = () => renderBoard();
   window.__rnGetBoardItems = () => state.playItems;
+  window.__rnCreateBoardItem = (type,extra={}) => newBoardItem(type,extra);
+  window.__rnPersistBoard = () => persist();
+  window.__rnIsBoardItemSelected = id => String(state.selectedBoardItem||'')===String(id||'');
   function reconcileSelection() {
     const valid = new Set(state.playItems.map(x => x.id));
     selectedIds = new Set([...selectedIds].filter(id => valid.has(id)));
@@ -9207,6 +9221,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>
 
 <script src="./rn-v1420-playbook-trash.js?v=5"></script>
+<script src="./rn-v1425-vision-indicator.js?v=1"></script>
 </body>
 </html>
 
