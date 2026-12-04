@@ -358,3 +358,12 @@ For installations already using Supabase, run [the notebook-creation RPC migrati
 - **DELETE SUBMISSION** appears only in the Community tab. Removing a tip or synergy through **EDIT → DELETE TIP / DELETE SYNERGY** removes only the private My Notebook entry and never deletes its public Community post.
 - When no Supabase client is connected, **SIGN IN** and **CREATE ACCOUNT** now open and scroll to **CONNECT SUPABASE PROJECT**, with a clear explanation that the email/password fields are account credentials and the separate Project URL / publishable key configure the backend.
 - The repository's `config.js` is intentionally blank by default. A user can connect the current browser using the in-app settings, which are saved to that browser's local storage, or the project owner can configure `config.js` for deployment-wide defaults.
+
+
+## V14.21 Playbook interface and map previews
+
+- Removed the central instructional overlay from the Playbook board.
+- Added a visible trash drop target at the lower-right of the whiteboard panel. Drag one item or a selected group onto it to delete those objects from the active board.
+- Map picker cards use the matching preview images linked from the [Marvel Rivals Wiki Maps page](https://marvelrivals.fandom.com/wiki/Maps). Card labels were removed because the preview artwork already includes its map/location text.
+- Existing local cover images remain as load-failure fallbacks. Thebes and God Quarry retain their local previews because neither appears in the Fandom Maps page preview list.
+- No Supabase schema migration is required.
