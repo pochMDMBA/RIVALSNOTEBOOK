@@ -163,6 +163,11 @@
 
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('pointermove', onPointerMove, { capture: true, passive: false });
+  // Once a long-press drag is underway, stop the browser from converting the gesture
+  // into page scrolling while still leaving ordinary touch scrolling untouched.
+  document.addEventListener('touchmove', function(event) {
+    if (active && event.cancelable) event.preventDefault();
+  }, { capture: true, passive: false });
   document.addEventListener('pointerup', function(event){ finishDrag(event, false); }, true);
   document.addEventListener('pointercancel', function(event){ finishDrag(event, true); }, true);
   document.addEventListener('click', function(event) {
