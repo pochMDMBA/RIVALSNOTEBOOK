@@ -152,6 +152,8 @@
     ["The Hood","Moon Knight","NO MOON'S SHADOW","Enhances Abyssal Veil into a Lunar Barrier that blocks projectiles. Upon breaking, it detonates, damaging enemies and applying Damage and Healing Reduction. Enemies passing through take damage and are briefly Blinded.","When teaming up with Moon Knight, the Lunar Barrier has greater shield value, and The Hood's attacks that pass through it gain a bounce effect."],
     ["Gorr the God Butcher","Hela","RAGNARÖK","Gain a new ability to morph the All-Black into a scythe and execute a sweeping strike, damaging and briefly Grounding nearby enemies. The weapon stays in scythe form for a short duration.","When teaming up with Hela, the scythe's attack range is expanded. Each hit scatters symbiote fragments, granting Bonus Health to Gorr and nearby allies."],
     ["Gorr the God Butcher","Venom","HIVE MIND","Gain a new ability to fire a Symbiote Claw forward, dealing piercing damage to enemies in its path. Upon reaching max distance, it retracts, launching caught enemies toward Gorr.","When teaming up with Venom, Black Berserkers receive a slight Damage Boost and apply a Slow effect to enemies they strike."],
+    ["Dracula","Doctor Strange","VAMPIRIC VERSES","Send piercing blood blades forward, applying Corrosion; they spin at their endpoint.","Doctor Strange enables a second cast to bring the blades back, striking enemies and applying Corrosion along the return path."],
+    ["Dracula","Wolverine","FEAST OF FANGS","Generate Blood for a limited period after dropping below half health.","Wolverine raises Dracula's Blood Crystal capacity and increases Blood generation during the low-health window."],
     ["Nightcrawler","Rogue","TIME CRYSTAL","Surge upward and leave an expanding field at the departure point that damages enemies and heals allies. After a short delay, Nightcrawler reappears above the original position and slams down, damaging enemies in the landing area.","When teaming up with Rogue, Nightcrawler reabsorbs the Time Crystal's energy on landing, healing nearby allies, damaging enemies and knocking them up toward Nightcrawler."],
     ["Nightcrawler","Magik","HOPE & SOUL","Each space shift (E's three casts, F's two casts, Shift's one cast) leaves behind a one-time field that damages enemies and heals allies.","When teaming up with Magik, each shift also forms demonic armor, granting Nightcrawler Bonus Health."]
   ].map(([owner,partner,title,base,enhanced]) => [
@@ -303,8 +305,8 @@
     return localRecords(kind)
       .filter(record => String(record.source || '') !== 'Player-submitted mechanics tip')
       .filter(record => !/^rn-v135-c\d+$/i.test(String(record.id || '')))
-      .filter(record => !isBundledDefaultRecord(record,kind))
-      .filter(record => isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
+      .filter(record => /^rn-s115-drac-[cs]\d+$/.test(String(record.id||'')) || !isBundledDefaultRecord(record,kind))
+      .filter(record => /^rn-s115-drac-[cs]\d+$/.test(String(record.id||'')) || isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
       .filter(record => matchesSelectedHero(record,kind))
       .slice()
       .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
