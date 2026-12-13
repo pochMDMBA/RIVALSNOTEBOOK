@@ -348,7 +348,7 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
 <div class="toast" id="toast">Saved</div>
 <script>
 const HEROES = [
- {name:'Dracula',role:'Vanguard',ult:'Eternal Night',cost:3400,img:'./dracula-placeholder.svg',note:'Season 11.5 · temporary portrait; official ability names; energy cost from Rivals Master'},
+ {name:'Dracula',role:'Vanguard',ult:'Eternal Night',cost:3400,img:'https://cdn.source.gs/marvel-rivals/img/img-squarehead-10710010-avatar-de6e7d.webp',note:'Season 11.5 · Rivals.GS default avatar; official ability names; energy cost from Rivals Master'},
  {name:'Venom',role:'Vanguard',ult:'Feast of the Abyss',cost:2500,img:'https://cdn.source.gs/marvel-rivals/img/img-squarehead-10350010-avatar-5a5be9.webp'},
  {name:'Groot',role:'Vanguard',ult:'Strangling Prison',cost:2800,img:'https://cdn.source.gs/marvel-rivals/img/img-squarehead-10270010-avatar-1a3fa5.webp'},
  {name:'The Thing',role:'Vanguard',ult:'Clobberin’ Time',cost:2800,img:'https://cdn.source.gs/marvel-rivals/img/img-squarehead-10510010-avatar-415e5d.webp'},
@@ -1900,13 +1900,13 @@ bindPlaybook();render();renderPlaybook();
   };
   const VANGUARD_SKILLS = {
     'Dracula': [
-      vSkill('primary','LMB','Alchemical Cleave'),
-      vSkill('secondary','RMB','Crimson Surge'),
-      vSkill('mobility','E','Phantom Cloud'),
-      vSkill('ability','SHIFT','Scarlet Sacrament'),
-      vSkill('ability','F','Blood Shield'),
-      vSkill('ability','PASSIVE','Vampiric Thirst'),
-      vSkill('ultimate','Q','Eternal Night'),
+      {...vSkill('primary','LMB','Alchemical Cleave'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107121-438d11.webp'},
+      {...vSkill('secondary','RMB','Crimson Surge'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107131-67cb0f.webp'},
+      {...vSkill('mobility','E','Phantom Cloud'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107151-013196.webp'},
+      {...vSkill('ability','SHIFT','Scarlet Sacrament'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107141-40ed2a.webp'},
+      {...vSkill('ability','F','Blood Shield'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107111-101883.webp'},
+      {...vSkill('ability','PASSIVE','Vampiric Thirst'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107101-487eff.webp'},
+      {...vSkill('ultimate','Q','Eternal Night'),iconUrl:'https://cdn.source.gs/marvel-rivals/img/icon-107161-8b2f71.webp'},
       vSkill('ability','C','Vampiric Verses'),
       vSkill('ability','PASSIVE','Feast of Fangs')
     ],
