@@ -150,3 +150,166 @@ body.playbook-mode .board-pen-tool-row{display:grid!important;grid-template-colu
   opacity:.72;
   cursor:not-allowed;
 }
+
+/* Preserve the header's existing box and control positions at all breakpoints. */
+.app > header.rn-header {
+  isolation: isolate;
+  background: linear-gradient(108deg,#14334188,transparent 42%,#1c354144 72%,#0c1a2380);
+  border-bottom-color: #48616e!important;
+  border-radius: 9px 9px 0 0;
+}
+.rn-header::before,.rn-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.rn-header::before {
+  inset: 0;
+  background:
+    linear-gradient(116deg,transparent 42%,#61dfca0e 42% 47%,transparent 47% 53%,#61dfca0e 53% 58%,transparent 58%),
+    repeating-linear-gradient(116deg,transparent 0 10px,#8bdfd512 10px 11px),
+    radial-gradient(ellipse at center,#34788744,transparent 70%);
+  mask-image: linear-gradient(90deg,transparent 18%,#000 48% 52%,transparent 80%);
+}
+.rn-header::after {
+  inset: auto 0 -1px;
+  height: 1px;
+  background: linear-gradient(90deg,#73e0cf 0 6%,#73e0cf22 24%,transparent 52%,#eec36322 72%,#f4cb6e);
+}
+.rn-header-route {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  width: min(42%,calc(100% - 800px));
+  height: 100%;
+  opacity: .8;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg,transparent,#000 22% 78%,transparent);
+}
+.rn-header .rn-wordmark { display:inline-block; transform: skewX(-7deg); transform-origin: left bottom }
+.rn-header .rn-wordmark span { color: #ffda79 }
+.rn-header .rn-brand .hint { color: #a6bfca!important }
+.rn-header .rn-brand .hint span { color: #68d9c5 }
+.rn-header .rn-logo { filter: drop-shadow(0 2px 7px #6ad1c440)!important }
+.rn-header .rn-account-bar .btn {
+  background: linear-gradient(#233845,#192934);
+  border-color: #486475;
+  box-shadow: inset 0 1px #ffffff12,0 3px 8px #07141d4d;
+}
+.rn-header .rn-account-bar #rnShareBtn {
+  background: linear-gradient(115deg,#1c474d,#18353e)!important;
+  border-color: #518e90!important;
+  color: #aff3e8!important;
+}
+.rn-header .rn-account-bar #rnAuthBtn {
+  background: linear-gradient(115deg,#ffe599,#eab957)!important;
+  border-color: #ffe092!important;
+  color: #281e0b!important;
+  text-shadow: none;
+}
+.rn-header .rn-live-status:not(.connected):not(.collab) { color: #acc1cb }
+@media(max-width:1050px) {
+  .rn-header-route { display:none }
+  .rn-header::before { mask-image:linear-gradient(90deg,transparent 30%,#000); opacity:.65 }
+}
+
+/* Notebook controls and active interactions */
+.rn-card-layout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 9px;
+  letter-spacing: .07em;
+  font-weight: 850;
+  text-transform: uppercase;
+  color: #acbfcc;
+}
+.rn-notebook-inline-head .rn-card-layout select {
+  width: auto;
+  min-height: 27px;
+  padding: 4px 7px;
+  border: 1px solid #526c7a;
+  border-radius: 5px;
+  background: #1c303d;
+  color: #e3f2f5;
+  font-weight: 700;
+  font-size: 10px;
+  cursor: pointer;
+}
+.rn-card-layout select:focus-visible,.rn-rule-match summary:focus-visible { outline: 2px solid #f8d77c; outline-offset: 2px }
+#synergiesPage #synergyAddMount label[hidden],#counterPage .section-title .rn-include-group-counter-rules[hidden] { display:none!important }
+#synergiesPage .rn-suggestion-identity { flex: 1 1 73px; min-width: 0; overflow-wrap: anywhere }
+#synergiesPage #comboResults .rn-synergy-suggestion-post.rn-interaction-active,
+#counterPage #counterResults .counter-post.rn-interaction-active {
+  border-color: #55d79b!important;
+  background: linear-gradient(130deg,#163f36,#152c33 75%)!important;
+  box-shadow: inset 3px 0 #52db9a,0 0 12px #3ed38717!important;
+}
+#comboResults .rn-interaction-active .rn-synergy-team-entry,
+#counterResults .rn-interaction-active .reason {
+  border-color: #386c5c!important;
+  background: #192f31!important;
+}
+.rn-active-badge {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  width: fit-content;
+  margin-top: 3px;
+  border: 1px solid #5edea170;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 8px;
+  letter-spacing: .06em;
+  line-height: 1.2;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: #16503d;
+  color: #a0ffd1;
+  white-space: nowrap;
+}
+.rn-active-badge::before { content: "✓"; font-size: 10px }
+.rn-rule-results { display:grid; gap:8px; margin:0 0 10px; min-width:0 }
+.rn-rule-results .rn-rule-result {
+  min-width:0;
+  padding:10px!important;
+  border:1px solid #466275;
+  border-radius:8px;
+  background:#182832;
+}
+.rn-rule-heading { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px; color:#f5dc94 }
+.rn-rule-heading strong { overflow-wrap:anywhere }
+.rn-rule-heading button { order:1 }
+.rn-rule-result p { margin:7px 0; font-size:12px; line-height:1.5; color:#d6e4ed; overflow-wrap:anywhere; white-space:pre-wrap }
+.rn-rule-matches { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:5px; align-items:start }
+.rn-rule-match { padding:0 8px; min-width:0; border:1px solid #385465; border-radius:6px; background:#21343f }
+.rn-rule-match[open] { padding-bottom:7px }
+.rn-rule-match summary { padding:8px 0; font-size:11px; font-weight:750; cursor:pointer; color:#e2ecf1; overflow-wrap:anywhere }
+.rn-rule-match summary::marker { color:#91c4cc }
+.rn-rule-match .rn-active-badge { margin:0 0 0 6px; vertical-align:middle }
+.rn-rule-match.rn-interaction-active { background:#1c453a; border-color:#4abf88 }
+.rn-rule-match:hover { border-color:#8ed6ca }
+@media(max-width:820px) {
+  .rn-notebook-inline-head .rn-card-layout select { min-height:36px; font-size:12px }
+  .rn-rule-match summary { padding:12px 0 }
+  #counterPage .rn-role-columns { grid-template-columns:minmax(0,1fr)!important }
+}
+
+/* Give long hero names room before wrapping the points and Hide button. */
+#synergiesPage #comboResults .rn-synergy-suggestion-header { flex-wrap:wrap!important }
+:is(#counterResults,#comboResults) .rn-rule-heading button { margin-left:auto!important }
+:is(#counterResults,#comboResults) .rn-rule-match[open] > .edit-btn { min-height:26px; padding:4px 8px }
+@media(min-width:821px) and (max-width:1150px) {
+  :is(#counterPage,#synergiesPage) :is(#counterResults,#comboResults) .rn-role-columns {
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  :is(#counterPage,#synergiesPage) :is(#counterResults,#comboResults) .rn-role-card-stack {
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(218px,100%),1fr));
+    align-items:start;
+    gap:7px;
+  }
+}

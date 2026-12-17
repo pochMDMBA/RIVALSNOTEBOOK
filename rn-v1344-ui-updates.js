@@ -330,7 +330,7 @@
         if (!body) return;
         if (card.dataset.rnCounterBulkInitialized !== 'true') {
           card.dataset.rnCounterBulkInitialized = 'true';
-          const key = card.dataset.counterSuggestion || '';
+          const key = card.dataset.rnCardKey || card.dataset.counterSuggestion || '';
           const initial = key && counterCardOverrides.has(key) ? counterCardOverrides.get(key) : counterBulkDefaultHidden;
           card.dataset.rnCounterMatchupsHidden = String(initial);
         }
@@ -370,7 +370,7 @@
         if (!list) return;
         if (card.dataset.rnSynergyBulkInitialized !== 'true') {
           card.dataset.rnSynergyBulkInitialized = 'true';
-          const key = card.dataset.suggestionHero || '';
+          const key = card.dataset.rnCardKey || card.dataset.suggestionHero || '';
           const initial = key && synergyCardOverrides.has(key) ? synergyCardOverrides.get(key) : synergyBulkDefaultHidden;
           card.dataset.rnSynergyDetailsHidden = String(initial);
         }
@@ -490,7 +490,7 @@
       body.hidden = hidden;
       card.dataset.rnCounterBulkInitialized = 'true';
       card.dataset.rnCounterMatchupsHidden = String(hidden);
-      const key = card.dataset.counterSuggestion || '';
+      const key = card.dataset.rnCardKey || card.dataset.counterSuggestion || '';
       if (key) counterCardOverrides.set(key, hidden);
       counter.textContent = hidden ? 'SHOW' : 'HIDE';
       counter.setAttribute('aria-expanded', String(!hidden));
@@ -507,7 +507,7 @@
       list.hidden = hidden;
       card.dataset.rnSynergyBulkInitialized = 'true';
       card.dataset.rnSynergyDetailsHidden = String(hidden);
-      const key = card.dataset.suggestionHero || '';
+      const key = card.dataset.rnCardKey || card.dataset.suggestionHero || '';
       if (key) synergyCardOverrides.set(key, hidden);
       synergy.textContent = hidden ? 'SHOW' : 'HIDE';
       synergy.setAttribute('aria-expanded', String(!hidden));

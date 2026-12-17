@@ -174,7 +174,7 @@ header{padding:0 260px 0}
 @media(max-width:820px){.app{height:auto;min-height:100vh;padding:8px}.workspace{display:flex;flex-direction:column}.picker{min-height:480px}.results{min-height:600px}header{padding:0}.toolbar{position:static;justify-content:center;margin-top:7px}.playbook-page{grid-template-columns:220px minmax(0,1fr)}}
 @media(max-width:520px){.matchup-grid{grid-template-columns:1fr}.combo-list{grid-template-columns:1fr}.group-name-grid{grid-template-columns:1fr}.playbook-page{display:flex;flex-direction:column}.playbook-tools{min-height:420px}.playbook-board-panel{min-height:500px}}
 </style>
-<link rel="stylesheet" href="./rivalsnotebook.css?v=1360">
+<link rel="stylesheet" href="./rivalsnotebook.css?v=1438">
 
 <style id="rn-v13-13-enemy-row-and-text-mode">
 /* Keep All / Vanguard / Duelist / Strategist / Enemy in one compact row. */
@@ -201,10 +201,21 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
 <body>
 <div class="app">
 <header class="rn-header">
+ <svg class="rn-header-route" viewBox="0 0 560 72" fill="none" aria-hidden="true" focusable="false">
+  <g stroke="#8fdedb" opacity=".3">
+   <path d="M0 51h86l29-29h95l30 30h81l30-30h107l29 29h73" stroke-dasharray="4 5"/>
+   <circle cx="281" cy="36" r="27"/><circle cx="281" cy="36" r="44" stroke-dasharray="1 5"/>
+   <path d="M227 36h40m28 0h40M281 0v22m0 28v22"/>
+  </g>
+  <g stroke="#78e6d3" stroke-width="1.6"><circle cx="115" cy="22" r="5"/><circle cx="115" cy="22" r="1"/></g>
+  <path d="M179 15l14 7-14 7 4-7z" fill="#78e6d3"/>
+  <path d="M281 25l11 11-11 11-11-11zM281 31l-5 5 5 5 5-5z" fill="#ffdb79" fill-rule="evenodd"/>
+  <path d="M392 17l10 10m0-10-10 10" stroke="#ffdb79" stroke-width="2"/>
+ </svg>
  <div class="brand rn-brand">
   <div class="rn-brand-lockup">
-   <svg class="rn-logo" viewBox="0 0 48 48" role="img" aria-label="RivalsNotebook logo"><defs><linearGradient id="rnLogoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#d5a83b"/></linearGradient></defs><path d="M7 5h22c8 0 13 5 13 12 0 6-3 10-9 12l9 14H30L22 31h-5v12H7V5zm10 9v8h11c3 0 5-1 5-4s-2-4-5-4H17z" fill="url(#rnLogoGrad)"/><path d="M5 4h3v40H5z" fill="#7ad4d0"/></svg>
-   <div><h1>RIVALSNOTEBOOK</h1><p>Build counters, share team synergies, and co-edit tactical playbooks.</p></div>
+   <svg class="rn-logo" viewBox="0 0 48 48" role="img" aria-label="RivalsNotebook logo"><defs><linearGradient id="rnLogoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#d5a83b"/></linearGradient></defs><g transform="translate(3 0) skewX(-7)"><path d="M7 5h22c8 0 13 5 13 12 0 6-3 10-9 12l9 14H30L22 31h-5v12H7V5zm10 9v8h11c3 0 5-1 5-4s-2-4-5-4H17z" fill="url(#rnLogoGrad)"/><path d="M5 4h3v40H5z" fill="#7ad4d0"/></g></svg>
+   <div><h1><span class="rn-wordmark"><span>RIVALS</span>NOTEBOOK</span></h1><p>Build counters, share team synergies, and co-edit tactical playbooks.</p></div>
   </div>
   <div class="hint">COMMUNITY KNOWLEDGEBASE <span>·</span> HERO GROUPS <span>·</span> LIVE TACTICAL BOARDS</div>
  </div>
@@ -1204,14 +1215,19 @@ function rnEmptyRecommendationColumns(kind,message){
  return `<div class="empty-state">${message}</div><div class="rn-role-columns ${synergy?'rn-synergy-role-columns':'rn-counter-columns'}">${columns}</div>`;
 }
 window.rnEmptyRecommendationColumns=rnEmptyRecommendationColumns;
-function renderCounterResults(){
+function renderCounterResults({tips: suppliedTips, individual=false}={}){
  const enemies=state.enemy;
  if(!enemies.length){$('counterResults').innerHTML=rnEmptyRecommendationColumns('counter_tip','<strong>Select enemy heroes to start.</strong><br>Counter suggestions are ranked from saved ability-interaction tips, counter strength and community votes.');return}
- const tips=[...state.counterTips.filter(t=>enemies.includes(t.against)),...expandGroupRules(enemies)];
+ const tips=suppliedTips ?? [...state.counterTips.filter(t=>enemies.includes(t.against)),...expandGroupRules(enemies)];
  if(!tips.length){$('counterResults').innerHTML=rnEmptyRecommendationColumns('counter_tip','No saved counter tips match this enemy lineup yet. Add an individual counterpick or a group rule in Groups.');return}
  const groups=new Map();
- for(const t of tips){if(!groups.has(t.hero))groups.set(t.hero,[]);groups.get(t.hero).push(t)}
- const cards=[...groups.entries()].map(([name,arr])=>{
+ for(const t of tips){
+   const key=individual ? t : t.hero;
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(t);
+ }
+ const cards=[...groups.values()].map(arr=>{
+   const name=arr[0].hero;
    arr.sort((a,b)=>counterPoints(b)-counterPoints(a)||TIER[b.tier].weight-TIER[a.tier].weight||a.against.localeCompare(b.against));
    return{name,arr,targets:[...new Set(arr.map(t=>t.against))],points:arr.reduce((n,t)=>n+counterPoints(t),0),totalVotes:arr.reduce((n,t)=>n+(Number(t.votes)||0),0),weight:Math.max(...arr.map(t=>TIER[t.tier].weight))};
  }).sort((a,b)=>b.points-a.points||b.totalVotes-a.totalVotes||b.weight-a.weight||b.targets.length-a.targets.length||a.name.localeCompare(b.name));
@@ -1241,7 +1257,8 @@ function renderCounterResults(){
    const bestDetail=topTip?"<div class='rn-counter-best-detail'>"+reasonHtml(topTip,true)+"</div>":"";
    const otherMatchups=c.arr.slice(1);
    const more=otherMatchups.length?"<details class='rn-counter-more-matchups'><summary>"+otherMatchups.length+" MORE MATCHUP"+(otherMatchups.length===1?'':'S')+"</summary><div class='reason-list'>"+otherMatchups.map(t=>reasonHtml(t)).join('')+"</div></details>":"";
-   return "<article class='pick-card counter-suggestion rn-reddit-post counter-post' data-counter-suggestion='"+escapeHtml(c.name)+"'>"+
+   const cardKey=individual ? 'tip:'+topTip.id : c.name;
+   return "<article class='pick-card counter-suggestion rn-reddit-post counter-post' data-counter-suggestion='"+escapeHtml(c.name)+"' data-rn-card-key='"+escapeHtml(cardKey)+"'>"+
      "<div class='rn-post-header'>"+
        "<div class='rn-post-avatar'>"+avatar+"<span class='rn-post-avatar-fallback'>"+escapeHtml(initials)+"</span></div>"+
        "<div class='rn-post-header-copy'><div class='rn-post-title'>"+escapeHtml(c.name)+"</div></div>"+
@@ -1262,11 +1279,11 @@ function renderCounterResults(){
    const entries=byRole.get(role);
    const visible=entries;
    return `<section class="rn-role-column rn-counter-role-column" data-role="${role.toLowerCase()}">
-     <div class="rn-role-column-head"><span class="role-pill ${roleColumnClass(role)}">${role}</span><span class="rn-role-column-count">${entries.length} ${entries.length===1?'PICK':'PICKS'}</span></div>
+     <div class="rn-role-column-head"><span class="role-pill ${roleColumnClass(role)}">${role}</span><span class="rn-role-column-count">${entries.length} ${individual ? (entries.length===1?'CARD':'CARDS') : (entries.length===1?'PICK':'PICKS')}</span></div>
      <div class="rn-role-card-stack">${visible.map(renderCard).join('')||'<div class="rn-role-empty">No recommendations</div>'}</div>
    </section>`;
  }).join('');
- $('counterResults').innerHTML=`<div class="rn-role-columns rn-counter-columns">${columns}</div><div class="small-help">Each role column is sorted from highest to lowest points. Counter scores use the selected matchup strength plus 5 points per upvote. Hero totals sum every applicable matchup against the selected enemy lineup.</div>`;
+ $('counterResults').innerHTML=`<div class="rn-role-columns rn-counter-columns">${columns}</div><div class="small-help">Each role column is sorted from highest to lowest points. Counter scores use the selected matchup strength plus 5 points per upvote. ${individual?'Each card shows one matchup.':'Hero totals sum every applicable matchup against the selected enemy lineup.'}</div>`;
 }
 function comboCardHtml(c){const aIn=state.ally.includes(c.a),bIn=state.ally.includes(c.b),status=aIn&&bIn?'TEAM PAIR ACTIVE':aIn?`SUGGEST ADD · ${c.b.toUpperCase()}`:bIn?`SUGGEST ADD · ${c.a.toUpperCase()}`:'MATCH';const vote=c.generated?`<button class="vote-btn ${c.myVote?'voted':''}" data-vote-combo-rule="${escapeHtml(c.ruleId)}" data-pair-key="${escapeHtml(c.pairKey)}">▲ ${c.votes}</button>`:`<button class="vote-btn ${c.myVote?'voted':''}" data-vote-combo="${escapeHtml(c.id)}">▲ ${c.votes}</button>`;const edit=c.generated?`<button class="edit-btn" data-edit-combo-rule="${escapeHtml(c.ruleId)}">EDIT RULE</button>`:`<button class="edit-btn" data-edit-combo="${escapeHtml(c.id)}">EDIT</button>`;return `<article class="combo-card"><div class="combo-head"><div class="combo-icon">${iconSvg(c.icon||'sparkles')}</div><div class="combo-title-wrap"><div class="combo-names">${escapeHtml(c.a)} + ${escapeHtml(c.b)}</div><div class="combo-role-hint">${escapeHtml(hero(c.a)?.role==='Strategist'?'Strategist':hero(c.a)?.role||'')} + ${escapeHtml(hero(c.b)?.role==='Strategist'?'Strategist':hero(c.b)?.role||'')}</div></div><span class="points-badge">${synergyPoints(c)} PTS</span></div><div class="combo-status">${status}</div>${c.official?'<span class="combo-official">OFFICIAL TEAM-UP</span>':'<span class="tiny-tag">COMMUNITY SYNERGY</span>'}<div class="combo-reason">${escapeHtml(c.reason)}</div><div class="combo-foot"><div class="reason-actions">${vote}${pocketAction(c.pocketPlayId)}${edit}</div><span class="tip-foot">${c.sourceUrl?`<a href="${escapeHtml(c.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.source||'Source')} ↗</a>`:escapeHtml(c.source||'Community tip')}</span></div></article>`}
 function renderComboCards(combos,containerId,label){const container=$(containerId);if(!container)return;if(!combos.length){container.innerHTML=state.ally.length?'<div class="empty-state">No saved synergy matches this allied lineup yet. Add a synergy or create a group synergy rule. As you add allies, matching teammate picks appear here.</div>':'<div class="empty-state">Select at least one allied hero to discover suggested teammates from the saved synergy database.</div>';return}const sorted=[...combos].sort((a,b)=>synergyPoints(b)-synergyPoints(a)||b.votes-a.votes||a.a.localeCompare(b.a)||a.b.localeCompare(b.b));container.innerHTML=`<div class="combo-list">${sorted.map(comboCardHtml).join('')}</div><div class="small-help">Synergy points: Synergy scores use the selected strength; Official Team-Ups use a 100-point base · +5 points per upvote. Suggestions are triggered by at least one selected ally; pairings already in your team are marked active.</div>`}
@@ -4825,7 +4842,7 @@ body.playbook-mode .sidebar-play-panel .play-action-row .btn{flex:1!important;mi
 
 
 <script src="./config.js?v=1427"></script>
-<script src="./rivalsnotebook.js?v=1408"></script>
+<script src="./rivalsnotebook.js?v=1438"></script>
 <style id="rn-final-polish">
   body.playbook-mode .playbook-mark{width:27px!important;height:27px!important;border:1px solid #c4a957!important;border-radius:6px!important;background:linear-gradient(145deg,#3e3927,#182c35)!important;color:#ffe79b!important;font-size:10px!important;box-shadow:0 2px 7px #0007!important}
   body.playbook-mode .board-pen-tool-row #penDashedArrowBtn{display:grid!important;place-items:center!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;height:32px!important;min-height:32px!important;padding:2px!important;overflow:hidden!important;border:1px solid #3f5a6c!important;border-radius:4px!important}
@@ -9227,7 +9244,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1437"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1438"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>
