@@ -217,29 +217,52 @@ body.playbook-mode .board-pen-tool-row{display:grid!important;grid-template-colu
 }
 
 /* Notebook controls and active interactions */
-.rn-card-layout {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 9px;
-  letter-spacing: .07em;
-  font-weight: 850;
-  text-transform: uppercase;
-  color: #acbfcc;
+.rn-roster-tools {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  margin-bottom:9px;
 }
-.rn-notebook-inline-head .rn-card-layout select {
-  width: auto;
-  min-height: 27px;
-  padding: 4px 7px;
-  border: 1px solid #526c7a;
-  border-radius: 5px;
-  background: #1c303d;
-  color: #e3f2f5;
-  font-weight: 700;
-  font-size: 10px;
-  cursor: pointer;
+.rn-roster-tools .search-wrap { flex:1 1 175px; min-width:0; margin:0 }
+.rn-roster-tools .glass { pointer-events:none }
+.rn-count-toggle {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:30px;
+  color:#d1dfe7;
+  font-size:11px;
+  font-weight:700;
+  cursor:pointer;
 }
-.rn-card-layout select:focus-visible,.rn-rule-match summary:focus-visible { outline: 2px solid #f8d77c; outline-offset: 2px }
+.rn-count-toggle input { width:14px; height:14px; margin:0; accent-color:#f5d54e; cursor:pointer }
+.rn-count-toggle input:focus-visible { outline:2px solid #f8d77c; outline-offset:2px }
+.rn-count-toggle:has(:checked) { color:#ffe49b }
+.hero-portrait .rn-hero-count {
+  position:absolute;
+  right:2px;
+  bottom:2px;
+  z-index:1;
+  pointer-events:none;
+  box-sizing:border-box;
+  min-width:18px;
+  padding:0 4px;
+  border:1px solid #161f28;
+  border-radius:6px;
+  box-shadow:0 1px 3px #0008;
+  background:#ffda78;
+  color:#182330;
+  font-size:11px;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+  line-height:16px;
+  text-align:center;
+}
+.hero-portrait .rn-hero-count.is-empty { border-color:#627889; background:#172531; color:#c4d2dd }
+/* Catch delayed browser fills even when the browser omits the input event. */
+@keyframes rn-roster-autofill { from { opacity:.999 } to { opacity:1 } }
+.rn-roster-tools .search:autofill { animation:rn-roster-autofill 1ms }
 #synergiesPage #synergyAddMount label[hidden],#counterPage .section-title .rn-include-group-counter-rules[hidden] { display:none!important }
 #synergiesPage .rn-suggestion-identity { flex: 1 1 73px; min-width: 0; overflow-wrap: anywhere }
 #synergiesPage #comboResults .rn-synergy-suggestion-post.rn-interaction-active,
@@ -272,36 +295,13 @@ body.playbook-mode .board-pen-tool-row{display:grid!important;grid-template-colu
   white-space: nowrap;
 }
 .rn-active-badge::before { content: "✓"; font-size: 10px }
-.rn-rule-results { display:grid; gap:8px; margin:0 0 10px; min-width:0 }
-.rn-rule-results .rn-rule-result {
-  min-width:0;
-  padding:10px!important;
-  border:1px solid #466275;
-  border-radius:8px;
-  background:#182832;
-}
-.rn-rule-heading { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px; color:#f5dc94 }
-.rn-rule-heading strong { overflow-wrap:anywhere }
-.rn-rule-heading button { order:1 }
-.rn-rule-result p { margin:7px 0; font-size:12px; line-height:1.5; color:#d6e4ed; overflow-wrap:anywhere; white-space:pre-wrap }
-.rn-rule-matches { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:5px; align-items:start }
-.rn-rule-match { padding:0 8px; min-width:0; border:1px solid #385465; border-radius:6px; background:#21343f }
-.rn-rule-match[open] { padding-bottom:7px }
-.rn-rule-match summary { padding:8px 0; font-size:11px; font-weight:750; cursor:pointer; color:#e2ecf1; overflow-wrap:anywhere }
-.rn-rule-match summary::marker { color:#91c4cc }
-.rn-rule-match .rn-active-badge { margin:0 0 0 6px; vertical-align:middle }
-.rn-rule-match.rn-interaction-active { background:#1c453a; border-color:#4abf88 }
-.rn-rule-match:hover { border-color:#8ed6ca }
 @media(max-width:820px) {
-  .rn-notebook-inline-head .rn-card-layout select { min-height:36px; font-size:12px }
-  .rn-rule-match summary { padding:12px 0 }
+  .rn-count-toggle { min-height:36px; font-size:12px }
   #counterPage .rn-role-columns { grid-template-columns:minmax(0,1fr)!important }
 }
 
 /* Give long hero names room before wrapping the points and Hide button. */
 #synergiesPage #comboResults .rn-synergy-suggestion-header { flex-wrap:wrap!important }
-:is(#counterResults,#comboResults) .rn-rule-heading button { margin-left:auto!important }
-:is(#counterResults,#comboResults) .rn-rule-match[open] > .edit-btn { min-height:26px; padding:4px 8px }
 @media(min-width:821px) and (max-width:1150px) {
   :is(#counterPage,#synergiesPage) :is(#counterResults,#comboResults) .rn-role-columns {
     grid-template-columns:minmax(0,1fr)!important;

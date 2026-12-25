@@ -174,7 +174,7 @@ header{padding:0 260px 0}
 @media(max-width:820px){.app{height:auto;min-height:100vh;padding:8px}.workspace{display:flex;flex-direction:column}.picker{min-height:480px}.results{min-height:600px}header{padding:0}.toolbar{position:static;justify-content:center;margin-top:7px}.playbook-page{grid-template-columns:220px minmax(0,1fr)}}
 @media(max-width:520px){.matchup-grid{grid-template-columns:1fr}.combo-list{grid-template-columns:1fr}.group-name-grid{grid-template-columns:1fr}.playbook-page{display:flex;flex-direction:column}.playbook-tools{min-height:420px}.playbook-board-panel{min-height:500px}}
 </style>
-<link rel="stylesheet" href="./rivalsnotebook.css?v=1438">
+<link rel="stylesheet" href="./rivalsnotebook.css?v=1439">
 
 <style id="rn-v13-13-enemy-row-and-text-mode">
 /* Keep All / Vanguard / Duelist / Strategist / Enemy in one compact row. */
@@ -236,7 +236,14 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
  <section class="panel picker">
   <div class="panel-top"><div><div class="panel-title">Hero roster</div><div class="panel-sub">Click a hero to add it, or drag it into a lineup</div></div><span class="roster-count" id="rosterCount">55 HEROES</span></div>
   <div class="tabs"><button class="tab active" data-target="enemy">ENEMY TEAM <span id="enemyCount">0/6</span></button><button class="tab" data-target="ally">ALLIED TEAM <span id="allyCount">0/6</span></button></div>
-  <div class="search-wrap"><span class="glass">⌕</span><input class="search" id="heroSearch" type="search" placeholder="Search hero…" autocomplete="off"></div>
+  <div class="rn-roster-tools">
+    <form class="search-wrap" role="search" aria-label="Search enemy heroes" autocomplete="off">
+      <span class="glass" aria-hidden="true">⌕</span>
+      <input class="search" id="heroSearch" name="enemy-hero-search" type="search" placeholder="Search hero…" aria-label="Search enemy heroes"
+        autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+    </form>
+    <label class="rn-count-toggle"><input type="checkbox" id="rnShowCounterCounts">Display number of counterpicks</label>
+  </div>
   <div class="roster-scroll" id="rosterScroll"><div id="rosterGrid"></div></div>
  </section>
  <section class="panel results">
@@ -1046,7 +1053,6 @@ function voteItem(kind,id){const list=kind==='counter'?state.counterTips:state.c
 function voteComboPair(ruleId,key){const rule=state.comboRules.find(r=>r.id===ruleId);if(!rule)return;if(rule.myVotesByPair[key]){rule.votesByPair[key]=Math.max(0,(Number(rule.votesByPair[key])||0)-1);delete rule.myVotesByPair[key]}else{rule.votesByPair[key]=(Number(rule.votesByPair[key])||0)+1;rule.myVotesByPair[key]=true}persist();render();}
 // Roster target selection and click-to-add.
 document.querySelectorAll('.page-tab').forEach(b=>b.addEventListener('click',()=>{switchPage(b.dataset.page);if(b.dataset.page==='groupsPage')renderGroupManager();if(b.dataset.page==='playbookPage')renderPlaybook()}));
-$('heroSearch').addEventListener('input',renderRoster);
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{state.target=b.dataset.target;render()}));
 $('rosterGrid').addEventListener('click',e=>{const card=e.target.closest('[data-hero]');if(!card)return;if(Date.now()<state.suppressClickUntil)return;addHero(card.dataset.hero,state.target)});
 $('enemyLineup').addEventListener('click',e=>{const rm=e.target.closest('[data-remove]');if(rm)removeHero(rm.dataset.remove,'enemy')});
@@ -1215,16 +1221,15 @@ function rnEmptyRecommendationColumns(kind,message){
  return `<div class="empty-state">${message}</div><div class="rn-role-columns ${synergy?'rn-synergy-role-columns':'rn-counter-columns'}">${columns}</div>`;
 }
 window.rnEmptyRecommendationColumns=rnEmptyRecommendationColumns;
-function renderCounterResults({tips: suppliedTips, individual=false}={}){
+function renderCounterResults({tips: suppliedTips}={}){
  const enemies=state.enemy;
  if(!enemies.length){$('counterResults').innerHTML=rnEmptyRecommendationColumns('counter_tip','<strong>Select enemy heroes to start.</strong><br>Counter suggestions are ranked from saved ability-interaction tips, counter strength and community votes.');return}
  const tips=suppliedTips ?? [...state.counterTips.filter(t=>enemies.includes(t.against)),...expandGroupRules(enemies)];
  if(!tips.length){$('counterResults').innerHTML=rnEmptyRecommendationColumns('counter_tip','No saved counter tips match this enemy lineup yet. Add an individual counterpick or a group rule in Groups.');return}
  const groups=new Map();
  for(const t of tips){
-   const key=individual ? t : t.hero;
-   if(!groups.has(key))groups.set(key,[]);
-   groups.get(key).push(t);
+   if(!groups.has(t.hero))groups.set(t.hero,[]);
+   groups.get(t.hero).push(t);
  }
  const cards=[...groups.values()].map(arr=>{
    const name=arr[0].hero;
@@ -1257,8 +1262,7 @@ function renderCounterResults({tips: suppliedTips, individual=false}={}){
    const bestDetail=topTip?"<div class='rn-counter-best-detail'>"+reasonHtml(topTip,true)+"</div>":"";
    const otherMatchups=c.arr.slice(1);
    const more=otherMatchups.length?"<details class='rn-counter-more-matchups'><summary>"+otherMatchups.length+" MORE MATCHUP"+(otherMatchups.length===1?'':'S')+"</summary><div class='reason-list'>"+otherMatchups.map(t=>reasonHtml(t)).join('')+"</div></details>":"";
-   const cardKey=individual ? 'tip:'+topTip.id : c.name;
-   return "<article class='pick-card counter-suggestion rn-reddit-post counter-post' data-counter-suggestion='"+escapeHtml(c.name)+"' data-rn-card-key='"+escapeHtml(cardKey)+"'>"+
+   return "<article class='pick-card counter-suggestion rn-reddit-post counter-post' data-counter-suggestion='"+escapeHtml(c.name)+"' data-rn-card-key='"+escapeHtml(c.name)+"'>"+
      "<div class='rn-post-header'>"+
        "<div class='rn-post-avatar'>"+avatar+"<span class='rn-post-avatar-fallback'>"+escapeHtml(initials)+"</span></div>"+
        "<div class='rn-post-header-copy'><div class='rn-post-title'>"+escapeHtml(c.name)+"</div></div>"+
@@ -1279,11 +1283,11 @@ function renderCounterResults({tips: suppliedTips, individual=false}={}){
    const entries=byRole.get(role);
    const visible=entries;
    return `<section class="rn-role-column rn-counter-role-column" data-role="${role.toLowerCase()}">
-     <div class="rn-role-column-head"><span class="role-pill ${roleColumnClass(role)}">${role}</span><span class="rn-role-column-count">${entries.length} ${individual ? (entries.length===1?'CARD':'CARDS') : (entries.length===1?'PICK':'PICKS')}</span></div>
+     <div class="rn-role-column-head"><span class="role-pill ${roleColumnClass(role)}">${role}</span><span class="rn-role-column-count">${entries.length} ${entries.length===1?'PICK':'PICKS'}</span></div>
      <div class="rn-role-card-stack">${visible.map(renderCard).join('')||'<div class="rn-role-empty">No recommendations</div>'}</div>
    </section>`;
  }).join('');
- $('counterResults').innerHTML=`<div class="rn-role-columns rn-counter-columns">${columns}</div><div class="small-help">Each role column is sorted from highest to lowest points. Counter scores use the selected matchup strength plus 5 points per upvote. ${individual?'Each card shows one matchup.':'Hero totals sum every applicable matchup against the selected enemy lineup.'}</div>`;
+ $('counterResults').innerHTML=`<div class="rn-role-columns rn-counter-columns">${columns}</div><div class="small-help">Each role column is sorted from highest to lowest points. Counter scores use the selected matchup strength plus 5 points per upvote. Hero totals sum every applicable matchup against the selected enemy lineup.</div>`;
 }
 function comboCardHtml(c){const aIn=state.ally.includes(c.a),bIn=state.ally.includes(c.b),status=aIn&&bIn?'TEAM PAIR ACTIVE':aIn?`SUGGEST ADD · ${c.b.toUpperCase()}`:bIn?`SUGGEST ADD · ${c.a.toUpperCase()}`:'MATCH';const vote=c.generated?`<button class="vote-btn ${c.myVote?'voted':''}" data-vote-combo-rule="${escapeHtml(c.ruleId)}" data-pair-key="${escapeHtml(c.pairKey)}">▲ ${c.votes}</button>`:`<button class="vote-btn ${c.myVote?'voted':''}" data-vote-combo="${escapeHtml(c.id)}">▲ ${c.votes}</button>`;const edit=c.generated?`<button class="edit-btn" data-edit-combo-rule="${escapeHtml(c.ruleId)}">EDIT RULE</button>`:`<button class="edit-btn" data-edit-combo="${escapeHtml(c.id)}">EDIT</button>`;return `<article class="combo-card"><div class="combo-head"><div class="combo-icon">${iconSvg(c.icon||'sparkles')}</div><div class="combo-title-wrap"><div class="combo-names">${escapeHtml(c.a)} + ${escapeHtml(c.b)}</div><div class="combo-role-hint">${escapeHtml(hero(c.a)?.role==='Strategist'?'Strategist':hero(c.a)?.role||'')} + ${escapeHtml(hero(c.b)?.role==='Strategist'?'Strategist':hero(c.b)?.role||'')}</div></div><span class="points-badge">${synergyPoints(c)} PTS</span></div><div class="combo-status">${status}</div>${c.official?'<span class="combo-official">OFFICIAL TEAM-UP</span>':'<span class="tiny-tag">COMMUNITY SYNERGY</span>'}<div class="combo-reason">${escapeHtml(c.reason)}</div><div class="combo-foot"><div class="reason-actions">${vote}${pocketAction(c.pocketPlayId)}${edit}</div><span class="tip-foot">${c.sourceUrl?`<a href="${escapeHtml(c.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.source||'Source')} ↗</a>`:escapeHtml(c.source||'Community tip')}</span></div></article>`}
 function renderComboCards(combos,containerId,label){const container=$(containerId);if(!container)return;if(!combos.length){container.innerHTML=state.ally.length?'<div class="empty-state">No saved synergy matches this allied lineup yet. Add a synergy or create a group synergy rule. As you add allies, matching teammate picks appear here.</div>':'<div class="empty-state">Select at least one allied hero to discover suggested teammates from the saved synergy database.</div>';return}const sorted=[...combos].sort((a,b)=>synergyPoints(b)-synergyPoints(a)||b.votes-a.votes||a.a.localeCompare(b.a)||a.b.localeCompare(b.b));container.innerHTML=`<div class="combo-list">${sorted.map(comboCardHtml).join('')}</div><div class="small-help">Synergy points: Synergy scores use the selected strength; Official Team-Ups use a 100-point base · +5 points per upvote. Suggestions are triggered by at least one selected ally; pairings already in your team are marked active.</div>`}
@@ -1446,7 +1450,14 @@ bindPlaybook();render();renderPlaybook();
     <section class="panel picker synergy-picker">
       <div class="panel-top"><div><div class="panel-title">Allied hero roster</div><div class="panel-sub">Select only allied heroes for synergy recommendations.</div></div><span class="roster-count" id="synergyRosterCount">55 HEROES</span></div>
       <div class="team-mode-strip"><span class="role-pill strategist synergy-ally-pill"><span class="counter-ally-symbol" aria-hidden="true">✓</span> ALLIED TEAM</span><span class="small-help">Select up to six heroes</span></div>
-      <div class="search-wrap"><span class="glass">⌕</span><input class="search" id="synergyHeroSearch" type="search" placeholder="Search hero…" autocomplete="off"></div>
+      <div class="rn-roster-tools">
+        <form class="search-wrap" role="search" aria-label="Search allied heroes" autocomplete="off">
+          <span class="glass" aria-hidden="true">⌕</span>
+          <input class="search" id="synergyHeroSearch" name="ally-hero-search" type="search" placeholder="Search hero…" aria-label="Search allied heroes"
+            autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+        </form>
+        <label class="rn-count-toggle"><input type="checkbox" id="rnShowSynergyCounts">Display number of synergies</label>
+      </div>
       <div class="roster-scroll" id="synergyRosterScroll"><div id="synergyRosterGrid"></div></div>
     </section>
     <section class="panel results synergy-results">
@@ -1508,13 +1519,30 @@ bindPlaybook();render();renderPlaybook();
       }).join('')}</div></div>`;
     }).join('') || '<div class="empty-state">No heroes match that search.</div>';
   }
+  function heroQuery(input){
+    // Some browser and password-manager fills bypass autocomplete="off".
+    if (input.value.includes('@')) input.value = '';
+    return input.value;
+  }
+  function bindHeroSearch(input, draw){
+    input.form.addEventListener('submit', event => event.preventDefault());
+    input.addEventListener('input', draw);
+    const clearEmail = () => {
+      if (input.value.includes('@')) input.dispatchEvent(new Event('input', {bubbles:true}));
+    };
+    // Also handle form restoration or a fill that did not dispatch an input event.
+    for (const event of ['change','focus','animationstart']) input.addEventListener(event, clearEmail);
+    window.addEventListener('pageshow', clearEmail);
+  }
+  function renderEnemyRoster(){
+    $('rosterGrid').innerHTML = rosterMarkup(heroQuery($('heroSearch')), 'enemy');
+  }
   renderRoster = function(){
-    const enemySearch = $('heroSearch');
-    if ($('rosterGrid')) $('rosterGrid').innerHTML = rosterMarkup(enemySearch?.value||'', 'enemy');
+    renderEnemyRoster();
     renderSynergyRoster();
   };
   function renderSynergyRoster(){
-    const q = $('synergyHeroSearch')?.value||'';
+    const q = heroQuery($('synergyHeroSearch'));
     const grid = $('synergyRosterGrid');
     if (!grid) return;
     grid.innerHTML = rosterMarkup(q,'ally');
@@ -1614,7 +1642,8 @@ bindPlaybook();render();renderPlaybook();
     if(state.ally.includes(name)) removeHero(name,'ally'); else addHero(name,'ally');
     persist();
   });
-  $('synergyHeroSearch').addEventListener('input',renderSynergyRoster);
+  bindHeroSearch($('heroSearch'), renderEnemyRoster);
+  bindHeroSearch($('synergyHeroSearch'), renderSynergyRoster);
   if (allyLineup) allyLineup.dataset.dropSide='ally'; // Reuse the original shared drag-and-drop zone listener.
   const addHeroOriginal = addHero;
   addHero = function(name,side){addHeroOriginal(name,side);persist()};
@@ -9244,7 +9273,7 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1438"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1439"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>

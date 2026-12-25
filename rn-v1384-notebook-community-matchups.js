@@ -220,17 +220,11 @@
     const s = stateRef();
     return kind === 'synergy' ? (s?.ally || []) : (s?.enemy || []);
   }
-  function hasSelectedHero(kind) {
-    return selectedHeroes(kind).length > 0;
-  }
-  function matchesSelectedHero(record,kind) {
-    const selected = new Set(selectedHeroes(kind).map(name => String(name).toLowerCase()));
-    if (!selected.size) return false;
+  function matchesSelection(record,kind,selected) {
     if (kind === 'synergy') {
-      return selected.has(String(record?.a || '').toLowerCase())
-        || selected.has(String(record?.b || '').toLowerCase());
+      return selected.has(identityText(record.a)) || selected.has(identityText(record.b));
     }
-    return selected.has(String(record?.against || '').toLowerCase());
+    return selected.has(identityText(record.against));
   }
   function isCustomRecord(record,kind) {
     if (!record) return false;
@@ -304,10 +298,7 @@
       .filter(record => String(record.source || '') !== 'Player-submitted mechanics tip')
       .filter(record => !/^rn-v135-c\d+$/i.test(String(record.id || '')))
       .filter(record => /^rn-s115-drac-[cs]\d+$/.test(String(record.id||'')) || !isBundledDefaultRecord(record,kind))
-      .filter(record => /^rn-s115-drac-[cs]\d+$/.test(String(record.id||'')) || isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind))
-      .filter(record => matchesSelectedHero(record,kind))
-      .slice()
-      .sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
+      .filter(record => /^rn-s115-drac-[cs]\d+$/.test(String(record.id||'')) || isCustomRecord(record,kind) || isChangedBundledDefaultRecord(record,kind));
   }
   function legacyCommunityRows(kind) {
     // Community tabs now show only rows explicitly published to the shared
@@ -326,14 +317,8 @@
     return rows;
   }
   function communityRows(panel) {
-    return (panel.rows || [])
-      .filter(row => !(panel.kind === 'synergy' && isOfficialTeamUp(row.payload || {})))
-      .filter(row => matchesSelectedHero(row.payload || {},panel.kind))
-      .slice()
-      .sort((a,b) =>
-        Number(communityApi.voteSummary(panel.kind,b.id).count) - Number(communityApi.voteSummary(panel.kind,a.id).count)
-        || String(a.created_at || '').localeCompare(String(b.created_at || ''))
-      );
+    return panel.rows.filter(row => row.payload &&
+      (panel.kind !== 'synergy' || !isOfficialTeamUp(row.payload)));
   }
   function normalizeCommunityRecord(row,kind) {
     const payload = row.payload && typeof row.payload === 'object' ? Object.assign({},row.payload) : {};
@@ -900,7 +885,7 @@
     host.appendChild(badge);
   }
 
-  function renderSynergyGroups(panel,records,rows,isCommunity,individual) {
+  function renderSynergyGroups(panel,records,rows,isCommunity) {
     const cardRenderer = window.comboCardHtml;
     if (!records.length) {
       return window.rnEmptyRecommendationColumns?.(
@@ -958,7 +943,7 @@
 
     const groups = new Map();
     function addSuggestion(card,record,teamMember,suggestion) {
-      const key = individual ? JSON.stringify([record.id,suggestion]) : identityText(suggestion);
+      const key = identityText(suggestion);
       const points = Math.max(0,Math.round(Number(synergyPoints(record)) || 0));
       if (!groups.has(key)) {
         groups.set(key,{key,suggestion,entries:[],totalPoints:0,active:isAlly(suggestion)});
@@ -1183,8 +1168,7 @@
       pill.textContent = role;
       const count = document.createElement('span');
       count.className = 'rn-role-column-count';
-      const unit = individual ? ' CARD' : ' PICK';
-      count.textContent = groupsForRole.length + unit + (groupsForRole.length === 1 ? '' : 'S');
+      count.textContent = groupsForRole.length + (groupsForRole.length === 1 ? ' PICK' : ' PICKS');
       heading.append(pill,count);
       column.append(heading,stack);
       return column;
@@ -1196,107 +1180,102 @@
 
     const help = document.createElement('div');
     help.className = 'small-help';
-    help.textContent = individual
-      ? 'Each card shows one interaction. An active pairing appears under both heroes.'
-      : 'Heroes are ranked by total synergy points within each role. Active pairings count once for each teammate.';
+    help.textContent = 'Heroes are ranked by total synergy points within each role. Active pairings count once for each teammate.';
 
     staging.replaceChildren(wrapper,help);
     return staging.innerHTML;
   }
 
-  // A rule may span several roles. Show its reason once above the role columns,
-  // retaining the original pair IDs for votes, edits, discussions and linked plays.
-  function renderRuleCards(panel,generated) {
-    const synergy = panel.kind === 'synergy';
-    const groups = new Map();
-    for (const record of generated) {
-      const id = synergy ? record.ruleId : record.groupRuleId;
-      if (!groups.has(id)) groups.set(id,[]);
-      groups.get(id).push(record);
-    }
-    const list = document.createElement('div');
-    list.className = 'rn-rule-results';
-    for (const [id,pairs] of groups) {
-      const card = document.createElement('article');
-      card.className = 'rn-rule-result ' + (synergy ? 'rn-synergy-suggestion-post' : 'counter-post');
-      card.dataset.rnCardKey = 'rule:' + id;
-      const heading = document.createElement('div');
-      heading.className = 'rn-rule-heading ' + (synergy ? 'rn-synergy-suggestion-header' : '');
-      const title = document.createElement('strong');
-      title.textContent = pairs[0].source.replace(/^[^·]+·\s*/, '');
-      const hide = document.createElement('button');
-      hide.type = 'button';
-      hide.className = synergy ? 'rn-synergy-collapse-control' : 'rn-counter-collapse-control';
-      hide.textContent = 'HIDE';
-      hide.setAttribute('aria-expanded','true');
-      heading.append(title,hide);
-
-      const body = document.createElement('div');
-      body.className = synergy ? 'rn-synergy-team-list' : 'counter-card-body';
-      const reason = document.createElement('p');
-      reason.textContent = pairs[0].reason;
-      const matches = document.createElement('div');
-      matches.className = 'rn-rule-matches';
-      let activeCount = 0;
-      for (const record of pairs) {
-        const active = synergy ? isAlly(record.a) && isAlly(record.b) : isAlly(record.hero);
-        const details = document.createElement('details');
-        details.className = 'rn-rule-match';
-        const summary = document.createElement('summary');
-        summary.textContent = synergy ? record.a + ' + ' + record.b : record.hero + ' vs ' + record.against;
-        if (active) {
-          activeCount++;
-          markActive(details,summary);
-        }
-        details.appendChild(summary);
-        const template = document.createElement('template');
-        template.innerHTML = synergy ? window.comboCardHtml(record) : window.reasonHtml(record);
-        // The summary and shared description replace the repeated pair headings.
-        const content = template.content;
-        const actions = content.querySelector('.rn-matchup-community-actions');
-        const points = content.querySelector('.rn-post-points');
-        if (actions && points) actions.appendChild(points);
-        const controls = content.querySelectorAll(
-          '.rn-matchup-community-actions,[data-community-comment-panel],.combo-foot,.reason-bottom-actions,[data-edit-combo-rule]'
-        );
-        details.append(...controls);
-        matches.appendChild(details);
+  function notebookExtras(kind,heroes) {
+    const synergy = kind === 'synergy';
+    const includeOfficial = synergy && $('rnIncludeOfficialTeamups')?.checked !== false;
+    const records = includeOfficial ? localRecords(kind).filter(isOfficialTeamUp) : [];
+    const groups = $(synergy ? 'rnIncludeGroupSynergyRules' : 'rnIncludeGroupCounterRules');
+    if (groups?.checked !== false) {
+      const generated = synergy ? window.expandComboRules(heroes) : window.expandGroupRules(heroes);
+      for (const row of generated) {
+        if (!synergy || includeOfficial || !isOfficialTeamUp(row)) records.push(row);
       }
-      if (activeCount) markActive(card,heading,activeCount + ' of ' + pairs.length + ' active');
-      body.append(reason,matches);
-      card.append(heading,body);
-      list.appendChild(card);
     }
-    panel.mount.prepend(list);
+    return records;
   }
 
-  function renderUsingNativeCards(panel,rows,isCommunity) {
-    const synergy = panel.kind === 'synergy';
-    const individual = panel.layout.value === 'individual';
-    const byRule = panel.layout.value === 'rule';
-    const includeGroups = !isCommunity &&
-      $(synergy ? 'rnIncludeGroupSynergyRules' : 'rnIncludeGroupCounterRules')?.checked !== false;
-    const generated = includeGroups
-      ? (synergy ? window.expandComboRules() : window.expandGroupRules())
-      : [];
-    const records = isCommunity ? rows.map(row => normalizeCommunityRecord(row,panel.kind)) : rows.slice();
-    if (synergy && !isCommunity && $('rnIncludeOfficialTeamups')?.checked !== false) {
-      const official = localRecords('synergy').filter(record =>
-        isOfficialTeamUp(record) && matchesSelectedHero(record,'synergy'));
-      applyOfficialTeamupDescriptions(official);
-      records.push(...official);
+  // Count distinct recommendation cards for each possible pick. A synergy works
+  // in both directions, while a counter belongs only on the enemy it counters.
+  function rosterCounts(kind,records) {
+    const partners = new Map();
+    function add(name,partner) {
+      const from = identityText(name), to = identityText(partner);
+      if (!from || !to || from === to) return;
+      if (!partners.has(from)) partners.set(from,new Set());
+      partners.get(from).add(to);
     }
-    if (!byRule) records.push(...generated);
+    for (const record of records) {
+      if (kind === 'synergy') {
+        add(record.a,record.b);
+        add(record.b,record.a);
+      } else {
+        add(record.against,record.hero);
+      }
+    }
+    return new Map(Array.from(partners,([name,picks]) => [name,picks.size]));
+  }
 
-    if (byRule && generated.length && !records.length) {
-      panel.mount.replaceChildren();
-    } else if (synergy) {
-      panel.mount.innerHTML = renderSynergyGroups(panel,records,rows,isCommunity,individual);
+  function paintRosterCounts(panel) {
+    const synergy = panel.kind === 'synergy';
+    const grid = $(synergy ? 'synergyRosterGrid' : 'rosterGrid');
+    if (!grid) return;
+    if (!panel.counts) {
+      grid.querySelectorAll('.rn-hero-count').forEach(badge => {
+        badge.closest('.hero-card')?.removeAttribute('aria-description');
+        badge.remove();
+      });
+      return;
+    }
+    for (const button of grid.querySelectorAll('.hero-card[data-hero]')) {
+      const count = panel.counts.get(identityText(button.dataset.hero)) || 0;
+      const unit = synergy ? (count === 1 ? 'synergy' : 'synergies') : (count === 1 ? 'counterpick' : 'counterpicks');
+      let badge = button.querySelector('.rn-hero-count');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'rn-hero-count';
+        badge.setAttribute('aria-hidden','true');
+        button.querySelector('.hero-portrait').appendChild(badge);
+      }
+      if (badge.textContent !== String(count)) badge.textContent = count;
+      badge.classList.toggle('is-empty',count === 0);
+      button.setAttribute('aria-description',count + ' available ' + unit);
+    }
+  }
+
+  function installCountControls() {
+    const toggles = [$('rnShowSynergyCounts'),$('rnShowCounterCounts')];
+    let enabled = false;
+    try { enabled = localStorage.getItem('rnShowRosterCounts') === '1'; } catch (_) {}
+    for (const toggle of toggles) {
+      toggle.checked = enabled;
+      toggle.addEventListener('change',() => {
+        for (const control of toggles) control.checked = toggle.checked;
+        try { localStorage.setItem('rnShowRosterCounts',toggle.checked ? '1' : '0'); } catch (_) {}
+        renderAll();
+      });
+    }
+    // Search rebuilds just the visible portraits. Reuse the full roster totals.
+    $('heroSearch').addEventListener('input',() => paintRosterCounts(panels.counter_tip));
+    $('synergyHeroSearch').addEventListener('input',() => paintRosterCounts(panels.synergy));
+  }
+
+  function renderUsingNativeCards(panel,rows,isCommunity,extras) {
+    const records = isCommunity
+      ? rows.map(row => normalizeCommunityRecord(row,panel.kind))
+      : rows.concat(extras);
+    if (panel.kind === 'synergy') {
+      if (!isCommunity) applyOfficialTeamupDescriptions(extras.filter(isOfficialTeamUp));
+      panel.mount.innerHTML = renderSynergyGroups(panel,records,rows,isCommunity);
     } else {
-      renderCounters.call(window,{tips:records,individual});
+      renderCounters.call(window,{tips:records});
       decorateCounterCards(panel,rows,isCommunity);
     }
-    if (byRule && generated.length) renderRuleCards(panel,generated);
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);
     window.__rnLoadOpenCommunityComments?.(panel.mount);
   }
@@ -1316,9 +1295,6 @@
       const officialLabel = $('rnIncludeOfficialTeamups')?.closest('label');
       if (officialLabel) officialLabel.hidden = !mine;
     }
-    const canGroup = mine && groupToggle?.checked !== false;
-    panel.layout.querySelector('[value="rule"]').disabled = !canGroup;
-    panel.layout.value = !canGroup && panel.preference === 'rule' ? 'hero' : panel.preference;
     const communityButton = panel.bar.querySelector('[data-rn-notebook-view="community"]');
     if (communityButton) communityButton.textContent = communityLabel;
   }
@@ -1338,24 +1314,7 @@
         (kind === 'synergy' ? 'Synergies' : 'Counterpicker') + ' views">' +
         '<button type="button" class="active" data-rn-notebook-view="mine" role="tab" aria-selected="true">MY NOTEBOOK</button>' +
         '<button type="button" data-rn-notebook-view="community" role="tab" aria-selected="false">' +
-        (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>' +
-        '<label class="rn-card-layout">Cards<select>' +
-        '<option value="hero">One per hero</option>' +
-        '<option value="individual">Individual cards</option>' +
-        '<option value="rule">One per group rule</option>' +
-        '</select></label>';
-      panel.layout = panel.bar.querySelector('select');
-      const storageKey = 'rnCardLayout:' + kind;
-      panel.preference = 'hero';
-      try {
-        const value = localStorage.getItem(storageKey);
-        if (['hero','individual','rule'].includes(value)) panel.preference = value;
-      } catch (_) {}
-      panel.layout.addEventListener('change',() => {
-        panel.preference = panel.layout.value;
-        try { localStorage.setItem(storageKey,panel.preference); } catch (_) {}
-        renderPanel(panel);
-      });
+        (kind === 'synergy' ? 'COMMUNITY SYNERGIES' : 'COMMUNITY COUNTERPICKER') + '</button></div>';
       panel.bar.addEventListener('click',async event => {
         const tab = event.target.closest('[data-rn-notebook-view]');
         if (!tab) return;
@@ -1391,7 +1350,7 @@
   }
   function renderPanel(panel) {
     const {kind,mount,bar,header,view} = panel;
-    const selected = hasSelectedHero(kind);
+    const selected = new Set(selectedHeroes(kind).map(identityText));
 
     // Keep recommendation headings, filters, add actions and notebook tabs visible
     // even when the user has cleared the relevant hero lineup.
@@ -1402,7 +1361,22 @@
     if (header) header.style.display = '';
     updateTabBar(panel);
 
-    if (!selected) {
+    const mine = view === 'mine';
+    const showCounts = $(kind === 'synergy' ? 'rnShowSynergyCounts' : 'rnShowCounterCounts').checked;
+    const ready = mine || (panel.rowsLoaded && !panel.loading && !panel.error);
+    const needRows = ready && (showCounts || selected.size);
+    // Use the same eligible records for badges and cards, narrowing to the
+    // lineup only after counting. Expand group rules just once per render.
+    const rows = !needRows ? [] : mine ? privateRows(kind) : communityRows(panel);
+    const extras = mine && needRows
+      ? notebookExtras(kind,showCounts ? HEROES.map(hero => hero.name) : selectedHeroes(kind))
+      : [];
+    panel.counts = showCounts && ready
+      ? rosterCounts(kind,mine ? rows.concat(extras) : rows.map(row => row.payload))
+      : null;
+    paintRosterCounts(panel);
+
+    if (!selected.size) {
       const message = kind === 'synergy'
         ? '<strong>Select an allied hero to begin.</strong><br>Choose an allied hero to see matching saved and Community synergies.'
         : '<strong>Select an enemy hero to begin.</strong><br>Choose an enemy hero to see matching saved and Community counter picks.';
@@ -1414,9 +1388,10 @@
     // Keep Group Rules controls available in My Notebook. Only the duplicate count
     // is suppressed by the inline notebook tabs.
     document.querySelectorAll('#synergyCount').forEach(node => { node.style.display = 'none'; });
-    if (view === 'mine') {
-      const rows = privateRows(kind);
-      renderUsingNativeCards(panel,rows,false);
+    const matches = record => matchesSelection(record,kind,selected);
+    if (mine) {
+      const personal = rows.filter(matches).sort((a,b) => recordTitle(a,kind).localeCompare(recordTitle(b,kind)));
+      renderUsingNativeCards(panel,personal,false,extras.filter(matches));
       return;
     }
     if (panel.loading) {
@@ -1429,15 +1404,18 @@
         || '<div class="empty-state">' + esc(panel.error) + '</div>';
       return;
     }
-    const rows = communityRows(panel);
-    if (!rows.length) {
+    const published = rows.filter(row => matches(row.payload)).sort((a,b) =>
+      Number(communityApi.voteSummary(kind,b.id).count) - Number(communityApi.voteSummary(kind,a.id).count)
+      || String(a.created_at || '').localeCompare(String(b.created_at || ''))
+    );
+    if (!published.length) {
       const message = 'No community entries match the selected hero' +
         (kind === 'synergy' ? ' lineup.' : ' matchup.');
       mount.innerHTML = window.rnEmptyRecommendationColumns?.(kind,message)
         || '<div class="empty-state">' + message + '</div>';
       return;
     }
-    renderUsingNativeCards(panel,rows,true);
+    renderUsingNativeCards(panel,published,true,[]);
   }
   function renderAll() {
     ['counter_tip','synergy'].forEach(kind => {
@@ -1712,6 +1690,7 @@
         panel.mount.addEventListener('click',event => handleAction(event,panel),true);
       }
     });
+    installCountControls();
     wrapRenderer('renderCounterResults','counter_tip');
     wrapRenderer('renderComboResults','synergy');
     renderAll();
