@@ -184,7 +184,7 @@
 /* Reuse the summary grid. Its final two columns hold win rate and advantage. */
 #draftPage .rn-teamup-actions {padding-block:0 8px}
 #draftPage .rn-teamup-stack {
-  grid-column:-3/-1;justify-self:center;display:flex;flex-direction:column;
+  grid-column:-3/-1;justify-self:end;display:flex;flex-direction:column;
   min-width:0;max-width:100%;gap:3px;
 }
 #draftPage .rn-teamup-jump {
@@ -193,7 +193,7 @@
   color:#f5df9b;cursor:pointer;white-space:normal;text-align:center;font:inherit;line-height:1.2;
 }
 #draftPage .rn-teamup-label {
-  display:inline-flex;align-self:center;align-items:center;gap:3px;padding:1px 6px 1px 4px;
+  display:flex;justify-content:center;align-items:center;gap:3px;padding:1px 6px 1px 4px;
   border-radius:8px;background:#51462b;color:#ffebad;
   font-size:8px;font-weight:900;letter-spacing:.05em;
 }

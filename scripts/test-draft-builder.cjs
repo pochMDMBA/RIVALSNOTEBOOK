@@ -64,8 +64,7 @@ async function checkDraft() {
       const aligned = await ally.locator('.rn-teamup-match').evaluateAll(cards=>cards.every(card=>{
         const rect = selector=>card.querySelector(selector).getBoundingClientRect();
         const rate = rect('.rn-stat-rate'), edge = rect('.rn-stat-edge');
-        const center = (rate.left + edge.right)/2;
-        const aligned = r=>Math.abs(center-r.left-r.width/2)<1;
+        const aligned = r=>Math.abs(edge.right-r.right)<0.5;
         if (card.querySelectorAll('.rn-teamup-label').length!==1) return false;
         const badge = rect('.rn-teamup-label');
         if (!aligned(badge) || badge.top<Math.max(rate.bottom,edge.bottom)) return false;
@@ -77,7 +76,7 @@ async function checkDraft() {
         }
         return true;
       }));
-      assert.ok(aligned,'Stack one badge and all recipients under win rate and advantage');
+      assert.ok(aligned,'Align the right edges of the Team-Up badge and every pairing with Advantage');
     };
     assert.ok(await tab('synergiesPage').isVisible());
     assert.deepEqual(await page.locator('.page-nav button').allInnerTexts(),
