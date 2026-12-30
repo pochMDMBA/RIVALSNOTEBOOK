@@ -104,12 +104,29 @@
     return {rows:order(rows,sort),active};
   }
 
+  // The notebook supplies only official records. Orient each pair toward the
+  // suggestion, with one stable destination when both teammates are picked.
+  function teamUpPairs(records,picks,roster) {
+    const picked = new Set(picks);
+    const names = new Map(roster.map(h=>[h.name.toLowerCase(),h.name]));
+    const resolve = name => names.get(String(name).trim().toLowerCase());
+    const links = [];
+    for (const record of records) {
+      const a = resolve(record.a), b = resolve(record.b);
+      if (!a || !b || a===b || (!picked.has(a) && !picked.has(b))) continue;
+      const active = picked.has(a) && picked.has(b);
+      const [hero,ally] = (active ? a<b : picked.has(b)) ? [a,b] : [b,a];
+      links.push({id:String(record.id||''),hero,ally,active,index:links.length});
+    }
+    return links;
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = {buildModel,expectation,rank,buildCounters,rankCounters,heroSlug};
+    module.exports = {buildModel,expectation,rank,buildCounters,rankCounters,heroSlug,teamUpPairs};
     return;
   }
 
-  window.createRivalsStats = function createRivalsStats(roster, redraw, esc) {
+  window.createRivalsStats = function createRivalsStats(roster, redraw, esc, officialRecords = () => []) {
     let on = false;
     const feeds = new Map();
     const sizes = new Intl.NumberFormat('en-US');
@@ -163,6 +180,13 @@
       }
     }
 
+    function changeMode(next) {
+      on = next;
+      try { localStorage.setItem(modeKey,on ? 'stats' : 'notebook'); } catch {}
+      if (on) for (const entry of feeds.values()) entry.failed = false;
+      redraw();
+    }
+
     function setup(panel) {
       const page = panel.mount.closest('main');
       const head = page.querySelector('.picker .panel-top');
@@ -177,14 +201,24 @@
       group.addEventListener('click',event => {
         const button = event.target.closest('[data-rn-mode]');
         if (!button || on === (button.dataset.rnMode === 'stats')) return;
-        on = !on;
-        try { localStorage.setItem(modeKey,on ? 'stats' : 'notebook'); } catch {}
-        if (on) for (const entry of feeds.values()) entry.failed = false;
-        redraw();
+        changeMode(button.dataset.rnMode === 'stats');
       });
       panel.mount.addEventListener('click',event => {
         const target = event.target.closest('[data-stat-action]');
         if (!target) return;
+        if (target.dataset.statAction === 'teamup' && on && panel.kind==='synergy') {
+          const link = prefs.teamUps[Number(target.dataset.pair)];
+          if (!link) return;
+          panel.view = 'mine';
+          panel.teamUpFocus = {...link,lineup:prefs.lineup,pending:true};
+          changeMode(false);
+          return;
+        }
+        if (target.dataset.statAction === 'dismiss-teamup') {
+          panel.teamUpFocus = null;
+          redraw();
+          return;
+        }
         if (target.dataset.statAction === 'retry') {
           for (const entry of prefs.entries) if (entry.failed) load(entry);
           redraw();
@@ -218,6 +252,27 @@
       </div>`;
     }
 
+    function teamUpButton(link) {
+      const title = esc('Open '+link.hero+' + '+link.ally+' Team-Up in Notebook');
+      return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${link.index}"
+        aria-label="${title}" title="${title}">Team-Up${link.active?'':' · '+esc(link.ally)} <span aria-hidden="true">→</span></button>`;
+    }
+
+    function withTeamUps(content,links) {
+      if (!links.length) return content;
+      return `<div class="rn-teamup-match">${content}
+        <div class="rn-teamup-actions">${links.map(teamUpButton).join('')}</div></div>`;
+    }
+
+    // Keep official links available even if Batru has no data for a teammate.
+    function unrankedTeamUps(links,loading=false) {
+      if (!links.length) return '';
+      return `<section class="rn-teamup-unrated"><div class="rn-stat-note">Official Team-Ups${loading?'':' without stats'}</div>${
+        links.map(link=>`<div>${portrait(roster.find(h=>h.name===link.hero))}
+          <strong>${esc(link.hero)}${link.active?' + '+esc(link.ally):''}</strong>${teamUpButton(link)}</div>`).join('')
+      }</section>`;
+    }
+
     function card(row, idx, picks) {
       const {hero,rate,edge,values} = row;
       const missing = picks.filter(name => !values.some(p => p.target.name === name));
@@ -247,7 +302,8 @@
         <button class="btn" type="button" data-stat-action="retry">Retry</button></div>`;
       if (loading) html += '<p class="rn-stat-note" role="status">'+(model?'Updating':'Loading')+' match data…</p>';
       if (!picks.length) return '<div class="rn-stats">'+credit+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See which heroes win more often than expected with your selections.</div></div>';
-      if (!model) return '<div class="rn-stats">' + credit + html + '</div>';
+      const links = panel.stats.teamUps;
+      if (!model) return '<div class="rn-stats">' + credit + html + unrankedTeamUps(links,loading) + '</div>';
       const table = model.table;
       const uncovered = roster.filter(h=>!table.has(h.name)).map(h=>h.name);
       const {role,sort} = panel.stats;
@@ -255,20 +311,27 @@
       const filtered = rows.filter(r=>role==='All'||r.hero.role===role);
       const unavailable = picks.filter(name => !table.has(name));
       if (unavailable.length) html += `<div class="rn-stat-alert">No stats for ${esc(unavailable.join(', '))}. Excluded from averages.</div>`;
+      const unrated = links.filter(link => link.active
+        ? !active.some(p=>p.hero.name===link.hero && p.target.name===link.ally)
+        : !rows.some(r=>r.hero.name===link.hero) &&
+          (!rows.length || role==='All' || roster.some(h=>h.name===link.hero && h.role===role)));
       if (active.length) {
         html += `<details class="rn-active-duos" open><summary>Selected duos (${active.length})</summary>${
-          active.map(p=>`<div class="rn-pair-line"><div>${portrait(p.hero)}${portrait(p.target)}
+          active.map(p=>withTeamUps(`<div class="rn-pair-line"><div>${portrait(p.hero)}${portrait(p.target)}
             <span>${esc(p.hero.name)} + ${esc(p.target.name)}</span></div>
             <div>${sizes.format(p.n)} matches · ${percent(p.rate)} wins · ${percent(p.expected)} expected</div>
-            <b class="${tone(p.edge)}">${points(p.edge)}</b></div>`).join('')
+            <b class="${tone(p.edge)}">${points(p.edge)}</b></div>`,
+            links.filter(link=>link.active && link.hero===p.hero.name && link.ally===p.target.name))).join('')
         }</details>`;
       }
+      if (rows.length) html += controls(panel.stats);
+      html += unrankedTeamUps(unrated);
       if (rows.length) {
-        html += controls(panel.stats);
         html += `<div class="rn-stat-labels"><span>Teammates · ${filtered.length}</span>
           <span>${picks.length>1?'Avg. WR':'Win rate'}</span><span>Advantage</span></div>`;
         if (picks.length>1) html += '<div class="rn-stat-note">Average of available pairs, ranked by coverage first. Each pair counts equally.</div>';
-        html += filtered.map((r,i)=>card(r,i,picks)).join('') ||
+        html += filtered.map((r,i)=>withTeamUps(card(r,i,picks),
+          links.filter(link=>!link.active && link.hero===r.hero.name))).join('') ||
           '<div class="rn-stat-empty">No matching heroes. Try a different role.</div>';
       } else if (!unavailable.length && !active.length) {
         html += '<div class="rn-stat-empty">No published pairs for this selection.</div>';
@@ -355,19 +418,22 @@
         button.setAttribute('aria-pressed',String((button.dataset.rnMode === 'stats') === on));
       });
       panel.bar.hidden = on;
+      const synergy = panel.kind === 'synergy';
+      picks = [...new Set(picks)];
+      prefs.lineup = JSON.stringify(picks);
+      prefs.teamUps = on && synergy && picks.length ? teamUpPairs(officialRecords(),picks,roster) : [];
+      if (on || panel.view!=='mine' || panel.teamUpFocus?.lineup!==prefs.lineup) panel.teamUpFocus = null;
       if (!on) {
         prefs.last = null;
         return false;
       }
-      const synergy = panel.kind === 'synergy';
-      picks = [...new Set(picks)];
       const entries = prefs.entries = synergy ? [feedFor(null)] : picks.map(feedFor);
       for (const entry of entries) {
         const age = Date.now()-entry.time;
         if (age >= 7*24*hour) entry.model = null;
         if (picks.length && !entry.loading && !entry.failed && (!entry.model || age >= 4*hour)) load(entry);
       }
-      const signature = JSON.stringify([picks,prefs.role,prefs.sort,
+      const signature = JSON.stringify([picks,prefs.role,prefs.sort,prefs.teamUps,
         entries.map(e=>[e.time,e.loading,e.failed,!!e.model])]);
       if (prefs.last !== signature || !panel.mount.querySelector('.rn-stats')) {
         panel.mount.innerHTML = synergy ? synergyMarkup(panel,picks) :

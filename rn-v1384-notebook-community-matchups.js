@@ -13,7 +13,8 @@
     return window.state || null;
   };
   const panels = {};
-  const stats = window.createRivalsStats?.(HEROES,renderAll,esc);
+  const stats = window.createRivalsStats?.(HEROES,renderAll,esc,
+    () => localRecords('synergy').filter(isOfficialTeamUp));
   // Keep the role-column renderer before the notebook takes over the public entry point.
   const renderCounters = window.renderCounterResults;
   const notify = message => {
@@ -161,8 +162,10 @@
 
   function officialTeamupAbilityDetails(record) {
     if (!isOfficialTeamUp(record)) return null;
-    const key = String(record?.a || '').trim() + '|' + String(record?.b || '').trim();
-    const reversedKey = String(record?.b || '').trim() + '|' + String(record?.a || '').trim();
+    // Existing roster records use Deadpool D for the legacy Deadpool entry.
+    const abilityName = name => String(name || '').trim().replace(/^Deadpool D$/,'Deadpool');
+    const a = abilityName(record.a), b = abilityName(record.b);
+    const key = a + '|' + b, reversedKey = b + '|' + a;
     return OFFICIAL_TEAMUP_ABILITY_DETAILS[key] || OFFICIAL_TEAMUP_ABILITY_DETAILS[reversedKey] || null;
   }
   function applyOfficialTeamupDescriptions(records) {
@@ -886,6 +889,29 @@
     host.appendChild(badge);
   }
 
+  function matchesFocusedTeamUp(record,focus) {
+    if (!focus || !isOfficialTeamUp(record) || String(record.id || '') !== focus.id) return false;
+    const a = identityText(record.a), b = identityText(record.b);
+    const ally = identityText(focus.ally), suggestion = identityText(focus.hero);
+    return (a===ally && b===suggestion) || (a===suggestion && b===ally);
+  }
+
+  function markFocusedTeamUp(entry,focus) {
+    entry.classList.add('rn-teamup-target');
+    entry.tabIndex = -1;
+    entry.setAttribute('aria-label',focus.hero+' + '+focus.ally+' selected Team-Up');
+    const banner = document.createElement('div');
+    banner.className = 'rn-teamup-banner';
+    banner.textContent = 'Team-Up · '+focus.hero;
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.dataset.statAction = 'dismiss-teamup';
+    dismiss.setAttribute('aria-label','Clear Team-Up highlight');
+    dismiss.textContent = '×';
+    banner.appendChild(dismiss);
+    entry.appendChild(banner);
+  }
+
   function renderSynergyGroups(panel,records,rows,isCommunity) {
     const cardRenderer = window.comboCardHtml;
     if (!records.length) {
@@ -1066,6 +1092,11 @@
           const entry = document.createElement('section');
           entry.className = 'rn-synergy-team-entry';
           if (isOfficialTeamUp(item.record)) entry.classList.add('rn-official-teamup-entry');
+          // A selected duo appears in two groups. Mark only the one we opened.
+          if (!isCommunity && matchesFocusedTeamUp(item.record,panel.teamUpFocus) &&
+              group.key===identityText(panel.teamUpFocus.hero)) {
+            markFocusedTeamUp(entry,panel.teamUpFocus);
+          }
 
           const entryHeader = document.createElement('div');
           entryHeader.className = 'rn-synergy-team-entry-header';
@@ -1226,9 +1257,18 @@
     const synergy = panel.kind === 'synergy';
     const grid = $(synergy ? 'synergyRosterGrid' : 'rosterGrid');
     if (!grid) return;
+    if (synergy) {
+      const partners = panel.teamUpPartners;
+      for (const button of grid.querySelectorAll('.hero-card[data-hero]')) {
+        const match = partners?.has(identityText(button.dataset.hero)) || false;
+        button.classList.toggle('rn-teamup-partner',match);
+        if (match && !panel.counts) button.setAttribute('aria-description','Official Team-Up with a selected ally');
+        else if (!panel.counts) button.removeAttribute('aria-description');
+      }
+    }
     if (!panel.counts) {
       grid.querySelectorAll('.rn-hero-count').forEach(badge => {
-        badge.closest('.hero-card')?.removeAttribute('aria-description');
+        badge.closest('.hero-card:not(.rn-teamup-partner)')?.removeAttribute('aria-description');
         badge.remove();
       });
       return;
@@ -1273,6 +1313,18 @@
     if (panel.kind === 'synergy') {
       if (!isCommunity) applyOfficialTeamupDescriptions(extras.filter(isOfficialTeamUp));
       panel.mount.innerHTML = renderSynergyGroups(panel,records,rows,isCommunity);
+      const focus = panel.teamUpFocus;
+      if (focus?.pending) {
+        // Resolve the live element after any synchronous notebook rerenders.
+        requestAnimationFrame(()=>{
+          if (panel.teamUpFocus !== focus || !focus.pending) return;
+          const target = panel.mount.querySelector('.rn-teamup-target');
+          if (!target) return;
+          focus.pending = false;
+          target.focus({preventScroll:true});
+          target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+        });
+      }
     } else {
       renderCounters.call(window,{tips:records});
       decorateCounterCards(panel,rows,isCommunity);
@@ -1362,6 +1414,10 @@
     if (header) header.style.display = '';
     updateTabBar(panel);
     if (stats?.render(panel,selectedHeroes(kind))) {
+      if (kind==='synergy') {
+        panel.teamUpPartners = new Set(panel.stats.teamUps.flatMap(link=>
+          (link.active ? [link.hero,link.ally] : [link.hero]).map(identityText)));
+      }
       panel.counts = null;
       paintRosterCounts(panel);
       return;
@@ -1377,6 +1433,21 @@
     const extras = mine && needRows
       ? notebookExtras(kind,showCounts ? HEROES.map(hero => hero.name) : selectedHeroes(kind))
       : [];
+    if (kind==='synergy') {
+      // Reveal only the requested entry when the user's saved filter is off.
+      const focus = panel.teamUpFocus;
+      if (mine && focus && !extras.some(r=>matchesFocusedTeamUp(r,focus))) {
+        const requested = localRecords(kind).find(r=>matchesFocusedTeamUp(r,focus));
+        if (requested) extras.push(requested);
+      }
+      panel.teamUpPartners = new Set();
+      for (const record of extras) {
+        if (!isOfficialTeamUp(record)) continue;
+        const a = identityText(record.a), b = identityText(record.b);
+        if (selected.has(a)) panel.teamUpPartners.add(b);
+        if (selected.has(b)) panel.teamUpPartners.add(a);
+      }
+    }
     panel.counts = showCounts && ready
       ? rosterCounts(kind,mine ? rows.concat(extras) : rows.map(row => row.payload))
       : null;
@@ -1697,6 +1768,9 @@
       }
     });
     installCountControls();
+    document.addEventListener('change',event=>{
+      if (event.target.id==='rnIncludeOfficialTeamups' && panels.synergy) panels.synergy.teamUpFocus = null;
+    },true);
     wrapRenderer('renderCounterResults','counter_tip');
     wrapRenderer('renderComboResults','synergy');
     renderAll();

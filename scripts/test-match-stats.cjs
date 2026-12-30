@@ -1,7 +1,7 @@
 // node --test scripts/test-match-stats.cjs
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {buildModel,expectation,rank,buildCounters,rankCounters,heroSlug} = require('../rn-match-stats.js');
+const {buildModel,expectation,rank,buildCounters,rankCounters,heroSlug,teamUpPairs} = require('../rn-match-stats.js');
 const handler = require('../api/rivals-stats.js');
 
 const roster = ['Namor','Spider-Man','Hulk','Deadpool V','Dracula','Captain America','The Punisher','Magneto'].map(name=>({name}));
@@ -104,6 +104,23 @@ test('server fetches only published feeds, strips unrelated fields and rejects m
   assert.equal(res.headers['Cache-Control'],'no-store');
 });
 
+test('official Team-Ups follow the selected ally in either direction and do not require stats',()=>{
+  const records = [
+    {a:'Hulk',b:'Namor',id:'a'}, {a:'Spider-Man',b:'Hulk',id:'b'},
+    {a:'Dracula',b:'Namor',id:'c'}, {a:'Hulk',b:'Unknown',id:'d'}
+  ];
+  const links = picks => teamUpPairs(records,picks,roster);
+  assert.deepEqual(links([]),[]);
+  assert.deepEqual(links(['Namor','Spider-Man']).map(({hero,ally,id})=>[hero,ally,id]),[
+    ['Hulk','Namor','a'],['Hulk','Spider-Man','b'],['Dracula','Namor','c']
+  ]);
+  assert.deepEqual(links(['Hulk']).map(p=>p.hero),['Namor','Spider-Man']);
+  const active = links(['Namor','Hulk']).filter(p=>p.active);
+  assert.equal(active.length,1);
+  assert.deepEqual(active,links(['Hulk','Namor']).filter(p=>p.active));
+  assert.equal(active[0].hero,'Hulk');
+});
+
 test('switching modes is shared, lazy, persistent, and recoverable on feed failures',async()=>{
   const vm = require('node:vm');
   const fs = require('node:fs');
@@ -134,7 +151,8 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
       if(!controller.render(panel,panel.kind==='synergy'?['Spider-Man']:enemy)) panel.mount.innerHTML='Notebook';
   }
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
-  let controller=factory(roster,render,String);
+  const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one'},{a:'Dracula',b:'Spider-Man',id:'two'}];
+  let controller=factory(roster,render,String,official);
   render();
   assert.deepEqual(calls,[]);
   const [counter,synergy] = panels.map(p=>p.mount);
@@ -171,11 +189,23 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
     assert.equal(p.bar.hidden,true);
     delete p.stats;
   }
-  controller=factory(roster,render,String);
+  controller=factory(roster,render,String,official);
   render();
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
   assert.match(synergy.innerHTML,/55.0%/);
   assert.equal(calls.length,3);
+  assert.match(synergy.innerHTML,/Open Namor \+ Spider-Man Team-Up in Notebook/);
+  assert.match(synergy.innerHTML,/Open Dracula \+ Spider-Man Team-Up in Notebook/);
+  assert.doesNotMatch(counter.innerHTML,/rn-teamup-jump/);
+  panels[1].view='community';
+  synergy.click({statAction:'teamup',pair:'1'});
+  assert.equal(panels[1].view,'mine');
+  assert.equal(panels[1].teamUpFocus.id,'two');
+  assert.equal(panels[1].teamUpFocus.hero,'Dracula');
+  assert.equal(store.get('rnRecommendationMode'),'notebook');
+  synergy.click({statAction:'dismiss-teamup'});
+  assert.equal(panels[1].teamUpFocus,null);
+  synergy.group.click({rnMode:'stats'});
   synergy.group.click({rnMode:'notebook'});
   for (const p of panels) assert.equal(p.mount.innerHTML,'Notebook');
 });
