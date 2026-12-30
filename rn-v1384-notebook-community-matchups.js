@@ -16,7 +16,7 @@
   const stats = window.createRivalsStats?.(HEROES,openDraftTeamUp,esc,
     () => localRecords('synergy').filter(isOfficialTeamUp).map(record => ({
       id:record.id, a:record.a, b:record.b,
-      abilityTitle:officialTeamupAbilityDetails(record)?.title
+      beneficiary:officialTeamupAbilityDetails(record)?.beneficiary
     })));
   function openDraftTeamUp(link) {
     const panel = panels.synergy;
@@ -176,7 +176,11 @@
     const abilityName = name => String(name || '').trim().replace(/^Deadpool D$/,'Deadpool');
     const a = abilityName(record.a), b = abilityName(record.b);
     const key = a + '|' + b, reversedKey = b + '|' + a;
-    return OFFICIAL_TEAMUP_ABILITY_DETAILS[key] || OFFICIAL_TEAMUP_ABILITY_DETAILS[reversedKey] || null;
+    // The ability owner comes first in the catalog. Keep the actual roster name for its portrait.
+    const direct = OFFICIAL_TEAMUP_ABILITY_DETAILS[key], reverse = OFFICIAL_TEAMUP_ABILITY_DETAILS[reversedKey];
+    if (direct) return {...direct,beneficiary:record.a};
+    if (reverse) return {...reverse,beneficiary:record.b};
+    return null;
   }
   function applyOfficialTeamupDescriptions(records) {
     (Array.isArray(records) ? records : []).forEach(record => {

@@ -13,12 +13,17 @@ async function checkDraft() {
     page.setDefaultTimeout(10000);
     const origin = 'http://notebook.test';
     const allyData = {version:1,generatedAt:1700000000000,
-      heroes:[[1,'Hulk',.5],[2,'Namor',.5],[3,'Doctor Strange',.5],[4,'Wolverine',.5],[5,'Captain America',.5]],
-      synergy:[[2,1,.57,400],[3,1,.54,400],[4,1,.49,510],[5,1,.50,420],[1,2,.57,400],[3,2,.51,900]]};
+      heroes:[[1,'Hulk',.5],[2,'Namor',.5],[3,'Doctor Strange',.5],[4,'Wolverine',.5],[5,'Captain America',.5],[6,'Hela',.5]],
+      synergy:[[2,1,.57,400],[3,1,.54,400],[4,1,.49,510],[5,1,.50,420],[1,2,.57,400],[3,2,.51,900],[2,6,.56,500],[6,2,.56,500]]};
     const ratings = {version:1,enemy:'magneto',updated:'Dec 30, 2026',
       ratings:[['captain-america',1.9,770],['the-punisher',-2,1256],['namor',0,88]]};
     await page.route('**/*',route=>{
       const url = new URL(route.request().url());
+      // Serve local portraits so late image failures cannot change the rendered list to initials.
+      if (route.request().resourceType()==='image') return route.fulfill({
+        contentType:'image/svg+xml',
+        body:'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="14" fill="gray"/></svg>'
+      });
       if (url.origin!==origin) return route.abort();
       if (url.pathname.startsWith('/api/')) {
         calls.push(url.pathname+url.search);
@@ -56,15 +61,23 @@ async function checkDraft() {
       assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-stat-row,.rn-teamup-jump,.rn-teamup-ability')]
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
       assert.equal(await draft.locator('.rn-teamup-unrated,.rn-stat-info,.rn-active-duos').count(),0);
-      const aligned = await ally.locator('.rn-teamup-jump').evaluateAll(buttons=>buttons.every(button=>{
-        const badge = button.querySelector('.rn-teamup-label').getBoundingClientRect();
-        const ability = button.querySelector('.rn-teamup-ability').getBoundingClientRect();
-        const card = button.closest('.rn-teamup-match').getBoundingClientRect();
-        const center = rect=>rect.left + rect.width/2;
-        return badge.bottom < ability.top && Math.abs(center(badge)-center(ability))<1 &&
-          Math.abs(center(ability)-center(card))<1 && button.offsetHeight>=44;
+      const aligned = await ally.locator('.rn-teamup-match').evaluateAll(cards=>cards.every(card=>{
+        const rect = selector=>card.querySelector(selector).getBoundingClientRect();
+        const rate = rect('.rn-stat-rate'), edge = rect('.rn-stat-edge');
+        const center = (rate.left + edge.right)/2;
+        const aligned = r=>Math.abs(center-r.left-r.width/2)<1;
+        if (card.querySelectorAll('.rn-teamup-label').length!==1) return false;
+        const badge = rect('.rn-teamup-label');
+        if (!aligned(badge) || badge.top<Math.max(rate.bottom,edge.bottom)) return false;
+        let bottom = badge.bottom;
+        for (const item of card.querySelectorAll('.rn-teamup-ability')) {
+          const link = item.getBoundingClientRect();
+          if (!aligned(link) || link.top<=bottom || link.height<26) return false;
+          bottom = link.bottom;
+        }
+        return true;
       }));
-      assert.ok(aligned,'Center the Team-Up badge above the ability button');
+      assert.ok(aligned,'Stack one badge and all recipients under win rate and advantage');
     };
     assert.ok(await tab('synergiesPage').isVisible());
     assert.deepEqual(await page.locator('.page-nav button').allInnerTexts(),
@@ -165,10 +178,9 @@ async function checkDraft() {
     await draft.locator('[data-draft-clear="enemy"]').click();
     assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
     await draft.locator('#draftAllies [data-remove="Magneto"]').click();
-    const jump = ally.locator('[aria-label*="GAMMA MONSTRO"]');
-    assert.match(await jump.innerText(),/GAMMA MONSTRO \(Namor\)/);
-    assert.doesNotMatch(await jump.innerText(),/Hulk|WITH/);
-    assert.match(await jump.getAttribute('title'),/Hulk/);
+    const jump = ally.locator('[aria-label*="Hulk + Namor"]');
+    assert.doesNotMatch(await jump.innerText(),/Hulk|Namor|WITH|GAMMA MONSTRO/);
+    assert.match(await jump.getAttribute('title'),/Hulk → Namor/);
     await jump.locator('.rn-teamup-label').click();
     const selected = page.locator('#comboResults .rn-teamup-target');
     await selected.waitFor({state:'visible'});
@@ -177,6 +189,30 @@ async function checkDraft() {
     assert.match(await selected.innerText(),/GAMMA MONSTRO/);
     await selected.locator('button[aria-label="Clear Team-Up highlight"]').click();
     assert.equal(await selected.count(),0);
+    await tab('draftPage').click();
+    await pick('Hela','left');
+    const namor = ally.locator('.rn-teamup-match').filter({has:page.locator('[data-stat-hero="Namor"]')});
+    assert.equal(await namor.locator('.rn-teamup-label').count(),1);
+    assert.equal(await namor.locator('.rn-teamup-jump').count(),2);
+    assert.doesNotMatch(await namor.innerText(),/GAMMA MONSTRO|DEEP WRATH/);
+    await checkLayout();
+    await page.setViewportSize({width:390,height:844});
+    await checkLayout();
+    for (const [partner,recipient,skill] of [['Hela','Hela','DEEP WRATH'],['Hulk','Namor','GAMMA MONSTRO']]) {
+      const row = namor.locator('[aria-label*="'+partner+' + Namor"]');
+      const left = partner===recipient;
+      assert.equal(await row.locator('.rn-teamup-ability').getAttribute('data-benefit'),left?'left':'right');
+      const portraits = await row.locator('.rn-teamup-avatar img').evaluateAll(images=>images.map(img=>img.src));
+      const rosterImage = name=>hero(name).locator('.hero-portrait img').first().evaluate(img=>img.src);
+      assert.deepEqual(portraits,[await rosterImage(partner),await rosterImage('Namor')]);
+      assert.equal(await row.locator('.rn-teamup-arrow').evaluate(el=>getComputedStyle(el).transform!=='none'),left);
+      assert.ok((await row.getAttribute('title')).startsWith(partner+(left?' ← ':' → ')+'Namor'));
+      await row.tap();
+      await selected.waitFor({state:'visible'});
+      assert.ok((await selected.innerText()).includes(skill+' ('+recipient+')'));
+      await tab('draftPage').click();
+    }
+    await page.setViewportSize({width:1440,height:900});
     await tab('groupsPage').click();
     assert.ok(await page.locator('#groupsPage').isVisible());
     await tab('draftPage').click();

@@ -118,7 +118,7 @@
 .rn-stat-alert button {margin-left:10px}
 .rn-stat-row {margin:6px 0;border:1px solid var(--stat-line);border-radius:7px;background:var(--stat-bg)}
 .rn-stat-row[open],.rn-stat-row:hover {border-color:#729196;background:#253844}
-.rn-stat-labels,.rn-stat-row summary {
+.rn-stat-labels,.rn-stat-row summary,.rn-teamup-actions {
   display:grid;grid-template-columns:20px 36px minmax(0,1fr) var(--pair-width) var(--edge-width);
   align-items:center;gap:7px;padding:9px 10px;
 }
@@ -166,34 +166,54 @@
 #draftPage .rn-teamup-match .rn-stat-name strong {color:#a3f6d3}
 #draftPage .rn-teamup-match .rn-stat-face {outline:1px solid #67d5aa}
 #draftPage .rn-teamup-match .rn-pair-line {margin:0;padding:8px 10px;border:0}
-/* The badge and ability are one keyboard and touch target. */
-#draftPage .rn-teamup-actions {
-  display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px;padding:0 8px 8px;
+/* Keep the expanded stats below the shortcuts in browsers with details layout support. */
+@supports selector(details::details-content) {
+  #draftPage .rn-teamup-match {display:grid;grid-template-columns:minmax(0,1fr)}
+  #draftPage .rn-teamup-match .rn-stat-row {display:contents}
+  #draftPage .rn-teamup-match .rn-stat-row::details-content {grid-row:3}
+  @container (min-width:293px) {
+    /* Center the hero beside the combined height of the numbers and links. */
+    #draftPage .rn-teamup-match summary {
+      grid-area:1/1/3/2;grid-template-rows:subgrid;row-gap:0;padding-block:7px 8px;
+    }
+    #draftPage .rn-teamup-match summary :is(.rn-stat-position,.rn-stat-face,.rn-stat-name) {grid-row:1/3}
+    #draftPage .rn-teamup-match .rn-teamup-actions {grid-area:2/1;padding-top:4px;pointer-events:none}
+    #draftPage .rn-teamup-stack {pointer-events:auto}
+  }
+}
+/* Reuse the summary grid. Its final two columns hold win rate and advantage. */
+#draftPage .rn-teamup-actions {padding-block:0 8px}
+#draftPage .rn-teamup-stack {
+  grid-column:-3/-1;justify-self:center;display:flex;flex-direction:column;
+  min-width:0;max-width:100%;gap:3px;
 }
 #draftPage .rn-teamup-jump {
-  display:inline-flex;flex-direction:column;align-items:center;gap:3px;
+  display:flex;flex-direction:column;gap:3px;
   max-width:100%;min-width:0;padding:0;border:0;border-radius:5px;background:transparent;
   color:#f5df9b;cursor:pointer;white-space:normal;text-align:center;font:inherit;line-height:1.2;
 }
 #draftPage .rn-teamup-label {
-  display:inline-flex;align-items:center;gap:3px;padding:1px 6px 1px 4px;
+  display:inline-flex;align-self:center;align-items:center;gap:3px;padding:1px 6px 1px 4px;
   border-radius:8px;background:#51462b;color:#ffebad;
   font-size:8px;font-weight:900;letter-spacing:.05em;
 }
 #draftPage .rn-teamup-label svg {width:13px;height:13px;color:#ffd46a;flex:none}
 #draftPage .rn-teamup-ability {
-  display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:6px;
-  box-sizing:border-box;max-width:100%;padding:2px 8px 2px 3px;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  box-sizing:border-box;max-width:100%;padding:3px 6px;
   background:#222e34;border:1px solid #887445;border-radius:5px;
 }
 #draftPage .rn-teamup-avatar {
-  position:relative;display:grid;place-items:center;width:20px;height:20px;
-  overflow:hidden;border:1px solid #877b5d;border-radius:50%;background:#283943;
+  position:relative;display:grid;place-items:center;width:24px;height:24px;
+  overflow:hidden;border:1px solid #7a929f;border-radius:50%;background:#283943;
   font-size:8px;color:#eff6fc;font-weight:800;
 }
 #draftPage .rn-teamup-avatar img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #draftPage .rn-teamup-avatar img+span {display:none}
-#draftPage .rn-teamup-skill {overflow-wrap:anywhere;font-size:10px;font-weight:800}
+#draftPage .rn-teamup-arrow {width:22px;height:16px;color:#ffda76}
+#draftPage [data-benefit="left"] .rn-teamup-arrow {transform:rotate(180deg)}
+#draftPage [data-benefit="left"] .rn-teamup-avatar:first-child,
+#draftPage [data-benefit="right"] .rn-teamup-avatar:last-child {border-color:#ffda76;box-shadow:0 0 0 1px #ffda76}
 #draftPage .rn-teamup-jump:is(:hover,:focus-visible) .rn-teamup-ability {
   background:#413822;border-color:#f1d98b;
 }
@@ -213,7 +233,7 @@
   padding:0;border-radius:5px;border:1px solid #589782;font-size:16px;line-height:1
 }
 @container (max-width:425px) {
-  .rn-stat-row summary,.rn-stat-labels {grid-template-columns:28px minmax(0,1fr) 49px 72px;gap:5px;padding-inline:6px}
+  .rn-stat-row summary,.rn-stat-labels,.rn-teamup-actions {grid-template-columns:28px minmax(0,1fr) 49px 72px;gap:5px;padding-inline:6px}
   .rn-stat-labels span:first-child {grid-column:1/3}
   .rn-stat-position {display:none}
   .rn-stat-face {height:28px;width:28px}
@@ -230,7 +250,7 @@
   #draftPage .team-slot {height:48px!important}
   #draftPage .slot-portrait {height:30px!important}
   #draftPage .team-slot .slot-name {font-size:8px!important}
-  .rn-stat-row summary,.rn-stat-labels {grid-template-columns:26px minmax(0,1fr);gap:6px}
+  .rn-stat-row summary,.rn-stat-labels,.rn-teamup-actions {grid-template-columns:26px minmax(0,1fr);gap:6px}
   .rn-stat-row summary {grid-template-rows:auto auto;padding:7px 5px}
   .rn-stat-name small {font-size:9px}
   .rn-stat-rate,.rn-stat-edge {text-align:center;grid-row:2;font-size:11px}
@@ -246,9 +266,10 @@
   .rn-stat-source,.rn-stat-note,.rn-stat-empty,.rn-stat-alert,.rn-pair-line,.rn-pair-line div:nth-child(2) {font-size:10px;overflow-wrap:anywhere}
   .rn-stat-empty,.rn-stat-alert {padding:8px}
   .rn-stat-empty strong {font-size:12px}
-  #draftPage .rn-teamup-actions {padding:0 4px 6px}
-  #draftPage .rn-teamup-ability {padding:3px 4px;gap:4px}
-  #draftPage .rn-teamup-skill {grid-column:2;font-size:9px}
+  #draftPage .rn-teamup-actions {padding:0 5px 6px}
+}
+@media (pointer:coarse) {
+  #draftPage .rn-teamup-jump:not(:only-child) .rn-teamup-ability {min-height:36px}
 }
 @container (max-width:164px) {
   #draftPage .team-head {display:block;text-align:left;margin-bottom:3px}

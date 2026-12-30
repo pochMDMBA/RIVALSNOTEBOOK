@@ -124,10 +124,11 @@ test('official Team-Ups follow the selected ally in either direction and do not 
 test('Team-Up links use the Notebook ability owner in both selection directions',()=>{
   const vm = require('node:vm');
   const fs = require('node:fs');
-  const heroes=['Hulk','Captain America','Doctor Strange'].map(name=>({name}));
+  const heroes=['Hulk','Captain America','Doctor Strange','Deadpool D','Hela'].map(name=>({name}));
   const state={combos:[
     {id:'r11-b01',a:'Hulk',b:'Captain America',official:true},
     {id:'r11-b09',a:'Hulk',b:'Doctor Strange',official:true},
+    {id:'legacy',a:'Hela',b:'Deadpool D',official:true},
     {id:'custom',a:'Doctor Strange',b:'Hulk',official:false}
   ]};
   let getRecords;
@@ -136,11 +137,10 @@ test('Team-Up links use the Notebook ability owner in both selection directions'
   const script=fs.readFileSync(require.resolve('../rn-v1384-notebook-community-matchups.js'),'utf8');
   vm.runInNewContext(script,{window,state,HEROES:heroes});
   const links = picks=>teamUpPairs(getRecords(),picks,heroes);
-  assert.deepEqual(links(['Hulk']).map(x=>x.abilityTitle),[
-    'SAVAGE SLAM (Hulk)','GAMMA MAELSTROM (Doctor Strange)'
-  ]);
-  assert.equal(links(['Captain America'])[0].abilityTitle,'SAVAGE SLAM (Hulk)');
-  assert.equal(links(['Hulk','Doctor Strange']).find(x=>x.active).abilityTitle,'GAMMA MAELSTROM (Doctor Strange)');
+  assert.deepEqual(links(['Hulk']).map(x=>x.beneficiary),['Hulk','Doctor Strange']);
+  assert.equal(links(['Captain America'])[0].beneficiary,'Hulk');
+  assert.equal(links(['Hulk','Doctor Strange']).find(x=>x.active).beneficiary,'Doctor Strange');
+  assert.equal(links(['Hela'])[0].beneficiary,'Deadpool D');
 });
 
 test('draft lists load independently, retry separately and restore saved feeds',async()=>{
@@ -174,8 +174,8 @@ test('draft lists load independently, retry separately and restore saved feeds',
     controller.render(counter,enemy,'counter_tip');
   }
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
-  const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one',abilityTitle:'TEST SKILL (Namor)'},
-    {a:'Dracula',b:'Spider-Man',id:'two',abilityTitle:'TEST SKILL TWO (Dracula)'}];
+  const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one',beneficiary:'Namor'},
+    {a:'Dracula',b:'Spider-Man',id:'two',beneficiary:'Dracula'}];
   const withPortraits=roster.map(h=>({...h,img:h.name+'.webp'}));
   let controller=factory(withPortraits,jump,String,official);
   render();
@@ -223,21 +223,27 @@ test('draft lists load independently, retry separately and restore saved feeds',
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
   assert.match(synergy.innerHTML,/55.0%/);
   assert.equal(calls.length,3);
-  assert.match(synergy.innerHTML,/Open Namor \+ Spider-Man Team-Up in Notebook/);
-  assert.doesNotMatch(synergy.innerHTML,/Open Dracula|rn-teamup-unrated|without stats|TEST SKILL TWO/);
+  assert.match(synergy.innerHTML,/Open Spider-Man \+ Namor Team-Up in Notebook/);
+  assert.doesNotMatch(synergy.innerHTML,/Dracula|rn-teamup-unrated|without stats/);
   const buttons = [...synergy.innerHTML.matchAll(/<button [^>]*data-stat-action="teamup"[^>]*>([\s\S]*?)<\/button>/g)];
   assert.equal(buttons.length,1);
   const body = buttons[0][1];
-  assert.match(body,/rn-teamup-label">\s*<svg[^>]*>[\s\S]*?<\/svg>OFFICIAL TEAMUP\s*<\/span>\s*<span class="rn-teamup-ability">/);
-  assert.match(body,/rn-teamup-avatar"[^>]*><img src="Spider-Man\.webp"/);
-  assert.doesNotMatch(body,/rn-synergy-team-name|>Spider-Man<|>WITH</);
-  assert.match(body,/rn-teamup-skill">TEST SKILL \(Namor\)<\/span>/);
-  assert.match(synergy.innerHTML,/OFFICIAL TEAMUP WITH Spider-Man - TEST SKILL \(Namor\)/);
+  assert.match(body,/rn-teamup-label">\s*<svg[^>]*>[\s\S]*?<\/svg>OFFICIAL TEAMUP\s*<\/span>\s*<span class="rn-teamup-ability"/);
+  assert.deepEqual([...body.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]),['Spider-Man.webp','Namor.webp']);
+  assert.doesNotMatch(body,/rn-teamup-skill|rn-teamup-recipient|Spider-Man<|\(Namor\)/);
+  assert.match(body,/data-benefit="right"/);
+  assert.match(synergy.innerHTML,/Open Spider-Man \+ Namor Team-Up in Notebook\. Benefits Namor/);
   assert.doesNotMatch(counter.innerHTML,/rn-teamup-jump/);
   synergy.click({statAction:'teamup',pair:'0'});
   assert.equal(opened.id,'one');
   assert.equal(opened.hero,'Namor');
   assert.equal(counter.innerHTML,counterList);
+  ally=['Namor'];
+  render();
+  const reverse=synergy.innerHTML.match(/<button [^>]*data-stat-action="teamup"[^>]*>([\s\S]*?)<\/button>/)[1];
+  assert.deepEqual([...reverse.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]),['Namor.webp','Spider-Man.webp']);
+  assert.match(reverse,/data-benefit="left"/);
+  assert.match(synergy.innerHTML,/Namor ← Spider-Man/);
   ally=['Spider-Man','Namor'];
   render();
   assert.doesNotMatch(synergy.innerHTML+counter.innerHTML,/Selected duos?|How to read|rn-stat-info|rn-active-duos/i);

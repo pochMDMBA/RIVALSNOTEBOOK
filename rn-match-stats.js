@@ -108,7 +108,7 @@
       if (!a || !b || a===b || (!picked.has(a) && !picked.has(b))) continue;
       const active = picked.has(a) && picked.has(b);
       const [hero,ally] = (active ? a<b : picked.has(b)) ? [a,b] : [b,a];
-      links.push({id:String(record.id||''),hero,ally,active,index:links.length,abilityTitle:record.abilityTitle});
+      links.push({id:String(record.id||''),hero,ally,active,index:links.length,beneficiary:resolve(record.beneficiary)});
     }
     return links;
   }
@@ -203,31 +203,48 @@
       </div>`;
     }
 
-    function teamUpButton(link) {
-      const title = esc('Open '+link.hero+' + '+link.ally+' Team-Up in Notebook');
-      const ability = esc(link.abilityTitle || 'View in Notebook');
-      // The portrait identifies the selected ally, even when the skill belongs to the suggestion.
-      const ally = byName.get(link.ally);
-      const initials = link.ally.split(/\s+/).map(word=>word[0]).slice(0,2).join('');
-      const image = ally?.img ? `<img src="${esc(ally.img)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-      return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${link.index}"
-        aria-label="OFFICIAL TEAMUP WITH ${esc(link.ally)} - ${ability}. ${title}" title="${title}">
-        <span class="rn-teamup-label">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
-            <path d="M9 15l6-6M7 12l-1 1a4 4 0 0 0 5.7 5.7l3-3M17 12l1-1a4 4 0 0 0-5.7-5.7l-3 3"/>
-          </svg>OFFICIAL TEAMUP
-        </span>
-        <span class="rn-teamup-ability">
-          <span class="rn-teamup-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>
-          <span class="rn-teamup-skill">${ability}</span>
+    const teamUpBadge = `<span class="rn-teamup-label">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+        <path d="M9 15l6-6M7 12l-1 1a4 4 0 0 0 5.7 5.7l3-3M17 12l1-1a4 4 0 0 0-5.7-5.7l-3 3"/>
+      </svg>OFFICIAL TEAMUP
+    </span>`;
+
+    function teamUpPortrait(name) {
+      const img = byName.get(name)?.img;
+      const initials = name.split(/\s+/).map(word=>word[0]).slice(0,2).join('');
+      const image = img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+      return `<span class="rn-teamup-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>`;
+    }
+
+    function teamUpButton({ally,hero,beneficiary,index}, includeBadge) {
+      // The selected ally stays on the left. Only the arrow changes direction.
+      const direction = beneficiary===ally ? 'left' : beneficiary===hero ? 'right' : 'unknown';
+      const symbol = {left:'←',right:'→',unknown:'+'}[direction];
+      const title = esc(ally+' '+symbol+' '+hero+' · Open in Notebook');
+      const label = esc('Open '+ally+' + '+hero+' Team-Up in Notebook'+(beneficiary?'. Benefits '+beneficiary:''));
+      return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${index}"
+        aria-label="${label}" title="${title}">
+        ${includeBadge?teamUpBadge:''}
+        <span class="rn-teamup-ability" data-benefit="${direction}">
+          ${teamUpPortrait(ally)}
+          <svg class="rn-teamup-arrow" aria-hidden="true" viewBox="0 0 24 16" fill="none" stroke="currentColor"
+            stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+            <path d="${direction==='unknown'?'M6 8h12M12 2v12':'M2 8h19M15 2l6 6-6 6'}"/>
+          </svg>
+          ${teamUpPortrait(hero)}
         </span>
       </button>`;
     }
 
     function withTeamUps(content,links) {
       if (!links.length) return content;
+      // A single badge can open its pair. Shared badges label the list instead.
+      const single = links.length===1;
       return `<div class="rn-teamup-match">${content}
-        <div class="rn-teamup-actions">${links.map(teamUpButton).join('')}</div></div>`;
+        <div class="rn-teamup-actions"><div class="rn-teamup-stack">
+          ${single?'':teamUpBadge}
+          ${links.map(link=>teamUpButton(link,single)).join('')}
+        </div></div></div>`;
     }
 
     function card(row, idx, picks) {
