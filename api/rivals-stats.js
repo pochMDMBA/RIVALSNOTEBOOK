@@ -1,9 +1,9 @@
 'use strict';
 
-// Fixed public files only. Selections, notes and account data stay in the browser.
+// Synergies only. Selections, notes and account data stay in the browser.
 // Source and attribution policy: https://batru.gg/llms.txt
 const origin = 'https://batru.gg/content/marvel-rivals/';
-const feeds = ['tier-list', 'counters', 'synergy'];
+const feeds = ['tier-list', 'synergy'];
 
 async function download(feed) {
   const response = await fetch(origin + 'hero-' + feed + '.json', {
@@ -21,8 +21,8 @@ async function download(feed) {
 const valid = (id, rate, count) => Number.isSafeInteger(id) && id > 0 &&
   Number.isFinite(rate) && rate >= 0 && rate <= 1 && Number.isSafeInteger(count) && count > 0;
 
-function compact([tier, counter, duo]) {
-  const sources = [tier, counter, duo];
+function compact([tier, duo]) {
+  const sources = [tier, duo];
   if (tier.season == null || !sources.every(file => file.season === tier.season)) {
     throw new Error('Mismatched seasons');
   }
@@ -46,7 +46,7 @@ function compact([tier, counter, duo]) {
   }
   return {
     version: 1, generatedAt: Math.min(...sources.map(s => Date.parse(s.generated_at))),
-    heroes, counter_tip: pairs(counter), synergy: pairs(duo)
+    heroes, synergy: pairs(duo)
   };
 }
 
