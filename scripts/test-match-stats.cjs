@@ -143,7 +143,7 @@ test('Team-Up links use the Notebook ability owner in both selection directions'
   assert.equal(links(['Hulk','Doctor Strange']).find(x=>x.active).abilityTitle,'GAMMA MAELSTROM (Doctor Strange)');
 });
 
-test('switching modes is shared, lazy, persistent, and recoverable on feed failures',async()=>{
+test('draft lists load independently, retry separately and restore saved feeds',async()=>{
   const vm = require('node:vm');
   const fs = require('node:fs');
   const code = fs.readFileSync(require.resolve('../rn-match-stats.js'),'utf8');
@@ -151,14 +151,14 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   const localStorage = {getItem:k=>store.get(k), setItem:(k,v)=>store.set(k,v)};
   function element() {
     const events = {};
-    return {setAttribute(){},dataset:{},classList:{toggle(){}}, append(group){this.group=group},
+    return {dataset:{},classList:{contains:()=>false},
       addEventListener(k,f){events[k]=f},querySelectorAll:()=>[],
-      querySelector(){return this},closest(){return this},
+      querySelector:()=>null,closest(){return this},
       click(target){events.click({target:{closest:()=>({dataset:target})}})}};
   }
   const calls=[];
   let ok=false;
-  const context = {localStorage, window:{}, document:{createElement:element},AbortController,
+  const context = {localStorage, window:{},AbortController,
     setTimeout,clearTimeout,fetch:async url=>{
       calls.push(url);
       const ally=url==='/api/rivals-stats?v=3';
@@ -166,24 +166,27 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
     }};
   vm.runInNewContext(code,context);
   const factory = context.window.createRivalsStats;
-  const panels = ['counter_tip','synergy'].map(kind=>({kind,bar:{},mount:element()}));
-  let enemy=[];
+  const counter = element(), synergy = element();
+  let enemy=[], ally=[], opened;
+  const jump = link=>{opened=link};
   function render(){
-    for (const panel of panels)
-      if(!controller.render(panel,panel.kind==='synergy'?['Spider-Man']:enemy)) panel.mount.innerHTML='Notebook';
+    controller.render(synergy,ally,'synergy');
+    controller.render(counter,enemy,'counter_tip');
   }
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one',abilityTitle:'TEST SKILL (Namor)'},
     {a:'Dracula',b:'Spider-Man',id:'two',abilityTitle:'TEST SKILL TWO (Dracula)'}];
   const withPortraits=roster.map(h=>({...h,img:h.name+'.webp'}));
-  let controller=factory(withPortraits,render,String,official);
+  let controller=factory(withPortraits,jump,String,official);
   render();
   assert.deepEqual(calls,[]);
-  const [counter,synergy] = panels.map(p=>p.mount);
-  counter.group.click({rnMode:'stats'});
+  assert.match(synergy.innerHTML,/Select an ally/);
+  ally=['Spider-Man'];
+  render();
   await settle();
   assert.deepEqual(calls,['/api/rivals-stats?v=3']);
   assert.match(counter.innerHTML,/Select an enemy/);
+  const allyList = synergy.innerHTML;
   enemy=['Magneto'];
   render();
   await settle();
@@ -194,10 +197,8 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   assert.match(synergy.innerHTML,/\+3.5 pp/);
   assert.match(synergy.innerHTML,/batru\.gg/);
   assert.doesNotMatch(synergy.innerHTML,/counterwatch\.gg|weighted matches/);
-  for (const panel of panels) {
-    assert.match(panel.mount.group.innerHTML,/>Notebook<\/button>/);
-    assert.doesNotMatch(panel.mount.group.innerHTML,/Notebook mode/);
-  }
+  assert.equal(synergy.innerHTML,allyList);
+  assert.doesNotMatch(synergy.innerHTML+counter.innerHTML,/<select|data-stat-filter/);
   ok=true;
   counter.click({statAction:'retry'});
   await settle();
@@ -209,11 +210,14 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   assert.match(counter.innerHTML,/\+1\.9/);
   assert.match(counter.innerHTML,/−2\.0/);
   assert.doesNotMatch(counter.innerHTML,/Win rate|%|batru\.gg/);
-  for (const p of panels) {
-    assert.equal(p.bar.hidden,true);
-    delete p.stats;
-  }
-  controller=factory(withPortraits,render,String,official);
+  assert.equal(synergy.innerHTML,allyList);
+  const counterList = counter.innerHTML;
+  ally=[];
+  render();
+  assert.equal(counter.innerHTML,counterList);
+  assert.match(synergy.innerHTML,/Select an ally/);
+  ally=['Spider-Man'];
+  controller=factory(withPortraits,jump,String,official);
   render();
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
   assert.match(synergy.innerHTML,/55.0%/);
@@ -232,15 +236,8 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   assert.match(synergy.innerHTML,/OFFICIAL TEAMUP WITH Spider-Man - TEST SKILL TWO \(Dracula\)/);
   assert.doesNotMatch(synergy.innerHTML,/→/);
   assert.doesNotMatch(counter.innerHTML,/rn-teamup-jump/);
-  panels[1].view='community';
   synergy.click({statAction:'teamup',pair:'1'});
-  assert.equal(panels[1].view,'mine');
-  assert.equal(panels[1].teamUpFocus.id,'two');
-  assert.equal(panels[1].teamUpFocus.hero,'Dracula');
-  assert.equal(store.get('rnRecommendationMode'),'notebook');
-  synergy.click({statAction:'dismiss-teamup'});
-  assert.equal(panels[1].teamUpFocus,null);
-  synergy.group.click({rnMode:'stats'});
-  synergy.group.click({rnMode:'notebook'});
-  for (const p of panels) assert.equal(p.mount.innerHTML,'Notebook');
+  assert.equal(opened.id,'two');
+  assert.equal(opened.hero,'Dracula');
+  assert.equal(counter.innerHTML,counterList);
 });

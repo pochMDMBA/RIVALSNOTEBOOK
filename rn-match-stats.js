@@ -1,8 +1,7 @@
-/* RIVALSNOTEBOOK By Stats. Only the selected enemy's public hero slug is
+/* RIVALSNOTEBOOK Draft Builder. Only the selected enemy's public hero slug is
    requested for counter ratings. All lineup calculations stay in the browser. */
 (() => {
   'use strict';
-  const modeKey = 'rnRecommendationMode';
   const hour = 3600000;
   const prior = 400;
   const aliases = new Map([
@@ -126,8 +125,8 @@
     return;
   }
 
-  window.createRivalsStats = function createRivalsStats(roster, redraw, esc, officialRecords = () => []) {
-    let on = false;
+  window.createRivalsStats = function createRivalsStats(roster, openTeamUp, esc, officialRecords = () => []) {
+    const panels = new Map();
     const feeds = new Map();
     const byName = new Map(roster.map(h=>[h.name,h]));
     const sizes = new Intl.NumberFormat('en-US');
@@ -137,10 +136,8 @@
       return (n > 0 ? '+' : n < 0 ? '−' : '') + (Math.abs(n)/10).toFixed(1) + ' pp';
     };
     const tone = x => Math.abs(x) < 0.0005 ? 'even' : x > 0 ? 'up' : 'down';
-    const roles = ['All','Vanguard','Duelist','Strategist'];
     const portrait = h => `<img class="rn-stat-face" src="${esc(h.img)}" alt="" loading="lazy">`;
     const source = '<a href="https://batru.gg" target="_blank" rel="noopener noreferrer">batru.gg ↗</a>';
-    try { on = localStorage.getItem(modeKey) === 'stats'; } catch {}
 
     function feedFor(enemy) {
       const id = enemy ? 'rnCounterRatings:v1:'+heroSlug(enemy) : 'rnSynergyStats:batru:v1';
@@ -177,72 +174,32 @@
       } finally {
         clearTimeout(cleanup);
         entry.loading = false;
-        if (on) redraw();
+        // A late response must never touch the other list or a Notebook page.
+        for (const panel of panels.values()) {
+          if (panel.entries.includes(entry) && !panel.page.classList.contains('hidden')) draw(panel);
+        }
       }
     }
 
-    function changeMode(next) {
-      on = next;
-      try { localStorage.setItem(modeKey,on ? 'stats' : 'notebook'); } catch {}
-      if (on) for (const entry of feeds.values()) entry.failed = false;
-      redraw();
-    }
-
-    function setup(panel) {
-      const page = panel.mount.closest('main');
-      const head = page.querySelector('.picker .panel-top');
-      const group = document.createElement('div');
-      group.className = 'rn-mode';
-      group.setAttribute('role','group');
-      group.setAttribute('aria-label','Recommendation mode');
-      group.innerHTML = '<button type="button" data-rn-mode="notebook" title="Your notes and community inputs">Notebook</button>' +
-        '<button type="button" data-rn-mode="stats" title="Matchup ratings for enemies and win rates for allies">By Stats</button>';
-      head.append(group);
-      const prefs = panel.stats = {role:'All',sort:'edge',group,page};
-      group.addEventListener('click',event => {
-        const button = event.target.closest('[data-rn-mode]');
-        if (!button || on === (button.dataset.rnMode === 'stats')) return;
-        changeMode(button.dataset.rnMode === 'stats');
-      });
-      panel.mount.addEventListener('click',event => {
+    function setup(mount,kind) {
+      const panel = {mount,kind,page:mount.closest('main'),sort:'edge'};
+      panels.set(kind,panel);
+      mount.addEventListener('click',event => {
         const target = event.target.closest('[data-stat-action]');
         if (!target) return;
-        if (target.dataset.statAction === 'teamup' && on && panel.kind==='synergy') {
-          const link = prefs.teamUps[Number(target.dataset.pair)];
-          if (!link) return;
-          panel.view = 'mine';
-          panel.teamUpFocus = {...link,lineup:prefs.lineup,pending:true};
-          changeMode(false);
-          return;
-        }
-        if (target.dataset.statAction === 'dismiss-teamup') {
-          panel.teamUpFocus = null;
-          redraw();
-          return;
-        }
-        if (target.dataset.statAction === 'retry') {
-          for (const entry of prefs.entries) if (entry.failed) load(entry);
-          redraw();
+        if (target.dataset.statAction === 'teamup') {
+          const link = panel.teamUps[Number(target.dataset.pair)];
+          if (link) openTeamUp(link);
+        } else if (target.dataset.statAction === 'retry') {
+          for (const entry of panel.entries) if (entry.failed) load(entry);
+          draw(panel);
+        } else if (target.dataset.statAction === 'sort') {
+          panel.sort = target.dataset.sort;
+          draw(panel);
+          mount.querySelector('[data-sort="'+panel.sort+'"]')?.focus({preventScroll:true});
         }
       });
-      panel.mount.addEventListener('change',event => {
-        const field = event.target.dataset.statFilter;
-        if (field !== 'role' && field !== 'sort') return;
-        prefs[field] = event.target.value;
-        redraw();
-        panel.mount.querySelector('[data-stat-filter="'+field+'"]')?.focus({preventScroll:true});
-      });
-    }
-
-    function controls(prefs,synergy=true) {
-      return `<div class="rn-stat-controls">
-        <label>Role <select data-stat-filter="role">${roles.map(r =>
-          '<option'+(prefs.role === r ? ' selected' : '')+'>'+r+'</option>').join('')}</select></label>
-        ${synergy ? `<label>Sort by <select data-stat-filter="sort">
-          <option value="edge" ${prefs.sort==='edge'?'selected':''}>Advantage</option>
-          <option value="rate" ${prefs.sort==='rate'?'selected':''}>Win rate</option>
-        </select></label>` : ''}
-      </div>`;
+      return panel;
     }
 
     function pairLine(row) {
@@ -306,31 +263,36 @@
       </details>`;
     }
     function synergyMarkup(panel, picks) {
-      const [{model,failed,loading}] = panel.stats.entries;
+      const [{model,failed,loading}] = panel.entries;
       const date = model && new Date(model.generatedAt).toLocaleDateString('en-US',{
         month:'short',day:'numeric',year:'numeric',timeZone:'UTC'
       });
       const stamp = date ? ' · '+date+' UTC' : '';
-      const credit = `<div class="rn-stat-source">Match data from ${source}${stamp}</div>`;
+      const uncovered = model ? roster.filter(h=>!model.table.has(h.name)).map(h=>h.name) : [];
+      const info = `<details class="rn-stat-info"><summary>How to read synergy stats</summary>
+        ${model?'<p>Data for '+model.table.size+' of '+roster.length+' heroes.</p>':''}
+        <p>Win rate is the share of games won with the selected hero. Expand a row for pair counts and expected rates.</p>
+        <p>Advantage is the difference from expected in percentage points (pp). We multiply both heroes’ win odds to get the expected odds, then convert to a rate. We scale the difference by matches ÷ (matches + ${prior}) to temper small samples.</p>
+        <p>These are match results. Swaps and team choices can affect them. They do not predict individual duels or a full team’s chance to win.</p>
+        ${uncovered.length?'<p>Missing from this feed: '+esc(uncovered.join(', '))+'.</p>':''}
+        <a href="https://batru.gg/marvel-rivals/methodology" target="_blank" rel="noopener noreferrer">Source methodology ↗</a></details>`;
+      const credit = `<div class="rn-stat-source">Synergies · ${source}${stamp}</div>`;
       let html = '';
       if (failed) html += `<div role="status" class="rn-stat-alert">${model ?
-        'Showing saved stats. The latest update failed.' : 'Could not load match data. Notebook is still available.'}
+        'Showing saved stats. The latest update failed.' : 'Could not load synergy data.'}
         <button class="btn" type="button" data-stat-action="retry">Retry</button></div>`;
       if (loading) html += '<p class="rn-stat-note" role="status">'+(model?'Updating':'Loading')+' match data…</p>';
-      if (!picks.length) return '<div class="rn-stats">'+credit+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See which heroes win more often than expected with your selections.</div></div>';
-      const links = panel.stats.teamUps;
-      if (!model) return '<div class="rn-stats">' + credit + html + unrankedTeamUps(links,loading) + '</div>';
+      if (!picks.length) return '<div class="rn-stats">'+credit+info+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
+      const links = panel.teamUps;
+      if (!model) return '<div class="rn-stats">' + credit + info + html + unrankedTeamUps(links,loading) + '</div>';
       const table = model.table;
-      const uncovered = roster.filter(h=>!table.has(h.name)).map(h=>h.name);
-      const {role,sort} = panel.stats;
+      const {sort} = panel;
       const {rows,active} = rank(table,picks,roster,sort);
-      const filtered = rows.filter(r=>role==='All'||r.hero.role===role);
       const unavailable = picks.filter(name => !table.has(name));
       if (unavailable.length) html += `<div class="rn-stat-alert">No stats for ${esc(unavailable.join(', '))}. Excluded from averages.</div>`;
       const unrated = links.filter(link => link.active
         ? !active.some(p=>p.hero.name===link.hero && p.target.name===link.ally)
-        : !rows.some(r=>r.hero.name===link.hero) &&
-          (!rows.length || role==='All' || roster.some(h=>h.name===link.hero && h.role===role)));
+        : !rows.some(r=>r.hero.name===link.hero));
       if (active.length) {
         html += `<details class="rn-active-duos" open><summary>Selected duos (${active.length})</summary>${
           active.map(p=>withTeamUps(`<div class="rn-pair-line"><div>${portrait(p.hero)}${portrait(p.target)}
@@ -340,24 +302,18 @@
             links.filter(link=>link.active && link.hero===p.hero.name && link.ally===p.target.name))).join('')
         }</details>`;
       }
-      if (rows.length) html += controls(panel.stats);
       html += unrankedTeamUps(unrated);
       if (rows.length) {
-        html += `<div class="rn-stat-labels"><span>Teammates · ${filtered.length}</span>
-          <span>${picks.length>1?'Avg. WR':'Win rate'}</span><span>Advantage</span></div>`;
+        const heading = (key,label) => `<button type="button" data-stat-action="sort" data-sort="${key}"
+          aria-label="Sort by ${label}" aria-pressed="${sort===key}">${label}</button>`;
+        html += `<div class="rn-stat-labels"><span>Teammates · ${rows.length}</span>
+          ${heading('rate',picks.length>1?'Avg. WR':'Win rate')}${heading('edge','Advantage')}</div>`;
         if (picks.length>1) html += '<div class="rn-stat-note">Average of available pairs, ranked by coverage first. Each pair counts equally.</div>';
-        html += filtered.map((r,i)=>withTeamUps(card(r,i,picks),
-          links.filter(link=>!link.active && link.hero===r.hero.name))).join('') ||
-          '<div class="rn-stat-empty">No matching heroes. Try a different role.</div>';
+        html += rows.map((r,i)=>withTeamUps(card(r,i,picks),
+          links.filter(link=>!link.active && link.hero===r.hero.name))).join('');
       } else if (!unavailable.length && !active.length) {
         html += '<div class="rn-stat-empty">No published pairs for this selection.</div>';
       }
-      const info = `<details class="rn-stat-info"><summary>How to read the stats · ${table.size} of ${roster.length} heroes</summary>
-        <p>Win rate is the share of games won with the selected hero. Expand a row for pair counts and expected rates.</p>
-        <p>Advantage is the difference from expected in percentage points (pp). We multiply both heroes’ win odds to get the expected odds, then convert to a rate. We scale the difference by matches ÷ (matches + ${prior}) to temper small samples.</p>
-        <p>These are match results. Swaps and team choices can affect them. They do not predict individual duels or a full team’s chance to win.</p>
-        ${uncovered.length?'<p>Missing from this feed: '+esc(uncovered.join(', '))+'.</p>':''}
-        <a href="https://batru.gg/marvel-rivals/methodology" target="_blank" rel="noopener noreferrer">Source methodology ↗</a></details>`;
       return '<div class="rn-stats">' + credit + info + html + '</div>';
     }
 
@@ -390,16 +346,16 @@
     }
 
     function counterMarkup(panel,picks) {
-      const {entries,role} = panel.stats;
+      const {entries} = panel;
       const dates = [...new Set(entries.map(e=>e.model?.updated).filter(Boolean))];
       const url = picks.length===1 ? counterBase+heroSlug(picks[0]) : counterBase.slice(0,-1);
-      let html = `<div class="rn-stat-source">Duel and teamfight ratings from ${external(url,'Counterwatch')}${dates.length?' · '+esc(dates.join(' / ')):''}</div>
+      let html = `<div class="rn-stat-source">Counters · ${external(url,'Counterwatch')}${dates.length?' · '+esc(dates.join(' / ')):''}</div>
         <details class="rn-stat-info"><summary>How to read counter ratings</summary>
           <p>Positive favors your pick. Negative favors the enemy. Zero is even. The score measures matchup strength in duels and teamfights. It isn’t a win percentage.</p>
           <p>The player count shows how many people contributed to each rating. Expand a hero to see who counters whom.</p>
           ${external('https://www.counterwatch.gg/methodology','Source methodology')}</details>`;
       if (!picks.length) return html+`<div class="rn-stat-empty"><strong>Select an enemy to begin.</strong>
-        <span>See which heroes counter them and which picks are at a disadvantage.</span></div>`;
+        <span>See who counters the enemy team.</span></div>`;
       const failed = picks.filter((_,i)=>entries[i].failed);
       const loading = entries.some(e=>e.loading);
       if (failed.length) html += `<div role="status" class="rn-stat-alert">Could not refresh ratings for ${esc(failed.join(', '))}.
@@ -408,8 +364,7 @@
       if (loading) html += '<p class="rn-stat-note" role="status">Loading counter ratings…</p>';
       if (!entries.some(e=>e.model) || entries.some(e=>e.loading && !e.model)) return html;
       const multi = picks.length>1;
-      const rows = rankCounters(entries.map(e=>e.model),roster).filter(r=>role==='All'||r.hero.role===role);
-      html += controls(panel.stats,false);
+      const rows = rankCounters(entries.map(e=>e.model),roster);
       if (multi) html += '<div class="rn-stat-note">Each enemy counts equally. Incomplete matchups appear last. Expand a hero for individual ratings.</div>';
       if (!rows.length) return html+'<div class="rn-stat-empty">No rated heroes for this selection.</div>';
       let previous = '';
@@ -426,37 +381,46 @@
       return html;
     }
 
-    function render(panel,picks) {
-      if (!panel.stats) setup(panel);
-      const prefs = panel.stats;
-      prefs.page.classList.toggle('rn-by-stats',on);
-      prefs.group.querySelectorAll('button').forEach(button=>{
-        button.setAttribute('aria-pressed',String((button.dataset.rnMode === 'stats') === on));
-      });
-      panel.bar.hidden = on;
-      const synergy = panel.kind === 'synergy';
-      picks = [...new Set(picks)];
-      prefs.lineup = JSON.stringify(picks);
-      prefs.teamUps = on && synergy && picks.length ? teamUpPairs(officialRecords(),picks,roster) : [];
-      if (on || panel.view!=='mine' || panel.teamUpFocus?.lineup!==prefs.lineup) panel.teamUpFocus = null;
-      if (!on) {
-        prefs.last = null;
-        return false;
+    function draw(panel) {
+      const {mount,kind,picks,entries,sort,teamUps} = panel;
+      const lineup = JSON.stringify(picks);
+      const signature = JSON.stringify([lineup,sort,teamUps,
+        entries.map(e=>[e.time,e.loading,e.failed,!!e.model])]);
+      if (panel.last===signature) return;
+      const open = new Set(Array.from(mount.querySelectorAll('details[open]'),el=>el.dataset.statHero||el.className));
+      const duos = mount.querySelector('.rn-active-duos')?.open;
+      mount.innerHTML = kind==='synergy' ? synergyMarkup(panel,picks) :
+        '<div class="rn-stats">'+counterMarkup(panel,picks)+'</div>';
+      if (panel.lineup===lineup) {
+        for (const el of mount.querySelectorAll('details')) {
+          if (open.has(el.dataset.statHero||el.className)) el.open = true;
+          if (duos===false && el.classList.contains('rn-active-duos')) el.open = false;
+        }
+      } else mount.scrollTop=0;
+      panel.lineup = lineup;
+      panel.last = signature;
+    }
+
+    function render(mount,names,kind) {
+      const panel = panels.get(kind) || setup(mount,kind);
+      const picks = panel.picks = [...new Set(names)];
+      const synergy = kind==='synergy';
+      if (synergy) {
+        panel.teamUps = picks.length ? teamUpPairs(officialRecords(),picks,roster) : [];
+        const partners = new Set(panel.teamUps.flatMap(link=>link.active?[link.hero,link.ally]:[link.hero]));
+        for (const card of panel.page.querySelectorAll('.hero-card[data-hero]')) {
+          const partner = panel.page.dataset.side==='ally' && partners.has(card.dataset.hero);
+          card.classList.toggle('rn-teamup-partner',partner);
+          if (partner) card.setAttribute('aria-description','Official Team-Up available');
+        }
       }
-      const entries = prefs.entries = synergy ? [feedFor(null)] : picks.map(feedFor);
-      for (const entry of entries) {
+      panel.entries = synergy ? [feedFor(null)] : picks.map(feedFor);
+      for (const entry of panel.entries) {
         const age = Date.now()-entry.time;
         if (age >= 7*24*hour) entry.model = null;
         if (picks.length && !entry.loading && !entry.failed && (!entry.model || age >= 4*hour)) load(entry);
       }
-      const signature = JSON.stringify([picks,prefs.role,prefs.sort,prefs.teamUps,
-        entries.map(e=>[e.time,e.loading,e.failed,!!e.model])]);
-      if (prefs.last !== signature || !panel.mount.querySelector('.rn-stats')) {
-        panel.mount.innerHTML = synergy ? synergyMarkup(panel,picks) :
-          '<div class="rn-stats">'+counterMarkup(panel,picks)+'</div>';
-        prefs.last = signature;
-      }
-      return true;
+      draw(panel);
     }
     return {render};
   };

@@ -227,11 +227,46 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
  </div>
 </header>
 <nav class="page-nav" aria-label="Main sections">
- <button class="page-tab" data-page="synergiesPage">SYNERGIES <span id="synergyTabCount">0</span></button>
- <button class="page-tab active" data-page="counterPage">COUNTERPICKER</button>
+ <button class="page-tab" data-page="draftPage">DRAFT BUILDER</button>
+ <button class="page-tab active" data-page="notebookPage">NOTEBOOK</button>
  <button class="page-tab" data-page="groupsPage">GROUPS <span id="groupTabCount">0</span></button>
  <button class="page-tab" data-page="playbookPage">PLAYBOOK</button>
 </nav>
+<nav id="notebookSections" aria-label="Notebook sections">
+ <button class="page-tab active" data-page="synergiesPage">SYNERGIES <span id="synergyTabCount">0</span></button>
+ <button class="page-tab" data-page="counterPage">COUNTERPICKER</button>
+</nav>
+<main id="draftPage" class="hidden" aria-label="Draft Builder">
+ <section class="panel picker">
+  <div class="panel-top"><div class="panel-title">Hero roster</div><span class="panel-sub">Click to add or drag to either team</span></div>
+  <div class="draft-sides" role="group" aria-label="Add heroes to">
+   <button type="button" data-draft-side="ally" aria-pressed="true">Allied team <span>0 / 6</span></button>
+   <button type="button" data-draft-side="enemy" aria-pressed="false">Enemy team <span>0 / 6</span></button>
+  </div>
+  <form class="search-wrap" role="search" aria-label="Search draft heroes" autocomplete="off">
+   <span class="glass" aria-hidden="true">⌕</span>
+   <input class="search" id="draftHeroSearch" name="draft-hero-search" type="search" placeholder="Search hero…" aria-label="Search draft heroes"
+     autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+  </form>
+  <div class="roster-scroll"><div id="draftRosterGrid"></div></div>
+ </section>
+ <section class="panel results draft-team" data-team="ally" aria-label="Synergies">
+  <div class="team-head">
+   <h2>Synergies</h2>
+   <button type="button" class="text-button" data-draft-clear="ally" aria-label="Clear allies">× CLEAR</button>
+  </div>
+  <div class="lineup" id="draftAllies" data-drop-side="ally" aria-label="Draft allied team"></div>
+  <div class="result-scroll" id="draftSynergies"></div>
+ </section>
+ <section class="panel results draft-team" data-team="enemy" aria-label="Counterpicker">
+  <div class="team-head">
+   <h2>Counterpicker</h2>
+   <button type="button" class="text-button" data-draft-clear="enemy" aria-label="Clear enemies">× CLEAR</button>
+  </div>
+  <div class="lineup" id="draftEnemies" data-drop-side="enemy" aria-label="Draft enemy team"></div>
+  <div class="result-scroll" id="draftCounters"></div>
+ </section>
+</main>
 <main id="counterPage" class="workspace">
  <section class="panel picker">
   <div class="panel-top"><div><div class="panel-title">Hero roster</div><div class="panel-sub">Click a hero to add it, or drag it into a lineup</div></div><span class="roster-count" id="rosterCount">55 HEROES</span></div>
@@ -866,7 +901,7 @@ function switchPage(page=state.activePage){state.activePage=page;['counterPage',
 function render(){renderRoster();renderTeams();renderCounterResults();renderComboResults();renderGroupManager();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.target===state.target));switchPage(state.activePage);}
 function addHero(name,side){if(!hero(name))return;const other=side==='enemy'?'ally':'enemy';if(state[side].includes(name)){toast(`${name} already selected`);return}if(state[side].length>=6){toast(`${side==='enemy'?'Enemy':'Allied'} team is full`);return}state[other]=state[other].filter(x=>x!==name);state[side].push(name);state.showAllCounters=false;render();}
 function removeHero(name,side){state[side]=state[side].filter(x=>x!==name);render()}
-function resetTeams(){state.enemy=[];state.ally=[];state.target='enemy';state.showAllCombos=false;state.showAllCounters=false;$('heroSearch').value='';render();toast('Team lineups reset')}
+function resetTeams(){state.enemy=[];state.ally=[];state.target='enemy';state.showAllCombos=false;state.showAllCounters=false;$('heroSearch').value='';$('draftHeroSearch').value='';render();toast('Team lineups reset')}
 function populateHeroSelect(id,selected=''){const el=$(id);el.innerHTML='<option value="">Select hero…</option>'+HEROES.map(h=>`<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)} · ${escapeHtml(h.role==='Strategist'?'Strategist':h.role)}</option>`).join('');if(selected)el.value=selected}
 function openModal(id){$(id).classList.add('open')}
 function closeModal(id){$(id).classList.remove('open')}
@@ -1072,7 +1107,7 @@ let dragged=null;
 document.addEventListener('dragstart',e=>{const card=e.target.closest('[data-hero]');if(!card)return;dragged={name:card.dataset.hero,source:card.dataset.sourceSide||null,sourceGroup:card.dataset.sourceGroup||null};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',card.dataset.hero);card.classList.add('dragging')});
 document.addEventListener('dragend',e=>{const card=e.target.closest('[data-hero]');if(card)card.classList.remove('dragging');document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over'));dragged=null});
 function dragName(e){return dragged?.name||e.dataTransfer.getData('text/plain')||''}
-['enemyLineup','allyLineup'].forEach(id=>{const zone=$(id);zone.addEventListener('dragover',e=>{if(!dragName(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';zone.classList.add('drag-over')});zone.addEventListener('dragleave',e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('drag-over')});zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');const name=dragName(e);if(!name)return;addHero(name,zone.dataset.dropSide);state.suppressClickUntil=Date.now()+350})});
+['enemyLineup','allyLineup','draftAllies','draftEnemies'].forEach(id=>{const zone=$(id);zone.addEventListener('dragover',e=>{if(!dragName(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';zone.classList.add('drag-over')});zone.addEventListener('dragleave',e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('drag-over')});zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag-over');const name=dragName(e);if(!name)return;addHero(name,zone.dataset.dropSide);state.suppressClickUntil=Date.now()+350})});
 $('groupManagerList').addEventListener('dragover',e=>{const target=e.target.closest('[data-drop-group]');if(!target||!dragName(e))return;e.preventDefault();e.dataTransfer.dropEffect='move';target.classList.add('drag-over')});
 $('groupManagerList').addEventListener('dragleave',e=>{const target=e.target.closest('[data-drop-group]');if(target&&!target.contains(e.relatedTarget))target.classList.remove('drag-over')});
 $('groupManagerList').addEventListener('drop',e=>{const target=e.target.closest('[data-drop-group]');if(!target)return;e.preventDefault();target.classList.remove('drag-over');const name=dragName(e);if(name)applyHeroToGroup(name,target.dataset.dropGroup,dragged?.sourceGroup||null)});
@@ -1654,26 +1689,88 @@ bindPlaybook();render();renderPlaybook();
   const oldUpdateMode = updateRecommendationMode;
   updateRecommendationMode = function(){ /* no mixed-mode recommendations on Counterpicks */ };
 
-  // Replace page-nav handlers from the previous build, which had overlapping tab listeners.
-  const nav = document.querySelector('.page-nav');
-  if(nav){
-    [...nav.querySelectorAll('.page-tab')].forEach(old=>{
-      const fresh=old.cloneNode(true); old.replaceWith(fresh);
-      fresh.addEventListener('click',()=>{
-        const page=fresh.dataset.page;
-        state.target='enemy';
-        switchPage(page);
-        if(page==='synergiesPage'){renderSynergyRoster();renderComboResults();}
-        if(page==='groupsPage') renderGroupManager();
-        if(page==='playbookPage') renderPlaybook();
-      });
+  // Draft Builder uses the same lineups, search and drag handlers as Notebook.
+  const draft = $('draftPage');
+  let draftSide = 'ally';
+  function renderDraftRoster(){
+    const grid = $('draftRosterGrid');
+    grid.innerHTML = rosterMarkup(heroQuery($('draftHeroSearch')),draftSide);
+    const opposite = draftSide === 'ally' ? 'enemy' : 'ally';
+    for (const card of grid.querySelectorAll('[data-hero]')) {
+      const name = card.dataset.hero;
+      if (state[opposite].includes(name)) {
+        card.dataset.opposite = opposite;
+        card.setAttribute('aria-label','Move '+name+' to '+(draftSide==='ally'?'allied':'enemy')+' team');
+      }
+    }
+    if (state.activePage==='draftPage') window.renderDraft?.();
+  }
+  function renderDraftPicker(){
+    draft.dataset.side = draftSide;
+    for (const button of draft.querySelectorAll('[data-draft-side]')) {
+      const side = button.dataset.draftSide;
+      button.setAttribute('aria-pressed',String(side===draftSide));
+      button.querySelector('span').textContent = state[side].length+' / 6';
+    }
+    for (const zone of draft.querySelectorAll('[data-drop-side]')) {
+      const side = zone.dataset.dropSide;
+      zone.innerHTML = Array.from({length:6},(_,i)=>slotHtml(state[side][i],side,i,true)).join('');
+    }
+    renderDraftRoster();
+  }
+  bindHeroSearch($('draftHeroSearch'),renderDraftRoster);
+  draft.addEventListener('click',event=>{
+    const button = event.target.closest('button');
+    if (!button || Date.now()<state.suppressClickUntil) return;
+    const {draftSide:side,draftClear,hero:name,remove,side:removeSide} = button.dataset;
+    if (side) {
+      draftSide = side;
+      renderDraftPicker();
+    } else if (draftClear) {
+      state[draftClear] = [];
+      render();
+    } else if (remove) {
+      removeHero(remove,removeSide);
+    } else if (name) {
+      if (state[draftSide].includes(name)) removeHero(name,draftSide);
+      else addHero(name,draftSide);
+    }
+  });
+
+  // Keep the last Notebook section when visiting the draft, groups or playbook.
+  const sections = $('notebookSections');
+  let notebookPage = 'synergiesPage';
+  try {
+    if (localStorage.getItem('rnRecommendationMode')==='stats') state.activePage='draftPage';
+  } catch {}
+  for (const old of document.querySelectorAll('.page-tab')) {
+    const fresh=old.cloneNode(true); old.replaceWith(fresh);
+    fresh.addEventListener('click',()=>{
+      state.target='enemy';
+      switchPage(fresh.dataset.page==='notebookPage' ? notebookPage : fresh.dataset.page);
+      if (fresh.dataset.page==='groupsPage') renderGroupManager();
     });
   }
   switchPage = function(page=state.activePage){
+    const notebook = page==='synergiesPage' || page==='counterPage';
+    if (notebook) {
+      notebookPage = page;
+      const header = $(page).querySelector('.picker .panel-top');
+      if (sections.parentElement!==header) header.append(sections);
+    }
+    if (state.activePage!==page && (notebook || page==='draftPage')) {
+      try { localStorage.setItem('rnRecommendationMode',notebook?'notebook':'stats'); } catch {}
+    }
     state.activePage=page;
+    sections.hidden=!notebook;
     document.body.classList.toggle('synergy-mode',page==='synergiesPage');
-    ['counterPage','synergiesPage','groupsPage','playbookPage'].forEach(id=>$(id)?.classList.toggle('hidden',id!==page));
-    document.querySelectorAll('.page-tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+    ['counterPage','synergiesPage','draftPage','groupsPage','playbookPage'].forEach(id=>$(id)?.classList.toggle('hidden',id!==page));
+    document.querySelectorAll('.page-tab').forEach(b=>{
+      const active = b.dataset.page===page || (notebook && b.dataset.page==='notebookPage');
+      b.classList.toggle('active',active);
+      b.setAttribute('aria-pressed',String(active));
+    });
+    if(page==='draftPage') renderDraftPicker();
     if(page==='synergiesPage'){renderSynergyRoster();renderComboResults();}
     if(page==='playbookPage') renderPlaybook();
   };
@@ -6233,13 +6330,6 @@ body.playbook-mode .rn-map-grid-preview:after{content:'';position:absolute;top:5
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-  // Move the existing Synergies tab ahead of Counterpicker without changing Counterpicker's landing-page default.
-  const nav=document.querySelector('.page-nav');
-  const synergyTab=nav?.querySelector('[data-page="synergiesPage"]');
-  const counterTab=nav?.querySelector('[data-page="counterPage"]');
-  if(nav&&synergyTab&&counterTab)nav.insertBefore(synergyTab,counterTab);
-  if(counterTab)counterTab.textContent='COUNTERPICKER';
-
   // Keep the group rule sections in the same requested visual order after any page rebuild.
   const rulesPanel=$('groupsPage')?.querySelector('.group-rules-panel');
   const synergyHeading=rulesPanel?.querySelector('.synergy-rules-heading');
@@ -9273,9 +9363,9 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<link rel="stylesheet" href="./rn-match-stats.css?v=1455">
-<script src="./rn-match-stats.js?v=1455"></script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1454"></script>
+<link rel="stylesheet" href="./rn-match-stats.css?v=1456">
+<script src="./rn-match-stats.js?v=1456"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1456"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>
