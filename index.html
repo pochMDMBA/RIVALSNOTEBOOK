@@ -902,7 +902,15 @@ function renderComboResults(){
 
 function switchPage(page=state.activePage){state.activePage=page;['counterPage','synergiesPage','groupsPage','playbookPage'].forEach(id=>$(id).classList.toggle('hidden',id!==page));document.querySelectorAll('.page-tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='playbookPage')renderPlaybook();}
 function render(){renderRoster();renderTeams();renderCounterResults();renderComboResults();renderGroupManager();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.target===state.target));switchPage(state.activePage);}
-function addHero(name,side){if(!hero(name))return;const other=side==='enemy'?'ally':'enemy';if(state[side].includes(name)){toast(`${name} already selected`);return}if(state[side].length>=6){toast(`${side==='enemy'?'Enemy':'Allied'} team is full`);return}state[other]=state[other].filter(x=>x!==name);state[side].push(name);state.showAllCounters=false;render();}
+function addHero(name,side){
+  if(!hero(name))return;
+  // A hero can appear once per team, including in mirror matches.
+  if(state[side].includes(name)){toast(`${name} already selected`);return}
+  if(state[side].length>=6){toast(`${side==='enemy'?'Enemy':'Allied'} team is full`);return}
+  state[side].push(name);
+  state.showAllCounters=false;
+  render();
+}
 function removeHero(name,side){state[side]=state[side].filter(x=>x!==name);render()}
 function resetTeams(){state.enemy=[];state.ally=[];state.target='enemy';state.showAllCombos=false;state.showAllCounters=false;$('heroSearch').value='';$('draftHeroSearch').value='';render();toast('Team lineups reset')}
 function populateHeroSelect(id,selected=''){const el=$(id);el.innerHTML='<option value="">Select hero…</option>'+HEROES.map(h=>`<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)} · ${escapeHtml(h.role==='Strategist'?'Strategist':h.role)}</option>`).join('');if(selected)el.value=selected}
@@ -1546,17 +1554,17 @@ bindPlaybook();render();renderPlaybook();
   // A team button temporarily expands its native hit area across the whole card.
   let draftSide = 'split';
   function draftHeroCard({name,ult},content){
-    const picked = state.ally.includes(name) ? 'ally' : state.enemy.includes(name) ? 'enemy' : '';
+    const picked = ['ally','enemy'].filter(side=>state[side].includes(name));
     const label = escapeHtml(name);
     function half(side,team){
       if (draftSide!=='split' && draftSide!==side) return '';
-      const selected = picked===side;
-      const action = selected ? 'Remove '+label+' from ' : (picked ? 'Move ' : 'Add ')+label+' to ';
+      const selected = picked.includes(side);
+      const action = selected ? 'Remove '+label+' from ' : 'Add '+label+' to ';
       return `<button type="button" class="draft-half" data-pick="${side}" aria-pressed="${selected}"
         aria-label="${action}${team}" title="${action}${team}${ult?' · '+escapeHtml(ult):''}"></button>`;
     }
-    return `<div class="hero-card${picked?' selected':''}" role="group" aria-label="${label}"
-      draggable="true" data-hero="${label}" data-picked="${picked}">${content}
+    return `<div class="hero-card${picked.length?' selected':''}" role="group" aria-label="${label}"
+      draggable="true" data-hero="${label}" data-picked="${picked.join(' ')}">${content}
       ${half('ally','allied team')}${half('enemy','enemy team')}</div>`;
   }
 
@@ -9385,8 +9393,8 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<link rel="stylesheet" href="./rn-match-stats.css?v=1457">
-<script src="./rn-match-stats.js?v=1457"></script>
+<link rel="stylesheet" href="./rn-match-stats.css?v=1458">
+<script src="./rn-match-stats.js?v=1458"></script>
 <script src="./rn-v1384-notebook-community-matchups.js?v=1456"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>

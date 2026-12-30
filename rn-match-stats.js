@@ -212,22 +212,16 @@
 
     function teamUpButton(link) {
       const title = esc('Open '+link.hero+' + '+link.ally+' Team-Up in Notebook');
-      const ability = esc(link.abilityTitle || (link.hero+' + '+link.ally));
+      const ability = esc(link.abilityTitle || 'View in Notebook');
       // The portrait identifies the selected ally, even when the skill belongs to the suggestion.
       const ally = byName.get(link.ally);
       const initials = link.ally.split(/\s+/).map(word=>word[0]).slice(0,2).join('');
       const image = ally?.img ? `<img src="${esc(ally.img)}" alt="" loading="lazy" onerror="this.remove()">` : '';
       return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${link.index}"
         aria-label="OFFICIAL TEAMUP WITH ${esc(link.ally)} - ${ability}. ${title}" title="${title}">
-        <span class="combo-official rn-post-rating-official">OFFICIAL TEAMUP</span>
-        <span class="rn-teamup-ally">
-          <span class="reason-vs rn-synergy-with-label">WITH</span>
-          <span class="rn-post-pair-avatar rn-synergy-team-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>
-          <span class="rn-synergy-team-name">${esc(link.ally)}</span>
-        </span>
-        <span class="rn-teamup-skill"><span aria-hidden="true">-</span>
-          <span class="rn-official-teamup-name">${ability}</span>
-        </span>
+        <span class="rn-teamup-label">OFFICIAL TEAMUP</span>
+        <span class="rn-teamup-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>
+        <span class="rn-teamup-skill">${ability}</span>
       </button>`;
     }
 
@@ -235,15 +229,6 @@
       if (!links.length) return content;
       return `<div class="rn-teamup-match">${content}
         <div class="rn-teamup-actions">${links.map(teamUpButton).join('')}</div></div>`;
-    }
-
-    // Keep official links available even if Batru has no data for a teammate.
-    function unrankedTeamUps(links,loading=false) {
-      if (!links.length) return '';
-      return `<section class="rn-teamup-unrated"><div class="rn-stat-note">Official Team-Ups${loading?'':' without stats'}</div>${
-        links.map(link=>`<div>${portrait(byName.get(link.hero))}
-          <strong>${esc(link.hero)}${link.active?' + '+esc(link.ally):''}</strong>${teamUpButton(link)}</div>`).join('')
-      }</section>`;
     }
 
     function card(row, idx, picks) {
@@ -284,15 +269,12 @@
       if (loading) html += '<p class="rn-stat-note" role="status">'+(model?'Updating':'Loading')+' match data…</p>';
       if (!picks.length) return '<div class="rn-stats">'+credit+info+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
       const links = panel.teamUps;
-      if (!model) return '<div class="rn-stats">' + credit + info + html + unrankedTeamUps(links,loading) + '</div>';
+      if (!model) return '<div class="rn-stats">' + credit + info + html + '</div>';
       const table = model.table;
       const {sort} = panel;
       const {rows,active} = rank(table,picks,roster,sort);
       const unavailable = picks.filter(name => !table.has(name));
       if (unavailable.length) html += `<div class="rn-stat-alert">No stats for ${esc(unavailable.join(', '))}. Excluded from averages.</div>`;
-      const unrated = links.filter(link => link.active
-        ? !active.some(p=>p.hero.name===link.hero && p.target.name===link.ally)
-        : !rows.some(r=>r.hero.name===link.hero));
       if (active.length) {
         html += `<details class="rn-active-duos" open><summary>Selected duos (${active.length})</summary>${
           active.map(p=>withTeamUps(`<div class="rn-pair-line"><div>${portrait(p.hero)}${portrait(p.target)}
@@ -302,7 +284,6 @@
             links.filter(link=>link.active && link.hero===p.hero.name && link.ally===p.target.name))).join('')
         }</details>`;
       }
-      html += unrankedTeamUps(unrated);
       if (rows.length) {
         const heading = (key,label) => `<button type="button" data-stat-action="sort" data-sort="${key}"
           aria-label="Sort by ${label}" aria-pressed="${sort===key}">${label}</button>`;
@@ -409,7 +390,7 @@
         panel.teamUps = picks.length ? teamUpPairs(officialRecords(),picks,roster) : [];
         const partners = new Set(panel.teamUps.flatMap(link=>link.active?[link.hero,link.ally]:[link.hero]));
         for (const card of panel.page.querySelectorAll('.hero-card[data-hero]')) {
-          const partner = panel.page.dataset.side!=='enemy' && card.dataset.picked!=='enemy' && partners.has(card.dataset.hero);
+          const partner = panel.page.dataset.side!=='enemy' && partners.has(card.dataset.hero);
           card.classList.toggle('rn-teamup-partner',partner);
           if (partner) card.setAttribute('aria-description','Official Team-Up available');
         }

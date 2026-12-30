@@ -183,6 +183,7 @@ test('draft lists load independently, retry separately and restore saved feeds',
   assert.match(synergy.innerHTML,/Select an ally/);
   ally=['Spider-Man'];
   render();
+  assert.doesNotMatch(synergy.innerHTML,/rn-teamup-unrated|rn-teamup-jump/);
   await settle();
   assert.deepEqual(calls,['/api/rivals-stats?v=3']);
   assert.match(counter.innerHTML,/Select an enemy/);
@@ -223,21 +224,18 @@ test('draft lists load independently, retry separately and restore saved feeds',
   assert.match(synergy.innerHTML,/55.0%/);
   assert.equal(calls.length,3);
   assert.match(synergy.innerHTML,/Open Namor \+ Spider-Man Team-Up in Notebook/);
-  assert.match(synergy.innerHTML,/Open Dracula \+ Spider-Man Team-Up in Notebook/);
-  assert.match(synergy.innerHTML,/rn-post-rating-official">OFFICIAL TEAMUP<\/span>/);
+  assert.doesNotMatch(synergy.innerHTML,/Open Dracula|rn-teamup-unrated|without stats|TEST SKILL TWO/);
+  assert.match(synergy.innerHTML,/rn-teamup-label">OFFICIAL TEAMUP<\/span>/);
   const buttons = [...synergy.innerHTML.matchAll(/<button [^>]*data-stat-action="teamup"[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.equal(buttons.length,2);
-  for (const [,body] of buttons) {
-    assert.match(body,/rn-synergy-with-label">WITH<\/span>/);
-    assert.match(body,/rn-post-pair-avatar rn-synergy-team-avatar"[^>]*><img src="Spider-Man\.webp"/);
-    assert.match(body,/rn-synergy-team-name">Spider-Man<\/span>/);
-  }
-  assert.match(synergy.innerHTML,/rn-official-teamup-name">TEST SKILL \(Namor\)<\/span>/);
-  assert.match(synergy.innerHTML,/OFFICIAL TEAMUP WITH Spider-Man - TEST SKILL TWO \(Dracula\)/);
-  assert.doesNotMatch(synergy.innerHTML,/→/);
+  assert.equal(buttons.length,1);
+  const body = buttons[0][1];
+  assert.match(body,/rn-teamup-avatar"[^>]*><img src="Spider-Man\.webp"/);
+  assert.doesNotMatch(body,/rn-synergy-team-name|>Spider-Man<|>WITH</);
+  assert.match(body,/rn-teamup-skill">TEST SKILL \(Namor\)<\/span>/);
+  assert.match(synergy.innerHTML,/OFFICIAL TEAMUP WITH Spider-Man - TEST SKILL \(Namor\)/);
   assert.doesNotMatch(counter.innerHTML,/rn-teamup-jump/);
-  synergy.click({statAction:'teamup',pair:'1'});
-  assert.equal(opened.id,'two');
-  assert.equal(opened.hero,'Dracula');
+  synergy.click({statAction:'teamup',pair:'0'});
+  assert.equal(opened.id,'one');
+  assert.equal(opened.hero,'Namor');
   assert.equal(counter.innerHTML,counterList);
 });

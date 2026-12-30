@@ -39,7 +39,15 @@ async function checkDraft() {
       if (touch) await card.tap({position});
       else await card.click({position});
     };
-    const tint = name=>hero(name).locator('.hero-portrait').evaluate(p=>getComputedStyle(p,'::after').backgroundColor);
+    const tints = name=>hero(name).locator('.hero-portrait').evaluate(p=>
+      ['::before','::after'].map(half=>getComputedStyle(p,half).backgroundColor));
+    const green = 'rgba(17, 225, 119, 0.24)', red = 'rgba(255, 44, 68, 0.24)';
+    const mirrored = async name=>{
+      assert.deepEqual(await tints(name),[green,red]);
+      for (const side of ['ally','enemy']) {
+        assert.equal(await draft.locator('[data-drop-side="'+side+'"] [data-hero="'+name+'"]').count(),1);
+      }
+    };
     const ally = draft.locator('#draftSynergies'), enemy = draft.locator('#draftCounters');
     const checkLayout = async()=>{
       const [a,b] = await Promise.all([ally.boundingBox(),enemy.boundingBox()]);
@@ -47,10 +55,15 @@ async function checkDraft() {
       assert.ok(a.x+a.width<=b.x && Math.abs(a.y-b.y)<1 && Math.abs(a.width-b.width)<1);
       assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-stat-row,.rn-teamup-jump')]
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
-      for (const offset of await ally.locator('.rn-teamup-jump').evaluateAll(buttons=>buttons.map(button=>{
-        const b = button.getBoundingClientRect(), p = button.parentElement.getBoundingClientRect();
-        return (b.left+b.right-p.left-p.right)/2;
-      }))) assert.ok(Math.abs(offset)<1,'Team-Up should be centered');
+      assert.equal(await ally.locator('.rn-teamup-unrated').count(),0);
+      const jumps = ally.locator('.rn-teamup-jump');
+      if (a.width>340) {
+        const offsets = await jumps.evaluateAll(buttons=>buttons.map(button=>{
+          const name = button.closest('.rn-teamup-match').querySelector('.rn-stat-name');
+          return button.getBoundingClientRect().left - name.getBoundingClientRect().left;
+        }));
+        for (const offset of offsets) assert.ok(Math.abs(offset)<1,'Align Team-Up to the suggested hero');
+      }
     };
     assert.ok(await tab('synergiesPage').isVisible());
     assert.deepEqual(await page.locator('.page-nav button').allInnerTexts(),
@@ -65,7 +78,7 @@ async function checkDraft() {
     assert.equal(await draft.locator('.hero-card').count(),1);
     assert.equal(await draft.getAttribute('data-side'),'split');
     await pick('Hulk','left');
-    assert.equal(await tint('Hulk'),'rgba(17, 225, 119, 0.24)');
+    assert.equal((await tints('Hulk'))[0],green);
     assert.match(await team('ally').innerText(),/1 \/ 6/);
     await search.fill('');
     await ally.locator('[data-stat-hero="Namor"] summary').click();
@@ -93,35 +106,61 @@ async function checkDraft() {
     await draft.locator('#draftEnemies [data-remove="Magneto"]').click();
     assert.match(await enemy.innerText(),/Select an enemy/);
     await pick('Magneto','right');
-    assert.equal(await tint('Magneto'),'rgba(255, 44, 68, 0.24)');
+    assert.equal((await tints('Magneto'))[1],red);
+    const magnetoCounters = await enemy.innerText();
     await pick('Magneto','left');
+    await mirrored('Magneto');
+    assert.equal(await hero('Magneto').locator('[aria-pressed="true"]').count(),2);
     assert.match(await team('ally').innerText(),/2 \/ 6/);
-    assert.match(await team('enemy').innerText(),/0 \/ 6/);
+    assert.match(await team('enemy').innerText(),/1 \/ 6/);
+    assert.equal(await enemy.innerText(),magnetoCounters);
     await pick('Magneto','left');
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'enemy');
+    assert.equal(await enemy.innerText(),magnetoCounters);
+    assert.equal((await tints('Magneto'))[1],red);
+    await pick('Magneto','right');
     assert.equal(await hero('Magneto').getAttribute('data-picked'),'');
+    // Each whole-card team button and each split touch target changes only its own team.
     await page.setViewportSize({width:390,height:844});
     await team('ally').tap();
     await pick('Magneto','right',true);
     assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
+    const alliesBeforeMirror = await ally.innerText();
     await team('enemy').tap();
     await pick('Magneto','left',true);
-    assert.equal(await hero('Magneto').getAttribute('data-picked'),'enemy');
+    await mirrored('Magneto');
+    assert.equal(await ally.innerText(),alliesBeforeMirror);
     await team('enemy').tap();
     assert.equal(await draft.getAttribute('data-side'),'split');
     await pick('Magneto','right',true);
-    assert.equal(await hero('Magneto').getAttribute('data-picked'),'');
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
+    assert.equal((await tints('Magneto'))[0],green);
+    assert.equal(await ally.innerText(),alliesBeforeMirror);
     await pick('Magneto','right',true);
+    await mirrored('Magneto');
+    await pick('Magneto','left',true);
     assert.equal(await hero('Magneto').getAttribute('data-picked'),'enemy');
     await page.setViewportSize({width:1440,height:900});
     assert.equal(calls.length,2);
+    await hero('Magneto').dragTo(draft.locator('#draftAllies'));
+    await mirrored('Magneto');
     await tab('notebookPage').click();
+    assert.ok(await page.locator('#synergiesPage #allyLineup [data-hero="Magneto"]').isVisible());
     await tab('counterPage').click();
     assert.ok(await page.locator('#counterPage #enemyLineup [data-hero="Magneto"]').isVisible());
     await tab('draftPage').click();
     await tab('notebookPage').click();
     assert.ok(await page.locator('#counterPage').isVisible());
     await tab('draftPage').click();
-    await ally.locator('[aria-label*="GAMMA MONSTRO"]').click();
+    await mirrored('Magneto');
+    await draft.locator('[data-draft-clear="enemy"]').click();
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
+    await draft.locator('#draftAllies [data-remove="Magneto"]').click();
+    const jump = ally.locator('[aria-label*="GAMMA MONSTRO"]');
+    assert.match(await jump.innerText(),/GAMMA MONSTRO \(Namor\)/);
+    assert.doesNotMatch(await jump.innerText(),/Hulk|WITH/);
+    assert.match(await jump.getAttribute('title'),/Hulk/);
+    await jump.click();
     const selected = page.locator('#comboResults .rn-teamup-target');
     await selected.waitFor({state:'visible'});
     assert.equal(await tab('notebookPage').getAttribute('aria-pressed'),'true');
