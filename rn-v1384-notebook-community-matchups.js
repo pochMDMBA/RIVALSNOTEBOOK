@@ -13,6 +13,7 @@
     return window.state || null;
   };
   const panels = {};
+  const stats = window.createRivalsStats?.(HEROES,renderAll,esc);
   // Keep the role-column renderer before the notebook takes over the public entry point.
   const renderCounters = window.renderCounterResults;
   const notify = message => {
@@ -1360,6 +1361,11 @@
     bar.style.display = '';
     if (header) header.style.display = '';
     updateTabBar(panel);
+    if (stats?.render(panel,selectedHeroes(kind))) {
+      panel.counts = null;
+      paintRosterCounts(panel);
+      return;
+    }
 
     const mine = view === 'mine';
     const showCounts = $(kind === 'synergy' ? 'rnShowSynergyCounts' : 'rnShowCounterCounts').checked;
