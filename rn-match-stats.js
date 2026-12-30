@@ -5,6 +5,15 @@
   const modeKey = 'rnRecommendationMode';
   const hour = 3600000;
   const prior = 400;
+  const aliases = new Map([
+    ['deadpoolvanguard','deadpoolv'], ['deadpoolduelist','deadpoold'],
+    ['deadpoolstrategist','deadpools'], ['brucebanner','hulk']
+  ]);
+  function key(name) {
+    const slug = String(name).toLowerCase().replace(/[^a-z0-9]/g,'');
+    return aliases.get(slug) || slug;
+  }
+
   function heroSlug(name) {
     const slugs = {Hulk:'bruce-banner','Deadpool V':'deadpool-vanguard',
       'Deadpool D':'deadpool-duelist','Deadpool S':'deadpool-strategist'};
@@ -18,32 +27,26 @@
   }
 
   function buildModel(data, roster) {
-    if (data?.version !== 2 || data.source !== 'counterwatch' ||
-        !Array.isArray(data.heroes) || !Array.isArray(data.synergy))
-      throw new Error('Invalid synergy snapshot');
-    const bySlug = new Map(roster.map(h => [heroSlug(h.name),h]));
+    if (data?.version !== 1 || !Number.isFinite(data.generatedAt) || !Array.isArray(data.heroes))
+      throw new Error('Invalid snapshot');
+    const byName = new Map(roster.map(h => [key(h.name),h]));
     const ids = new Map();
-    for (const [id,slug,rate] of data.heroes) {
-      // The planner spells out “and” while counter page URLs omit it.
-      const hero = bySlug.get(slug==='cloak-and-dagger' ? 'cloak-dagger' : slug);
+    for (const [id,name,rate] of data.heroes) {
+      const hero = byName.get(key(name));
       if (hero && Number.isFinite(rate) && rate > 0 && rate < 1) ids.set(id,{hero,rate});
     }
     const table = new Map();
-    for (const [one,two,rate,n,raw] of data.synergy) {
+    for (const [one,two,rate,n] of data.synergy) {
       const a = ids.get(one), b = ids.get(two);
-      if (!a || !b || a.hero === b.hero || !Number.isFinite(rate) || rate<0 || rate>1 ||
-          !Number.isFinite(raw) || raw<0 || raw>1 || !Number.isFinite(n) || n<200) continue;
+      if (!a || !b || a.hero === b.hero || !Number.isFinite(rate) || rate < 0 || rate > 1 ||
+          !Number.isSafeInteger(n) || n <= 0) continue;
       const expected = expectation(a.rate,b.rate);
-      // Use the published adjusted rate for WR. Start with raw results for
-      // Notebook's advantage so that small samples are only discounted once.
-      const edge = (raw - expected) * n / (n + prior);
-      for (const [hero,target] of [[a.hero,b.hero],[b.hero,a.hero]]) {
-        if (!table.has(hero.name)) table.set(hero.name,new Map());
-        table.get(hero.name).set(target.name,{target,rate,n,raw,expected,edge});
-      }
+      const edge = (rate - expected) * n / (n + prior);
+      if (!table.has(a.hero.name)) table.set(a.hero.name,new Map());
+      table.get(a.hero.name).set(b.hero.name,{target:b.hero,rate,n,expected,edge});
     }
     if (!table.size) throw new Error('No known pairs');
-    return {table,updated:typeof data.updated === 'string' ? data.updated : null};
+    return {table,generatedAt:data.generatedAt};
   }
 
   function buildCounters(data,enemy,roster) {
@@ -118,17 +121,14 @@
     const tone = x => Math.abs(x) < 0.0005 ? 'even' : x > 0 ? 'up' : 'down';
     const roles = ['All','Vanguard','Duelist','Strategist'];
     const portrait = h => `<img class="rn-stat-face" src="${esc(h.img)}" alt="" loading="lazy">`;
-    const duoSource = 'https://www.counterwatch.gg/stats/marvel-rivals/best-duos';
-    const weights = new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
-    const duoDetails = p => weights.format(p.n)+' weighted matches · '+percent(p.rate)+
-      ' adjusted · '+percent(p.raw)+' raw · '+percent(p.expected)+' expected';
+    const source = '<a href="https://batru.gg" target="_blank" rel="noopener noreferrer">batru.gg ↗</a>';
     try { on = localStorage.getItem(modeKey) === 'stats'; } catch {}
 
     function feedFor(enemy) {
-      const id = enemy ? 'rnCounterRatings:v1:'+heroSlug(enemy) : 'rnSynergyStats:v2';
+      const id = enemy ? 'rnCounterRatings:v1:'+heroSlug(enemy) : 'rnSynergyStats:batru:v1';
       if (feeds.has(id)) return feeds.get(id);
       const entry = {id,model:null,time:0,loading:false,failed:false,
-        url:enemy ? '/api/counter-ratings?hero='+encodeURIComponent(heroSlug(enemy)) : '/api/rivals-stats?v=2',
+        url:enemy ? '/api/counter-ratings?hero='+encodeURIComponent(heroSlug(enemy)) : '/api/rivals-stats?v=3',
         parse:data=>enemy ? buildCounters(data,enemy,roster) : buildModel(data,roster)};
       try {
         const saved = JSON.parse(localStorage.getItem(id));
@@ -213,7 +213,7 @@
     function pairLine(row) {
       return `<div class="rn-pair-line">
         <div>${portrait(row.target)}<span>With ${esc(row.target.name)}</span></div>
-        <div>${duoDetails(row)}</div>
+        <div>${sizes.format(row.n)} matches · ${percent(row.rate)} wins · ${percent(row.expected)} expected</div>
         <b class="${tone(row.edge)}">${points(row.edge)}</b>
       </div>`;
     }
@@ -221,7 +221,7 @@
     function card(row, idx, picks) {
       const {hero,rate,edge,values} = row;
       const missing = picks.filter(name => !values.some(p => p.target.name === name));
-      const sample = picks.length === 1 ? weights.format(values[0].n)+' weighted matches' :
+      const sample = picks.length === 1 ? sizes.format(values[0].n)+' matches' :
         values.length+' / '+picks.length+' pairs';
       return `<details class="rn-stat-row" data-stat-hero="${esc(hero.name)}">
         <summary>
@@ -236,8 +236,11 @@
     }
     function synergyMarkup(panel, picks) {
       const [{model,failed,loading}] = panel.stats.entries;
-      const stamp = model?.updated ? ' · '+esc(model.updated) : '';
-      const credit = `<div class="rn-stat-source">Duo win rates from ${external(duoSource,'Counterwatch')}${stamp}</div>`;
+      const date = model && new Date(model.generatedAt).toLocaleDateString('en-US',{
+        month:'short',day:'numeric',year:'numeric',timeZone:'UTC'
+      });
+      const stamp = date ? ' · '+date+' UTC' : '';
+      const credit = `<div class="rn-stat-source">Match data from ${source}${stamp}</div>`;
       let html = '';
       if (failed) html += `<div role="status" class="rn-stat-alert">${model ?
         'Showing saved stats. The latest update failed.' : 'Could not load match data. Notebook is still available.'}
@@ -251,12 +254,12 @@
       const {rows,active} = rank(table,picks,roster,sort);
       const filtered = rows.filter(r=>role==='All'||r.hero.role===role);
       const unavailable = picks.filter(name => !table.has(name));
-      if (unavailable.length) html += `<div class="rn-stat-alert">No qualifying duos for ${esc(unavailable.join(', '))}. Excluded from averages.</div>`;
+      if (unavailable.length) html += `<div class="rn-stat-alert">No stats for ${esc(unavailable.join(', '))}. Excluded from averages.</div>`;
       if (active.length) {
         html += `<details class="rn-active-duos" open><summary>Selected duos (${active.length})</summary>${
           active.map(p=>`<div class="rn-pair-line"><div>${portrait(p.hero)}${portrait(p.target)}
             <span>${esc(p.hero.name)} + ${esc(p.target.name)}</span></div>
-            <div>${duoDetails(p)}</div>
+            <div>${sizes.format(p.n)} matches · ${percent(p.rate)} wins · ${percent(p.expected)} expected</div>
             <b class="${tone(p.edge)}">${points(p.edge)}</b></div>`).join('')
         }</details>`;
       }
@@ -271,11 +274,11 @@
         html += '<div class="rn-stat-empty">No published pairs for this selection.</div>';
       }
       const info = `<details class="rn-stat-info"><summary>How to read the stats · ${table.size} of ${roster.length} heroes</summary>
-        <p>Win rate is Counterwatch’s adjusted duo win rate. Matches are weighted by both heroes’ playtime. Only pairs with at least 200 weighted matches qualify.</p>
-        <p>Notebook calculates Advantage in percentage points (pp). We multiply the heroes’ individual win odds to estimate the expected rate, then scale the difference between raw and expected win rates by matches ÷ (matches + ${prior}).</p>
-        <p>Expand a row to see the raw, adjusted and expected rates. The average across several teammates is a comparison of pairs, not a team win prediction.</p>
+        <p>Win rate is the share of games won with the selected hero. Expand a row for pair counts and expected rates.</p>
+        <p>Advantage is the difference from expected in percentage points (pp). We multiply both heroes’ win odds to get the expected odds, then convert to a rate. We scale the difference by matches ÷ (matches + ${prior}) to temper small samples.</p>
+        <p>These are match results. Swaps and team choices can affect them. They do not predict individual duels or a full team’s chance to win.</p>
         ${uncovered.length?'<p>Missing from this feed: '+esc(uncovered.join(', '))+'.</p>':''}
-        <a href="https://www.counterwatch.gg/methodology" target="_blank" rel="noopener noreferrer">Counterwatch methodology ↗</a></details>`;
+        <a href="https://batru.gg/marvel-rivals/methodology" target="_blank" rel="noopener noreferrer">Source methodology ↗</a></details>`;
       return '<div class="rn-stats">' + credit + info + html + '</div>';
     }
 

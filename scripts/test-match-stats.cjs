@@ -6,9 +6,9 @@ const handler = require('../api/rivals-stats.js');
 
 const roster = ['Namor','Spider-Man','Hulk','Deadpool V','Dracula','Captain America','The Punisher','Magneto'].map(name=>({name}));
 const fixture = {
-  version:2, source:'counterwatch', updated:'Dec 30, 2026',
-  heroes:[[1,'namor',.48],[2,'spider-man',.50],[3,'bruce-banner',.60],[4,'deadpool-vanguard',.5]],
-  synergy:[[1,2,.525,400,.55],[3,2,.57,1000.25,.60],[3,1,.59,1400,.61]]
+  version:1, generatedAt:1700000000000,
+  heroes:[[1,'Namor',.48],[2,'Spider Man',.50],[3,'Hulk',.60],[4,'Deadpool (Vanguard)',.5]],
+  synergy:[[1,2,.55,400],[2,1,.55,400],[3,2,.60,1000],[3,1,.61,1400]]
 };
 const near = (actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8, actual+' vs '+expected);
 test('allied odds stay symmetric and small samples shrink',()=>{
@@ -19,10 +19,7 @@ test('allied odds stay symmetric and small samples shrink',()=>{
   near(a.edge,.035);
   near(a.edge,b.edge);
   assert.equal(a.n,400);
-  assert.equal(a.rate,.525);
-  assert.equal(a.raw,.55);
-  assert.equal(table.get('Spider-Man').get('Hulk').n,1000.25);
-  assert.throws(()=>buildModel({...fixture,version:1},roster));
+  assert.equal(a.rate,.55);
   assert.ok(!table.has('Dracula'));
 });
 test('win rate sorting, team averages, selected duos and missing coverage',()=>{
@@ -34,7 +31,7 @@ test('win rate sorting, team averages, selected duos and missing coverage',()=>{
   assert.equal(active.length,1);
   assert.equal(rows.length,1);
   assert.equal(rows[0].values.length,2);
-  near(rows[0].rate,.58);
+  near(rows[0].rate,.605);
   assert.deepEqual(rank(table,['Dracula'],roster,'edge').rows,[]);
   assert.throws(()=>buildModel({...fixture,synergy:[]},roster));
 });
@@ -65,47 +62,42 @@ test('average available counter ratings equally, full coverage first, never impu
   assert.deepEqual(['Cloak & Dagger','Hulk','Deadpool V','Deadpool D','Deadpool S'].map(heroSlug),
     ['cloak-dagger','bruce-banner','deadpool-vanguard','deadpool-duelist','deadpool-strategist']);
 });
-test('the duo directory and counter URLs use different Cloak & Dagger slugs',()=>{
-  const heroes=[...fixture.heroes,[7,'cloak-and-dagger',.5]];
-  const {table}=buildModel({...fixture,heroes,synergy:[[7,1,.54,230.1,.60]]},
-    [...roster,{name:'Cloak & Dagger'}]);
-  assert.equal(table.get('Namor').get('Cloak & Dagger').rate,.54);
-  assert.equal(heroSlug('Cloak & Dagger'),'cloak-dagger');
+test('Synergies reject a previous Counterwatch snapshot and keep Batru match counts',()=>{
+  assert.throws(()=>buildModel({...fixture,source:'counterwatch',version:2},roster));
+  const {table}=buildModel({...fixture,synergy:[[1,2,.63,125]]},roster);
+  assert.equal(table.get('Namor').get('Spider-Man').n,125);
+  assert.ok(!table.has('Spider-Man'));
 });
 
-test('read the public Best Duos snapshot once and drop low-weight, duplicate and invalid pairs',async t=>{
+test('server fetches only published feeds, strips unrelated fields and rejects mixed seasons',async t=>{
   const res = {
-    headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this},
-    json(body){this.body=body},end(){}
+    headers:{}, setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this},
+    json(body){this.body=body}, end(){}
   };
-  const pair=(hero_id,ally_hero_id,total_matches,win_rate=.55,shrunk_win_rate=.525)=>
-    ({hero_id,ally_hero_id,total_matches,win_rate,shrunk_win_rate});
-  const data=JSON.stringify({
-    directory:fixture.heroes.map(([heroId,canonicalId])=>({heroId,canonicalId})),
-    heroOverallWinRates:fixture.heroes.map(([heroId,,shrunkWinRate])=>({heroId,shrunkWinRate})),
-    synergies:[pair(1,2,400),pair(2,1,400),pair(2,3,199.99),pair(3,4,200.01),pair(4,1,200),
-      pair(3,3,250),pair(1,3,450,-1),pair(0,1,999),pair(1,7,400),pair(2,4,1000,.5,2)]
-  });
-  const frame=s=>'<script>self.__next_f.push('+JSON.stringify([1,s])+')</script>';
-  let html='<p>Last updated <!-- -->Dec 30, 2026</p>'+frame(data.slice(0,37))+frame(data.slice(37));
-  const calls=[];
+  const calls = [];
+  let mixed = false;
   t.mock.method(global,'fetch',async url=>{
     calls.push(url);
-    return {ok:true,text:async()=>html};
+    const baseline = url.endsWith('tier-list.json');
+    return {ok:true,json:async()=>({
+      season: baseline && mixed ? 22 : 23,generated_at:'2026-12-20T00:00:00Z',
+      heroes:baseline ? fixture.heroes.map(([hero_id,name,winrate])=>({hero_id,name,winrate,matches:5000})) :
+        [{hero_id:1,vs:[],vs_more:[{opponent_id:2,winrate:.58,matches:520}]}]
+    })};
   });
   await handler({method:'POST'},res);
   assert.equal(res.code,405);
   assert.equal(calls.length,0);
   await handler({method:'GET'},res);
   assert.equal(res.code,200);
-  assert.deepEqual(calls,['https://www.counterwatch.gg/stats/marvel-rivals/best-duos']);
-  assert.equal(res.body.source,'counterwatch');
-  assert.equal(res.body.updated,'Dec 30, 2026');
-  assert.equal(res.body.version,2);
+  assert.equal(calls.length,2);
+  assert.ok(!calls.some(url=>url.includes('counters')));
+  assert.ok(!res.body.counter_tip);
+  assert.ok(calls.every(url=>url.startsWith('https://batru.gg/content/marvel-rivals/hero-')));
   assert.match(res.headers['Cache-Control'],/s-maxage/);
+  assert.deepEqual(res.body.synergy,[[1,2,.58,520]]);
   assert.deepEqual(res.body.heroes,fixture.heroes);
-  assert.deepEqual(res.body.synergy,[[1,2,.525,400,.55],[3,4,.525,200.01,.55],[4,1,.525,200,.55]]);
-  html='<p>Missing data</p>';
+  mixed=true;
   t.mock.method(console,'warn',()=>{});
   await handler({method:'GET'},res);
   assert.equal(res.code,503);
@@ -130,7 +122,7 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   const context = {localStorage, window:{}, document:{createElement:element},AbortController,
     setTimeout,clearTimeout,fetch:async url=>{
       calls.push(url);
-      const ally=url==='/api/rivals-stats?v=2';
+      const ally=url==='/api/rivals-stats?v=3';
       return {ok:ally||ok,json:async()=>ally?fixture:magnetic};
     }};
   vm.runInNewContext(code,context);
@@ -148,7 +140,7 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   const [counter,synergy] = panels.map(p=>p.mount);
   counter.group.click({rnMode:'stats'});
   await settle();
-  assert.deepEqual(calls,['/api/rivals-stats?v=2']);
+  assert.deepEqual(calls,['/api/rivals-stats?v=3']);
   assert.match(counter.innerHTML,/Select an enemy/);
   enemy=['Magneto'];
   render();
@@ -156,12 +148,10 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   assert.equal(calls[1],'/api/counter-ratings?hero=magneto');
   assert.match(counter.innerHTML,/Could not refresh/);
   assert.doesNotMatch(counter.innerHTML,/pp\b|%|batru\.gg/);
-  assert.match(synergy.innerHTML,/52\.5%/);
+  assert.match(synergy.innerHTML,/55.0%/);
   assert.match(synergy.innerHTML,/\+3.5 pp/);
-  assert.match(synergy.innerHTML,/counterwatch\.gg\/stats\/marvel-rivals\/best-duos/);
-  assert.match(synergy.innerHTML,/55\.0% raw/);
-  assert.match(synergy.innerHTML,/weighted matches/);
-  assert.doesNotMatch(synergy.innerHTML,/batru\.gg/);
+  assert.match(synergy.innerHTML,/batru\.gg/);
+  assert.doesNotMatch(synergy.innerHTML,/counterwatch\.gg|weighted matches/);
   for (const panel of panels) {
     assert.match(panel.mount.group.innerHTML,/>Notebook<\/button>/);
     assert.doesNotMatch(panel.mount.group.innerHTML,/Notebook mode/);
@@ -172,6 +162,7 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   assert.match(counter.innerHTML,/Captain America counters Magneto/);
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
   assert.match(counter.innerHTML,/Unfavorable/);
+  assert.match(counter.innerHTML,/counterwatch\.gg\/stats\/marvel-rivals\/counters\/magneto/);
   assert.match(counter.innerHTML,/1,256 players/);
   assert.match(counter.innerHTML,/\+1\.9/);
   assert.match(counter.innerHTML,/−2\.0/);
@@ -183,7 +174,7 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   controller=factory(roster,render,String);
   render();
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
-  assert.match(synergy.innerHTML,/52\.5%/);
+  assert.match(synergy.innerHTML,/55.0%/);
   assert.equal(calls.length,3);
   synergy.group.click({rnMode:'notebook'});
   for (const p of panels) assert.equal(p.mount.innerHTML,'Notebook');
