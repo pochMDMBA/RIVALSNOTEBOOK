@@ -14,7 +14,10 @@
   };
   const panels = {};
   const stats = window.createRivalsStats?.(HEROES,renderAll,esc,
-    () => localRecords('synergy').filter(isOfficialTeamUp));
+    () => localRecords('synergy').filter(isOfficialTeamUp).map(record => ({
+      id:record.id, a:record.a, b:record.b,
+      abilityTitle:officialTeamupAbilityDetails(record)?.title
+    })));
   // Keep the role-column renderer before the notebook takes over the public entry point.
   const renderCounters = window.renderCounterResults;
   const notify = message => {

@@ -116,7 +116,7 @@
       if (!a || !b || a===b || (!picked.has(a) && !picked.has(b))) continue;
       const active = picked.has(a) && picked.has(b);
       const [hero,ally] = (active ? a<b : picked.has(b)) ? [a,b] : [b,a];
-      links.push({id:String(record.id||''),hero,ally,active,index:links.length});
+      links.push({id:String(record.id||''),hero,ally,active,index:links.length,abilityTitle:record.abilityTitle});
     }
     return links;
   }
@@ -254,8 +254,13 @@
 
     function teamUpButton(link) {
       const title = esc('Open '+link.hero+' + '+link.ally+' Team-Up in Notebook');
+      const ability = esc(link.abilityTitle || (link.hero+' + '+link.ally));
       return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${link.index}"
-        aria-label="${title}" title="${title}">Team-Up${link.active?'':' · '+esc(link.ally)} <span aria-hidden="true">→</span></button>`;
+        aria-label="Official Teamup - ${ability}. ${title}" title="${title}">
+        <span class="combo-official rn-post-rating-official">Official Teamup</span>
+        <span aria-hidden="true">-</span>
+        <span class="rn-official-teamup-name">${ability}</span>
+      </button>`;
     }
 
     function withTeamUps(content,links) {

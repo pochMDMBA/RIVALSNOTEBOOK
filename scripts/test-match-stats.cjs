@@ -121,6 +121,28 @@ test('official Team-Ups follow the selected ally in either direction and do not 
   assert.equal(active[0].hero,'Hulk');
 });
 
+test('Team-Up links use the Notebook ability owner in both selection directions',()=>{
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const heroes=['Hulk','Captain America','Doctor Strange'].map(name=>({name}));
+  const state={combos:[
+    {id:'r11-b01',a:'Hulk',b:'Captain America',official:true},
+    {id:'r11-b09',a:'Hulk',b:'Doctor Strange',official:true},
+    {id:'custom',a:'Doctor Strange',b:'Hulk',official:false}
+  ]};
+  let getRecords;
+  const window={addEventListener(){},setTimeout(){},
+    createRivalsStats(_roster,_redraw,_esc,records){getRecords=records}};
+  const script=fs.readFileSync(require.resolve('../rn-v1384-notebook-community-matchups.js'),'utf8');
+  vm.runInNewContext(script,{window,state,HEROES:heroes});
+  const links = picks=>teamUpPairs(getRecords(),picks,heroes);
+  assert.deepEqual(links(['Hulk']).map(x=>x.abilityTitle),[
+    'SAVAGE SLAM (Hulk)','GAMMA MAELSTROM (Doctor Strange)'
+  ]);
+  assert.equal(links(['Captain America'])[0].abilityTitle,'SAVAGE SLAM (Hulk)');
+  assert.equal(links(['Hulk','Doctor Strange']).find(x=>x.active).abilityTitle,'GAMMA MAELSTROM (Doctor Strange)');
+});
+
 test('switching modes is shared, lazy, persistent, and recoverable on feed failures',async()=>{
   const vm = require('node:vm');
   const fs = require('node:fs');
@@ -151,7 +173,8 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
       if(!controller.render(panel,panel.kind==='synergy'?['Spider-Man']:enemy)) panel.mount.innerHTML='Notebook';
   }
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
-  const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one'},{a:'Dracula',b:'Spider-Man',id:'two'}];
+  const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one',abilityTitle:'TEST SKILL (Namor)'},
+    {a:'Dracula',b:'Spider-Man',id:'two',abilityTitle:'TEST SKILL TWO (Dracula)'}];
   let controller=factory(roster,render,String,official);
   render();
   assert.deepEqual(calls,[]);
@@ -196,6 +219,10 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   assert.equal(calls.length,3);
   assert.match(synergy.innerHTML,/Open Namor \+ Spider-Man Team-Up in Notebook/);
   assert.match(synergy.innerHTML,/Open Dracula \+ Spider-Man Team-Up in Notebook/);
+  assert.match(synergy.innerHTML,/rn-post-rating-official">Official Teamup<\/span>/);
+  assert.match(synergy.innerHTML,/rn-official-teamup-name">TEST SKILL \(Namor\)<\/span>/);
+  assert.match(synergy.innerHTML,/Official Teamup - TEST SKILL TWO \(Dracula\)/);
+  assert.doesNotMatch(synergy.innerHTML,/→/);
   assert.doesNotMatch(counter.innerHTML,/rn-teamup-jump/);
   panels[1].view='community';
   synergy.click({statAction:'teamup',pair:'1'});

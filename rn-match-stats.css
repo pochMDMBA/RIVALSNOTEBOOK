@@ -115,14 +115,21 @@
 #synergiesPage .rn-teamup-actions {display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 8px 80px}
 #synergiesPage .rn-active-duos .rn-teamup-actions {padding-left:10px}
 #synergiesPage .rn-teamup-jump {
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  border-radius:5px;border:1px solid #62cba0;background:#134537;color:#affcda;
-  font:inherit;font-size:11px;font-weight:800;cursor:pointer;
-  min-height:28px;max-width:100%;padding:4px 9px;line-height:1.25;white-space:normal;
+  display:inline-flex;align-items:center;gap:6px;
+  border-radius:6px;border:1px solid #857144;background:#2c2b22;color:#f1d98b;
+  font:inherit;font-weight:900;cursor:pointer;box-sizing:border-box;
+  min-height:30px;min-width:0;max-width:100%;padding:4px 9px 4px 4px;
+  line-height:1.3;white-space:normal;text-align:left;text-transform:none;
 }
-#synergiesPage .rn-teamup-jump span {font-size:14px;line-height:1}
+#synergiesPage .rn-teamup-jump .rn-post-rating-official {
+  flex:none;border-radius:4px;padding:5px 7px;font-size:9px;
+  font-weight:950;letter-spacing:.025em;white-space:nowrap;
+}
+#synergiesPage .rn-teamup-jump .rn-official-teamup-name {
+  margin:0!important;min-width:0;overflow-wrap:anywhere;text-transform:none;
+}
 #synergiesPage .rn-teamup-jump:hover,#synergiesPage .rn-teamup-jump:focus-visible {
-  background:#97f2cc;color:#122c28
+  background:#413822;border-color:#f1d98b;box-shadow:0 0 0 1px #f1d98b44;
 }
 .rn-teamup-unrated {margin:10px 0}
 .rn-teamup-unrated>div:not(.rn-stat-note) {
