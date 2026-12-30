@@ -3,6 +3,9 @@
   display:flex!important; flex-wrap:wrap!important; align-items:center!important; gap:8px!important;
 }
 :is(#counterPage,#synergiesPage) .picker .panel-top:has(.rn-mode) .roster-count {display:none!important}
+:is(#counterPage,#synergiesPage) .picker .panel-top:has(.rn-mode) > div:first-child {
+  flex:1 1 180px;min-width:0;
+}
 .rn-mode {
   margin-left:auto; display:inline-flex; flex:none; padding:3px; gap:2px; border-radius:8px;
   border:1px solid #506272; background:#18252f;
@@ -18,7 +21,8 @@
   outline:2px solid #84e7d0;outline-offset:2px
 }
 #counterPage.rn-by-stats .result-scroll > .section-title > div,
-#synergiesPage.rn-by-stats #synergyAddMount,
+#synergiesPage.rn-by-stats .rn-synergy-content-toolbar #synergyAddMount.rn-synergy-content-toolbar-actions,
+#synergiesPage.rn-by-stats .rn-synergy-content-toolbar #synergyAddMount > :is(button,label),
 :is(#counterPage,#synergiesPage).rn-by-stats :is(.rn-count-toggle,.rn-notebook-inline-head,.right-foot>span:last-child) {
   display:none!important
 }
