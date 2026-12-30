@@ -175,7 +175,8 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one',abilityTitle:'TEST SKILL (Namor)'},
     {a:'Dracula',b:'Spider-Man',id:'two',abilityTitle:'TEST SKILL TWO (Dracula)'}];
-  let controller=factory(roster,render,String,official);
+  const withPortraits=roster.map(h=>({...h,img:h.name+'.webp'}));
+  let controller=factory(withPortraits,render,String,official);
   render();
   assert.deepEqual(calls,[]);
   const [counter,synergy] = panels.map(p=>p.mount);
@@ -212,16 +213,23 @@ test('switching modes is shared, lazy, persistent, and recoverable on feed failu
     assert.equal(p.bar.hidden,true);
     delete p.stats;
   }
-  controller=factory(roster,render,String,official);
+  controller=factory(withPortraits,render,String,official);
   render();
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
   assert.match(synergy.innerHTML,/55.0%/);
   assert.equal(calls.length,3);
   assert.match(synergy.innerHTML,/Open Namor \+ Spider-Man Team-Up in Notebook/);
   assert.match(synergy.innerHTML,/Open Dracula \+ Spider-Man Team-Up in Notebook/);
-  assert.match(synergy.innerHTML,/rn-post-rating-official">Official Teamup<\/span>/);
+  assert.match(synergy.innerHTML,/rn-post-rating-official">OFFICIAL TEAMUP<\/span>/);
+  const buttons = [...synergy.innerHTML.matchAll(/<button [^>]*data-stat-action="teamup"[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.equal(buttons.length,2);
+  for (const [,body] of buttons) {
+    assert.match(body,/rn-synergy-with-label">WITH<\/span>/);
+    assert.match(body,/rn-post-pair-avatar rn-synergy-team-avatar"[^>]*><img src="Spider-Man\.webp"/);
+    assert.match(body,/rn-synergy-team-name">Spider-Man<\/span>/);
+  }
   assert.match(synergy.innerHTML,/rn-official-teamup-name">TEST SKILL \(Namor\)<\/span>/);
-  assert.match(synergy.innerHTML,/Official Teamup - TEST SKILL TWO \(Dracula\)/);
+  assert.match(synergy.innerHTML,/OFFICIAL TEAMUP WITH Spider-Man - TEST SKILL TWO \(Dracula\)/);
   assert.doesNotMatch(synergy.innerHTML,/→/);
   assert.doesNotMatch(counter.innerHTML,/rn-teamup-jump/);
   panels[1].view='community';

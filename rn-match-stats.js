@@ -129,6 +129,7 @@
   window.createRivalsStats = function createRivalsStats(roster, redraw, esc, officialRecords = () => []) {
     let on = false;
     const feeds = new Map();
+    const byName = new Map(roster.map(h=>[h.name,h]));
     const sizes = new Intl.NumberFormat('en-US');
     const percent = rate => (rate*100).toFixed(1) + '%';
     const points = value => {
@@ -255,11 +256,21 @@
     function teamUpButton(link) {
       const title = esc('Open '+link.hero+' + '+link.ally+' Team-Up in Notebook');
       const ability = esc(link.abilityTitle || (link.hero+' + '+link.ally));
+      // The portrait identifies the selected ally, even when the skill belongs to the suggestion.
+      const ally = byName.get(link.ally);
+      const initials = link.ally.split(/\s+/).map(word=>word[0]).slice(0,2).join('');
+      const image = ally?.img ? `<img src="${esc(ally.img)}" alt="" loading="lazy" onerror="this.remove()">` : '';
       return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${link.index}"
-        aria-label="Official Teamup - ${ability}. ${title}" title="${title}">
-        <span class="combo-official rn-post-rating-official">Official Teamup</span>
-        <span aria-hidden="true">-</span>
-        <span class="rn-official-teamup-name">${ability}</span>
+        aria-label="OFFICIAL TEAMUP WITH ${esc(link.ally)} - ${ability}. ${title}" title="${title}">
+        <span class="combo-official rn-post-rating-official">OFFICIAL TEAMUP</span>
+        <span class="rn-teamup-ally">
+          <span class="reason-vs rn-synergy-with-label">WITH</span>
+          <span class="rn-post-pair-avatar rn-synergy-team-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>
+          <span class="rn-synergy-team-name">${esc(link.ally)}</span>
+        </span>
+        <span class="rn-teamup-skill"><span aria-hidden="true">-</span>
+          <span class="rn-official-teamup-name">${ability}</span>
+        </span>
       </button>`;
     }
 
@@ -273,7 +284,7 @@
     function unrankedTeamUps(links,loading=false) {
       if (!links.length) return '';
       return `<section class="rn-teamup-unrated"><div class="rn-stat-note">Official Team-Ups${loading?'':' without stats'}</div>${
-        links.map(link=>`<div>${portrait(roster.find(h=>h.name===link.hero))}
+        links.map(link=>`<div>${portrait(byName.get(link.hero))}
           <strong>${esc(link.hero)}${link.active?' + '+esc(link.ally):''}</strong>${teamUpButton(link)}</div>`).join('')
       }</section>`;
     }
