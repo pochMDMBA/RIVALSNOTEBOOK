@@ -7,7 +7,7 @@ const {chromium} = require('playwright');
 async function checkDraft() {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   try {
-    const page = await browser.newPage({viewport:{width:1440,height:900}});
+    const page = await browser.newPage({viewport:{width:1440,height:900},hasTouch:true});
     const errors = [], calls = [];
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(10000);
@@ -31,6 +31,15 @@ async function checkDraft() {
     const tab = id=>page.locator('[data-page="'+id+'"]');
     const draft = page.locator('#draftPage');
     const hero = name=>draft.locator('.hero-card[data-hero="'+name+'"]');
+    const team = side=>draft.locator('[data-draft-side="'+side+'"]');
+    const pick = async(name,half,touch=false)=>{
+      const card = hero(name);
+      const {width} = await card.boundingBox();
+      const position = {x:width*(half==='left' ? .25 : .75),y:24};
+      if (touch) await card.tap({position});
+      else await card.click({position});
+    };
+    const tint = name=>hero(name).locator('.hero-portrait').evaluate(p=>getComputedStyle(p,'::after').backgroundColor);
     const ally = draft.locator('#draftSynergies'), enemy = draft.locator('#draftCounters');
     const checkLayout = async()=>{
       const [a,b] = await Promise.all([ally.boundingBox(),enemy.boundingBox()]);
@@ -38,6 +47,10 @@ async function checkDraft() {
       assert.ok(a.x+a.width<=b.x && Math.abs(a.y-b.y)<1 && Math.abs(a.width-b.width)<1);
       assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-stat-row,.rn-teamup-jump')]
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
+      for (const offset of await ally.locator('.rn-teamup-jump').evaluateAll(buttons=>buttons.map(button=>{
+        const b = button.getBoundingClientRect(), p = button.parentElement.getBoundingClientRect();
+        return (b.left+b.right-p.left-p.right)/2;
+      }))) assert.ok(Math.abs(offset)<1,'Team-Up should be centered');
     };
     assert.ok(await tab('synergiesPage').isVisible());
     assert.deepEqual(await page.locator('.page-nav button').allInnerTexts(),
@@ -50,13 +63,16 @@ async function checkDraft() {
     const search = draft.locator('input[type="search"]');
     await search.fill('Hulk');
     assert.equal(await draft.locator('.hero-card').count(),1);
-    await hero('Hulk').click();
+    assert.equal(await draft.getAttribute('data-side'),'split');
+    await pick('Hulk','left');
+    assert.equal(await tint('Hulk'),'rgba(17, 225, 119, 0.24)');
+    assert.match(await team('ally').innerText(),/1 \/ 6/);
     await search.fill('');
     await ally.locator('[data-stat-hero="Namor"] summary').click();
     assert.match(await ally.innerText(),/\+3.5 pp/);
     const allyResults = await ally.innerText();
     assert.deepEqual(calls,['/api/rivals-stats?v=3']);
-    // Drag to the opposing team without changing the roster's click destination.
+    // Dragging uses the drop destination, independent of the half where it started.
     await hero('Magneto').dragTo(draft.locator('#draftEnemies'));
     await enemy.locator('[data-stat-hero="Captain America"] summary').click();
     assert.match(await enemy.innerText(),/Captain America counters Magneto/);
@@ -73,11 +89,30 @@ async function checkDraft() {
     await draft.locator('[data-draft-clear="ally"]').click();
     assert.equal(await enemy.innerText(),counterResults);
     assert.match(await ally.innerText(),/Select an ally/);
-    await hero('Hulk').click();
-    await draft.locator('[data-draft-side="enemy"]').click();
+    await pick('Hulk','left');
     await draft.locator('#draftEnemies [data-remove="Magneto"]').click();
     assert.match(await enemy.innerText(),/Select an enemy/);
-    await hero('Magneto').click();
+    await pick('Magneto','right');
+    assert.equal(await tint('Magneto'),'rgba(255, 44, 68, 0.24)');
+    await pick('Magneto','left');
+    assert.match(await team('ally').innerText(),/2 \/ 6/);
+    assert.match(await team('enemy').innerText(),/0 \/ 6/);
+    await pick('Magneto','left');
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'');
+    await page.setViewportSize({width:390,height:844});
+    await team('ally').tap();
+    await pick('Magneto','right',true);
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
+    await team('enemy').tap();
+    await pick('Magneto','left',true);
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'enemy');
+    await team('enemy').tap();
+    assert.equal(await draft.getAttribute('data-side'),'split');
+    await pick('Magneto','right',true);
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'');
+    await pick('Magneto','right',true);
+    assert.equal(await hero('Magneto').getAttribute('data-picked'),'enemy');
+    await page.setViewportSize({width:1440,height:900});
     assert.equal(calls.length,2);
     await tab('notebookPage').click();
     await tab('counterPage').click();
@@ -99,6 +134,12 @@ async function checkDraft() {
     await tab('draftPage').click();
     await page.locator('#resetTeamsBtn').click();
     assert.equal(await draft.locator('.team-slot.filled').count(),0);
+    const keyboard = hero('Hulk').locator('[data-pick="ally"]');
+    await keyboard.press('Enter');
+    assert.equal(await keyboard.getAttribute('aria-pressed'),'true');
+    assert.ok(await keyboard.evaluate(el=>document.activeElement===el));
+    await keyboard.press('Space');
+    assert.equal(await keyboard.getAttribute('aria-pressed'),'false');
     await page.reload();
     await draft.waitFor({state:'visible'});
     await checkLayout();

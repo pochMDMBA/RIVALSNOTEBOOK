@@ -409,7 +409,7 @@
         panel.teamUps = picks.length ? teamUpPairs(officialRecords(),picks,roster) : [];
         const partners = new Set(panel.teamUps.flatMap(link=>link.active?[link.hero,link.ally]:[link.hero]));
         for (const card of panel.page.querySelectorAll('.hero-card[data-hero]')) {
-          const partner = panel.page.dataset.side==='ally' && partners.has(card.dataset.hero);
+          const partner = panel.page.dataset.side!=='enemy' && card.dataset.picked!=='enemy' && partners.has(card.dataset.hero);
           card.classList.toggle('rn-teamup-partner',partner);
           if (partner) card.setAttribute('aria-description','Official Team-Up available');
         }

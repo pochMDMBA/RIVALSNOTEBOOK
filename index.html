@@ -238,10 +238,13 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
 </nav>
 <main id="draftPage" class="hidden" aria-label="Draft Builder">
  <section class="panel picker">
-  <div class="panel-top"><div class="panel-title">Hero roster</div><span class="panel-sub">Click to add or drag to either team</span></div>
+  <div class="panel-top">
+   <div class="panel-title">Hero roster</div>
+   <div class="draft-hint" id="draftHint" aria-live="polite"></div>
+  </div>
   <div class="draft-sides" role="group" aria-label="Add heroes to">
-   <button type="button" data-draft-side="ally" aria-pressed="true">Allied team <span>0 / 6</span></button>
-   <button type="button" data-draft-side="enemy" aria-pressed="false">Enemy team <span>0 / 6</span></button>
+   <button type="button" data-draft-side="ally" aria-pressed="false">Allied Team <span>0 / 6</span></button>
+   <button type="button" data-draft-side="enemy" aria-pressed="false">Enemy Team <span>0 / 6</span></button>
   </div>
   <form class="search-wrap" role="search" aria-label="Search draft heroes" autocomplete="off">
    <span class="glass" aria-hidden="true">⌕</span>
@@ -1540,6 +1543,23 @@ bindPlaybook();render();renderPlaybook();
   document.querySelectorAll('#counterPage #synergyDetails, #counterPage #officialTeamupDetails, #counterPage #comboResults, #counterPage #officialComboResults').forEach(el=>el.remove());
   const legacyAllyMount = $('synergyAllyLineup'); if (legacyAllyMount) legacyAllyMount.remove();
 
+  // A team button temporarily expands its native hit area across the whole card.
+  let draftSide = 'split';
+  function draftHeroCard({name,ult},content){
+    const picked = state.ally.includes(name) ? 'ally' : state.enemy.includes(name) ? 'enemy' : '';
+    const label = escapeHtml(name);
+    function half(side,team){
+      if (draftSide!=='split' && draftSide!==side) return '';
+      const selected = picked===side;
+      const action = selected ? 'Remove '+label+' from ' : (picked ? 'Move ' : 'Add ')+label+' to ';
+      return `<button type="button" class="draft-half" data-pick="${side}" aria-pressed="${selected}"
+        aria-label="${action}${team}" title="${action}${team}${ult?' · '+escapeHtml(ult):''}"></button>`;
+    }
+    return `<div class="hero-card${picked?' selected':''}" role="group" aria-label="${label}"
+      draggable="true" data-hero="${label}" data-picked="${picked}">${content}
+      ${half('ally','allied team')}${half('enemy','enemy team')}</div>`;
+  }
+
   // Keep the original searchable roster artwork, but render separate enemy/allied states.
   function rosterMarkup(query, side){
     const q = String(query||'').trim().toLowerCase();
@@ -1549,8 +1569,10 @@ bindPlaybook();render();renderPlaybook();
       if(!items.length) return '';
       const roleDescriptor = '';
       return `<div class="role-group"><div class="role-head"><span class="role-pill ${cls}">${role}</span>${roleDescriptor}</div><div class="hero-grid">${items.map(h=>{
+        const content = `<div class="hero-portrait"><img loading="lazy" src="${escapeHtml(h.img||'')}" alt="" onerror="this.parentElement.classList.add('broken');this.remove()"><span class="portrait-fallback">${escapeHtml(h.name.split(/\s+/).map(w=>w[0]).slice(0,2).join(''))}</span></div><span class="hero-name">${escapeHtml(h.name)}</span>`;
+        if (side==='draft') return draftHeroCard(h,content);
         const selected = state[side].includes(h.name);
-        return `<button class="hero-card ${selected?'selected':''}" draggable="true" data-hero="${escapeHtml(h.name)}" data-roster-side="${side}" title="${escapeHtml(h.name)} · ${escapeHtml(h.ult||'')}" aria-label="${selected?'Remove':'Add'} ${escapeHtml(h.name)} ${side}"><div class="hero-portrait"><img loading="lazy" src="${escapeHtml(h.img||'')}" alt="" onerror="this.parentElement.classList.add('broken');this.remove()"><span class="portrait-fallback">${escapeHtml(h.name.split(/\s+/).map(w=>w[0]).slice(0,2).join(''))}</span></div><span class="hero-name">${escapeHtml(h.name)}</span></button>`;
+        return `<button class="hero-card ${selected?'selected':''}" draggable="true" data-hero="${escapeHtml(h.name)}" data-roster-side="${side}" title="${escapeHtml(h.name)} · ${escapeHtml(h.ult||'')}" aria-label="${selected?'Remove':'Add'} ${escapeHtml(h.name)} ${side}">${content}</button>`;
       }).join('')}</div></div>`;
     }).join('') || '<div class="empty-state">No heroes match that search.</div>';
   }
@@ -1691,22 +1713,17 @@ bindPlaybook();render();renderPlaybook();
 
   // Draft Builder uses the same lineups, search and drag handlers as Notebook.
   const draft = $('draftPage');
-  let draftSide = 'ally';
   function renderDraftRoster(){
-    const grid = $('draftRosterGrid');
-    grid.innerHTML = rosterMarkup(heroQuery($('draftHeroSearch')),draftSide);
-    const opposite = draftSide === 'ally' ? 'enemy' : 'ally';
-    for (const card of grid.querySelectorAll('[data-hero]')) {
-      const name = card.dataset.hero;
-      if (state[opposite].includes(name)) {
-        card.dataset.opposite = opposite;
-        card.setAttribute('aria-label','Move '+name+' to '+(draftSide==='ally'?'allied':'enemy')+' team');
-      }
-    }
+    $('draftRosterGrid').innerHTML = rosterMarkup(heroQuery($('draftHeroSearch')),'draft');
     if (state.activePage==='draftPage') window.renderDraft?.();
   }
   function renderDraftPicker(){
-    draft.dataset.side = draftSide;
+    if (draft.dataset.side!==draftSide) {
+      draft.dataset.side = draftSide;
+      $('draftHint').innerHTML = draftSide==='split'
+        ? '<span>Left half · Ally</span><span>Right half · Enemy</span>'
+        : 'Tap the active team again to split';
+    }
     for (const button of draft.querySelectorAll('[data-draft-side]')) {
       const side = button.dataset.draftSide;
       button.setAttribute('aria-pressed',String(side===draftSide));
@@ -1722,18 +1739,23 @@ bindPlaybook();render();renderPlaybook();
   draft.addEventListener('click',event=>{
     const button = event.target.closest('button');
     if (!button || Date.now()<state.suppressClickUntil) return;
-    const {draftSide:side,draftClear,hero:name,remove,side:removeSide} = button.dataset;
-    if (side) {
-      draftSide = side;
+    const {draftSide:team,pick,draftClear,remove,side} = button.dataset;
+    if (team) {
+      draftSide = draftSide===team ? 'split' : team;
       renderDraftPicker();
     } else if (draftClear) {
       state[draftClear] = [];
       render();
     } else if (remove) {
-      removeHero(remove,removeSide);
-    } else if (name) {
-      if (state[draftSide].includes(name)) removeHero(name,draftSide);
-      else addHero(name,draftSide);
+      removeHero(remove,side);
+    } else if (pick) {
+      const name = button.closest('[data-hero]').dataset.hero;
+      if (state[pick].includes(name)) removeHero(name,pick);
+      else addHero(name,pick);
+      // Rendering replaces the card. Keep keyboard focus on the activated half.
+      if (event.detail===0) {
+        $('draftRosterGrid').querySelector(`[data-hero="${CSS.escape(name)}"] [data-pick="${pick}"]`)?.focus({preventScroll:true});
+      }
     }
   });
 
@@ -9363,8 +9385,8 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<link rel="stylesheet" href="./rn-match-stats.css?v=1456">
-<script src="./rn-match-stats.js?v=1456"></script>
+<link rel="stylesheet" href="./rn-match-stats.css?v=1457">
+<script src="./rn-match-stats.js?v=1457"></script>
 <script src="./rn-v1384-notebook-community-matchups.js?v=1456"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
