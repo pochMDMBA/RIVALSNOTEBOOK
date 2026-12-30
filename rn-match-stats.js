@@ -84,23 +84,16 @@
 
   function rank(table, picks, roster, sort) {
     const targets = [...new Set(picks)];
-    const rows = [], active = [];
+    const rows = [];
     for (const hero of roster) {
       const pairs = table.get(hero.name);
-      if (!pairs) continue;
-      const selected = targets.includes(hero.name);
+      if (!pairs || targets.includes(hero.name)) continue;
       const values = targets.map(name => pairs.get(name)).filter(Boolean);
-      if (selected) {
-        for (const p of values) {
-          if (hero.name < p.target.name) active.push({hero,...p});
-        }
-        continue;
-      }
       if (!values.length) continue;
       const mean = field => values.reduce((sum, p) => sum + p[field],0) / values.length;
       rows.push({hero, values, edge:mean('edge'), rate:mean('rate')});
     }
-    return {rows:order(rows,sort),active};
+    return {rows:order(rows,sort)};
   }
 
   // The notebook supplies only official records. Orient each pair toward the
@@ -219,9 +212,15 @@
       const image = ally?.img ? `<img src="${esc(ally.img)}" alt="" loading="lazy" onerror="this.remove()">` : '';
       return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${link.index}"
         aria-label="OFFICIAL TEAMUP WITH ${esc(link.ally)} - ${ability}. ${title}" title="${title}">
-        <span class="rn-teamup-label">OFFICIAL TEAMUP</span>
-        <span class="rn-teamup-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>
-        <span class="rn-teamup-skill">${ability}</span>
+        <span class="rn-teamup-label">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+            <path d="M9 15l6-6M7 12l-1 1a4 4 0 0 0 5.7 5.7l3-3M17 12l1-1a4 4 0 0 0-5.7-5.7l-3 3"/>
+          </svg>OFFICIAL TEAMUP
+        </span>
+        <span class="rn-teamup-ability">
+          <span class="rn-teamup-avatar" aria-hidden="true">${image}<span>${esc(initials)}</span></span>
+          <span class="rn-teamup-skill">${ability}</span>
+        </span>
       </button>`;
     }
 
@@ -247,55 +246,43 @@
         ${missing.length ? '<div class="rn-stat-note">No pair data for '+esc(missing.join(', '))+'.</div>' : ''}</div>
       </details>`;
     }
+
+    function columnLabels(headings, hint = '') {
+      return `<div class="rn-stat-labels"${hint?' title="'+esc(hint)+'"':''}>${headings}</div>`;
+    }
+
     function synergyMarkup(panel, picks) {
       const [{model,failed,loading}] = panel.entries;
       const date = model && new Date(model.generatedAt).toLocaleDateString('en-US',{
         month:'short',day:'numeric',year:'numeric',timeZone:'UTC'
       });
       const stamp = date ? ' · '+date+' UTC' : '';
-      const uncovered = model ? roster.filter(h=>!model.table.has(h.name)).map(h=>h.name) : [];
-      const info = `<details class="rn-stat-info"><summary>How to read synergy stats</summary>
-        ${model?'<p>Data for '+model.table.size+' of '+roster.length+' heroes.</p>':''}
-        <p>Win rate is the share of games won with the selected hero. Expand a row for pair counts and expected rates.</p>
-        <p>Advantage is the difference from expected in percentage points (pp). We multiply both heroes’ win odds to get the expected odds, then convert to a rate. We scale the difference by matches ÷ (matches + ${prior}) to temper small samples.</p>
-        <p>These are match results. Swaps and team choices can affect them. They do not predict individual duels or a full team’s chance to win.</p>
-        ${uncovered.length?'<p>Missing from this feed: '+esc(uncovered.join(', '))+'.</p>':''}
-        <a href="https://batru.gg/marvel-rivals/methodology" target="_blank" rel="noopener noreferrer">Source methodology ↗</a></details>`;
       const credit = `<div class="rn-stat-source">Synergies · ${source}${stamp}</div>`;
       let html = '';
       if (failed) html += `<div role="status" class="rn-stat-alert">${model ?
         'Showing saved stats. The latest update failed.' : 'Could not load synergy data.'}
         <button class="btn" type="button" data-stat-action="retry">Retry</button></div>`;
       if (loading) html += '<p class="rn-stat-note" role="status">'+(model?'Updating':'Loading')+' match data…</p>';
-      if (!picks.length) return '<div class="rn-stats">'+credit+info+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
+      if (!picks.length) return '<div class="rn-stats">'+credit+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
       const links = panel.teamUps;
-      if (!model) return '<div class="rn-stats">' + credit + info + html + '</div>';
+      if (!model) return '<div class="rn-stats">' + credit + html + '</div>';
       const table = model.table;
       const {sort} = panel;
-      const {rows,active} = rank(table,picks,roster,sort);
+      const {rows} = rank(table,picks,roster,sort);
       const unavailable = picks.filter(name => !table.has(name));
       if (unavailable.length) html += `<div class="rn-stat-alert">No stats for ${esc(unavailable.join(', '))}. Excluded from averages.</div>`;
-      if (active.length) {
-        html += `<details class="rn-active-duos" open><summary>Selected duos (${active.length})</summary>${
-          active.map(p=>withTeamUps(`<div class="rn-pair-line"><div>${portrait(p.hero)}${portrait(p.target)}
-            <span>${esc(p.hero.name)} + ${esc(p.target.name)}</span></div>
-            <div>${sizes.format(p.n)} matches · ${percent(p.rate)} wins · ${percent(p.expected)} expected</div>
-            <b class="${tone(p.edge)}">${points(p.edge)}</b></div>`,
-            links.filter(link=>link.active && link.hero===p.hero.name && link.ally===p.target.name))).join('')
-        }</details>`;
-      }
       if (rows.length) {
         const heading = (key,label) => `<button type="button" data-stat-action="sort" data-sort="${key}"
           aria-label="Sort by ${label}" aria-pressed="${sort===key}">${label}</button>`;
-        html += `<div class="rn-stat-labels"><span>Teammates · ${rows.length}</span>
-          ${heading('rate',picks.length>1?'Avg. WR':'Win rate')}${heading('edge','Advantage')}</div>`;
-        if (picks.length>1) html += '<div class="rn-stat-note">Average of available pairs, ranked by coverage first. Each pair counts equally.</div>';
+        html += columnLabels(`<span>Teammates · ${rows.length}</span>
+          ${heading('rate',picks.length>1?'Avg. WR':'Win rate')}${heading('edge','Advantage')}`,
+          picks.length>1 ? 'Each available pair counts equally. Heroes with more pair data rank first.' : '');
         html += rows.map((r,i)=>withTeamUps(card(r,i,picks),
           links.filter(link=>!link.active && link.hero===r.hero.name))).join('');
-      } else if (!unavailable.length && !active.length) {
-        html += '<div class="rn-stat-empty">No published pairs for this selection.</div>';
+      } else if (!unavailable.length) {
+        html += '<div class="rn-stat-empty">No more teammates with published stats for this selection.</div>';
       }
-      return '<div class="rn-stats">' + credit + info + html + '</div>';
+      return '<div class="rn-stats">' + credit + html + '</div>';
     }
 
     const counterBase = 'https://www.counterwatch.gg/stats/marvel-rivals/counters/';
@@ -330,11 +317,7 @@
       const {entries} = panel;
       const dates = [...new Set(entries.map(e=>e.model?.updated).filter(Boolean))];
       const url = picks.length===1 ? counterBase+heroSlug(picks[0]) : counterBase.slice(0,-1);
-      let html = `<div class="rn-stat-source">Counters · ${external(url,'Counterwatch')}${dates.length?' · '+esc(dates.join(' / ')):''}</div>
-        <details class="rn-stat-info"><summary>How to read counter ratings</summary>
-          <p>Positive favors your pick. Negative favors the enemy. Zero is even. The score measures matchup strength in duels and teamfights. It isn’t a win percentage.</p>
-          <p>The player count shows how many people contributed to each rating. Expand a hero to see who counters whom.</p>
-          ${external('https://www.counterwatch.gg/methodology','Source methodology')}</details>`;
+      let html = `<div class="rn-stat-source">Counters · ${external(url,'Counterwatch')}${dates.length?' · '+esc(dates.join(' / ')):''}</div>`;
       if (!picks.length) return html+`<div class="rn-stat-empty"><strong>Select an enemy to begin.</strong>
         <span>See who counters the enemy team.</span></div>`;
       const failed = picks.filter((_,i)=>entries[i].failed);
@@ -346,15 +329,15 @@
       if (!entries.some(e=>e.model) || entries.some(e=>e.loading && !e.model)) return html;
       const multi = picks.length>1;
       const rows = rankCounters(entries.map(e=>e.model),roster);
-      if (multi) html += '<div class="rn-stat-note">Each enemy counts equally. Incomplete matchups appear last. Expand a hero for individual ratings.</div>';
       if (!rows.length) return html+'<div class="rn-stat-empty">No rated heroes for this selection.</div>';
       let previous = '';
       for (const [i,row] of rows.entries()) {
         const group = row.values.length<picks.length ? 'Partial data' :
           row.edge>0 ? 'Favorable' : row.edge<0 ? 'Unfavorable' : 'Even';
         if (previous !== group) {
-          html += `<div class="rn-stat-labels"><span>${group}</span><span>${multi?'Pairs':'Players'}</span>
-            <span>${multi?'Avg. rating':'Rating'}</span></div>`;
+          html += columnLabels(`<span>${group}</span><span>${multi?'Pairs':'Players'}</span>
+            <span>${multi?'Avg. rating':'Rating'}</span>`,
+            multi ? 'Each enemy counts equally. Incomplete matchups appear last.' : '');
           previous = group;
         }
         html += counterCard(row,i,picks);
@@ -368,14 +351,12 @@
       const signature = JSON.stringify([lineup,sort,teamUps,
         entries.map(e=>[e.time,e.loading,e.failed,!!e.model])]);
       if (panel.last===signature) return;
-      const open = new Set(Array.from(mount.querySelectorAll('details[open]'),el=>el.dataset.statHero||el.className));
-      const duos = mount.querySelector('.rn-active-duos')?.open;
+      const open = new Set(Array.from(mount.querySelectorAll('details[open]'),el=>el.dataset.statHero));
       mount.innerHTML = kind==='synergy' ? synergyMarkup(panel,picks) :
         '<div class="rn-stats">'+counterMarkup(panel,picks)+'</div>';
       if (panel.lineup===lineup) {
         for (const el of mount.querySelectorAll('details')) {
-          if (open.has(el.dataset.statHero||el.className)) el.open = true;
-          if (duos===false && el.classList.contains('rn-active-duos')) el.open = false;
+          if (open.has(el.dataset.statHero)) el.open = true;
         }
       } else mount.scrollTop=0;
       panel.lineup = lineup;

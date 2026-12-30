@@ -53,17 +53,18 @@ async function checkDraft() {
       const [a,b] = await Promise.all([ally.boundingBox(),enemy.boundingBox()]);
       assert.ok(a && b && a.width>100 && b.width>100 && a.height>100 && b.height>100);
       assert.ok(a.x+a.width<=b.x && Math.abs(a.y-b.y)<1 && Math.abs(a.width-b.width)<1);
-      assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-stat-row,.rn-teamup-jump')]
+      assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-stat-row,.rn-teamup-jump,.rn-teamup-ability')]
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
-      assert.equal(await ally.locator('.rn-teamup-unrated').count(),0);
-      const jumps = ally.locator('.rn-teamup-jump');
-      if (a.width>340) {
-        const offsets = await jumps.evaluateAll(buttons=>buttons.map(button=>{
-          const name = button.closest('.rn-teamup-match').querySelector('.rn-stat-name');
-          return button.getBoundingClientRect().left - name.getBoundingClientRect().left;
-        }));
-        for (const offset of offsets) assert.ok(Math.abs(offset)<1,'Align Team-Up to the suggested hero');
-      }
+      assert.equal(await draft.locator('.rn-teamup-unrated,.rn-stat-info,.rn-active-duos').count(),0);
+      const aligned = await ally.locator('.rn-teamup-jump').evaluateAll(buttons=>buttons.every(button=>{
+        const badge = button.querySelector('.rn-teamup-label').getBoundingClientRect();
+        const ability = button.querySelector('.rn-teamup-ability').getBoundingClientRect();
+        const card = button.closest('.rn-teamup-match').getBoundingClientRect();
+        const center = rect=>rect.left + rect.width/2;
+        return badge.bottom < ability.top && Math.abs(center(badge)-center(ability))<1 &&
+          Math.abs(center(ability)-center(card))<1 && button.offsetHeight>=44;
+      }));
+      assert.ok(aligned,'Center the Team-Up badge above the ability button');
     };
     assert.ok(await tab('synergiesPage').isVisible());
     assert.deepEqual(await page.locator('.page-nav button').allInnerTexts(),
@@ -99,6 +100,14 @@ async function checkDraft() {
       await checkLayout();
     }
     await page.setViewportSize({width:1440,height:900});
+    await pick('Namor','left');
+    assert.doesNotMatch(await draft.innerText(),/Selected duos?|How to read/i);
+    assert.equal(await ally.locator('[data-stat-hero="Namor"]').count(),0);
+    assert.match(await ally.innerText(),/Doctor Strange/);
+    const starts = await Promise.all([ally,enemy].map(panel=>panel.locator('.rn-stat-labels').first()
+      .evaluate(labels=>labels.nextElementSibling.getBoundingClientRect().top)));
+    assert.ok(Math.abs(starts[0]-starts[1])<1,'Align the first results with multiple heroes selected');
+    await checkLayout();
     await draft.locator('[data-draft-clear="ally"]').click();
     assert.equal(await enemy.innerText(),counterResults);
     assert.match(await ally.innerText(),/Select an ally/);
@@ -160,7 +169,7 @@ async function checkDraft() {
     assert.match(await jump.innerText(),/GAMMA MONSTRO \(Namor\)/);
     assert.doesNotMatch(await jump.innerText(),/Hulk|WITH/);
     assert.match(await jump.getAttribute('title'),/Hulk/);
-    await jump.click();
+    await jump.locator('.rn-teamup-label').click();
     const selected = page.locator('#comboResults .rn-teamup-target');
     await selected.waitFor({state:'visible'});
     assert.equal(await tab('notebookPage').getAttribute('aria-pressed'),'true');

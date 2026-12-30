@@ -22,13 +22,13 @@ test('allied odds stay symmetric and small samples shrink',()=>{
   assert.equal(a.rate,.55);
   assert.ok(!table.has('Dracula'));
 });
-test('win rate sorting, team averages, selected duos and missing coverage',()=>{
+test('win rate sorting and team averages exclude selected heroes and missing coverage',()=>{
   const {table} = buildModel(fixture,roster);
   const order = sort=>rank(table,['Spider-Man'],roster,sort).rows;
   assert.equal(order('edge')[0].hero.name,'Namor');
   assert.equal(order('rate')[0].hero.name,'Hulk');
-  const {rows,active} = rank(table,['Spider-Man','Namor','Dracula'],roster,'edge');
-  assert.equal(active.length,1);
+  const {rows} = rank(table,['Spider-Man','Namor','Dracula'],roster,'edge');
+  assert.deepEqual(rows.map(r=>r.hero.name),['Hulk']);
   assert.equal(rows.length,1);
   assert.equal(rows[0].values.length,2);
   near(rows[0].rate,.605);
@@ -225,10 +225,10 @@ test('draft lists load independently, retry separately and restore saved feeds',
   assert.equal(calls.length,3);
   assert.match(synergy.innerHTML,/Open Namor \+ Spider-Man Team-Up in Notebook/);
   assert.doesNotMatch(synergy.innerHTML,/Open Dracula|rn-teamup-unrated|without stats|TEST SKILL TWO/);
-  assert.match(synergy.innerHTML,/rn-teamup-label">OFFICIAL TEAMUP<\/span>/);
   const buttons = [...synergy.innerHTML.matchAll(/<button [^>]*data-stat-action="teamup"[^>]*>([\s\S]*?)<\/button>/g)];
   assert.equal(buttons.length,1);
   const body = buttons[0][1];
+  assert.match(body,/rn-teamup-label">\s*<svg[^>]*>[\s\S]*?<\/svg>OFFICIAL TEAMUP\s*<\/span>\s*<span class="rn-teamup-ability">/);
   assert.match(body,/rn-teamup-avatar"[^>]*><img src="Spider-Man\.webp"/);
   assert.doesNotMatch(body,/rn-synergy-team-name|>Spider-Man<|>WITH</);
   assert.match(body,/rn-teamup-skill">TEST SKILL \(Namor\)<\/span>/);
@@ -237,5 +237,11 @@ test('draft lists load independently, retry separately and restore saved feeds',
   synergy.click({statAction:'teamup',pair:'0'});
   assert.equal(opened.id,'one');
   assert.equal(opened.hero,'Namor');
+  assert.equal(counter.innerHTML,counterList);
+  ally=['Spider-Man','Namor'];
+  render();
+  assert.doesNotMatch(synergy.innerHTML+counter.innerHTML,/Selected duos?|How to read|rn-stat-info|rn-active-duos/i);
+  assert.doesNotMatch(synergy.innerHTML,/data-stat-hero="(?:Spider-Man|Namor)"|rn-teamup-jump/);
+  assert.match(synergy.innerHTML,/data-stat-hero="Hulk"/);
   assert.equal(counter.innerHTML,counterList);
 });
