@@ -252,7 +252,7 @@
       </button>`;
     }
 
-    function recommendation(panel,row,idx) {
+    function recommendation(panel,row,idx,compact) {
       const {hero,rate,edge} = row;
       const synergy = panel.kind==='synergy';
       const links = synergy ? panel.teamUps.filter(link=>!link.active && link.hero===hero.name) : [];
@@ -273,9 +273,10 @@
           <div class="rn-stat-identity">
             <span class="rn-stat-position">${idx+1}</span>${portrait(hero)}
             <strong class="rn-stat-name">${esc(hero.name)}</strong>
+            ${compact?button:''}
           </div>
           <div class="rn-stat-values">
-            <div class="rn-stat-primary">${button}${synergy?`<span class="rn-stat-rate">${percent(rate)}</span>`:score}</div>
+            <div class="rn-stat-primary">${compact?'':button}${synergy?`<span class="rn-stat-rate">${percent(rate)}</span>`:score}</div>
             ${synergy?score:''}
           </div>
         </div>
@@ -291,12 +292,12 @@
     function roleGrid(panel,rows) {
       const {visibleRoles} = panel;
       let tracks = 1;
-      const compact = visibleRoles.length>1 ? ' rn-compact' : '';
+      const compact = visibleRoles.length>1;
       const columns = visibleRoles.map(role => {
         const matches = rows?.filter(row=>row.hero.role===role);
         if (matches) tracks = Math.max(tracks,1+Math.max(1,matches.length));
-        const cards = matches ? matches.map((row,i)=>recommendation(panel,row,i)).join('') || '<div class="rn-no-ratings">No data</div>' : '';
-        return `<section class="rn-role-list${compact}" data-role="${role}">
+        const cards = matches ? matches.map((row,i)=>recommendation(panel,row,i,compact)).join('') || '<div class="rn-no-ratings">No data</div>' : '';
+        return `<section class="rn-role-list${compact?' rn-compact':''}" data-role="${role}">
           <h3>${role}</h3>${cards}</section>`;
       });
       return `<div class="rn-role-grid" style="--ranks:${tracks}">${columns.join('')}</div>`;

@@ -296,7 +296,7 @@
   .rn-stat-values {gap:4px;min-height:24px}
   .rn-stat-rate,.rn-stat-edge {text-align:center;font-size:11px}
   .rn-stat-edge {min-width:0;padding:3px 5px}
-  #draftCounters .rn-stat-primary,#draftCounters .rn-stat-edge {flex:1}
+  #draftCounters .rn-role-list:not(.rn-compact) :is(.rn-stat-primary,.rn-stat-edge) {flex:1}
   #draftPage .rn-notebook-jump {width:23px;height:23px}
   .rn-stat-labels {grid-template-columns:1fr auto;text-align:left;padding-inline:3px;gap:2px}
   .rn-stat-labels span:first-child {grid-column:1/-1}
@@ -358,11 +358,12 @@
 }
 .rn-compact .rn-stat-face {grid-area:1/1;width:32px;height:32px}
 .rn-compact .rn-stat-name {grid-area:1/2;font-size:12px}
-.rn-compact .rn-stat-values {min-height:24px;gap:3px}
-.rn-compact .rn-stat-primary {gap:4px}
+.rn-compact .rn-notebook-jump {grid-area:1/3;justify-self:end}
+.rn-compact .rn-stat-values {min-height:24px;gap:3px;flex-wrap:wrap}
 .rn-compact .rn-stat-rate,.rn-compact .rn-stat-edge {font-size:12px}
-.rn-compact .rn-stat-edge {padding:3px 4px;min-width:0}
-#draftCounters .rn-compact .rn-stat-primary,#draftCounters .rn-compact .rn-stat-edge {flex:1;text-align:center}
+.rn-compact .rn-stat-edge {padding:3px 4px;min-width:0;margin-left:auto;text-align:right}
+#draftCounters .rn-compact .rn-stat-values {justify-content:flex-end}
+#draftCounters .rn-compact .rn-stat-edge {min-width:48px}
 #draftPage .rn-compact .rn-draft-actions {padding:0 6px 6px}
 #draftPage .rn-compact .rn-teamup-stack {gap:2px;width:75px}
 #draftPage .rn-compact .rn-teamup-jump {gap:1px}
@@ -379,7 +380,6 @@
   .rn-compact .rn-stat-face {width:25px;height:25px}
   .rn-compact .rn-stat-name,.rn-compact .rn-stat-rate,.rn-compact .rn-stat-edge {font-size:11px}
   .rn-compact .rn-stat-edge {padding-inline:3px}
-  .rn-compact .rn-stat-primary {gap:3px}
   #draftPage .rn-compact .rn-notebook-jump {width:20px;height:22px}
   #draftPage .rn-compact .rn-notebook-jump svg {width:14px;height:14px}
   #draftPage .rn-compact .rn-draft-actions {padding:0 4px 5px}
@@ -388,14 +388,9 @@
   #draftPage .rn-compact .rn-teamup-ability {gap:2px}
 }
 @container (max-width:118px) {
-  #draftSynergies .rn-compact .rn-stat-values {flex-direction:column;align-items:stretch}
-  #draftSynergies .rn-compact .rn-stat-primary {min-height:22px;justify-content:center}
-}
-@container (max-width:105px) {
-  .rn-compact .rn-stat-identity {grid-template-columns:minmax(0,1fr);justify-items:center}
-  .rn-compact .rn-stat-position {margin-left:calc(50% - 21px)}
-  .rn-compact .rn-stat-name {grid-area:2/1;text-align:center;min-height:26px;display:grid;align-items:center}
-  #draftPage .rn-compact .rn-draft-actions {justify-content:center}
+  .rn-compact .rn-stat-identity {grid-template-columns:minmax(0,1fr) auto;gap:3px}
+  .rn-compact .rn-notebook-jump {grid-area:1/2}
+  .rn-compact .rn-stat-name {grid-area:2/1/3/-1;min-height:26px;display:grid;align-items:center}
 }
 @container (max-width:292px) {
   .rn-role-list h3 {font-size:9px}

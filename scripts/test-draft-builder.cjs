@@ -99,20 +99,28 @@ async function checkDraft() {
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
       assert.equal(await draft.locator('.rn-teamup-unrated,.rn-stat-info,.rn-active-duos').count(),0);
       assert.equal(await draft.locator('details,summary,.rn-stat-breakdown,.rn-pair-line').count(),0);
-      assert.ok(await draft.locator('.rn-notebook-jump').evaluateAll(buttons=>buttons.every(button=>{
+      assert.ok(await draft.locator('.rn-stat-row').evaluateAll(rows=>rows.every(row=>{
+        const compact = !!row.closest('.rn-compact');
+        const edge = row.querySelector('.rn-stat-edge').getBoundingClientRect();
+        const values = row.querySelector('.rn-stat-values').getBoundingClientRect();
+        if (compact && Math.abs(edge.right-values.right)>1) return false;
+        const button = row.querySelector('.rn-notebook-jump');
+        if (!button) return true;
+        if (button.textContent.trim() || !button.querySelector('svg') || !button.title) return false;
         const rect = button.getBoundingClientRect();
-        const metric = button.nextElementSibling;
-        const value = metric.getBoundingClientRect();
-        const isSynergy = !!button.closest('#draftSynergies');
-        return !button.textContent.trim() && button.querySelector('svg') && button.title &&
-          metric.matches(isSynergy?'.rn-stat-rate':'.rn-stat-edge') &&
-          rect.right<=value.left && Math.abs(rect.top+rect.height/2-value.top-value.height/2)<1;
-      })),'Use only the book icon, immediately to the left of the primary stat');
+        if (compact) {
+          const name = row.querySelector('.rn-stat-name').getBoundingClientRect();
+          return rect.bottom<=edge.top && Math.abs(rect.right-edge.right)<1 &&
+            (rect.left>=name.right || rect.bottom<=name.top);
+        }
+        const primary = row.querySelector('.rn-stat-rate,.rn-stat-edge').getBoundingClientRect();
+        return rect.right<=primary.left && Math.abs(rect.top+rect.height/2-primary.top-primary.height/2)<1;
+      })),'Place the book above right-aligned points for multiple roles and left of the primary stat for one role');
       const aligned = await ally.locator('.rn-teamup-match').evaluateAll(cards=>cards.every(card=>{
         const rect = selector=>card.querySelector(selector).getBoundingClientRect();
         const rate = rect('.rn-stat-rate'), edge = rect('.rn-stat-edge');
         const compact = card.closest('.rn-compact');
-        const aligned = r=>card.clientWidth<=105 ? Math.abs((r.left+r.right-edge.left-edge.right)/2)<1 : Math.abs(edge.right-r.right)<1;
+        const aligned = r=>Math.abs(edge.right-r.right)<1;
         if (card.querySelectorAll('.rn-teamup-label').length!==1) return false;
         const badge = rect('.rn-teamup-label');
         if (!aligned(badge) || badge.top<Math.max(rate.bottom,edge.bottom)) return false;
