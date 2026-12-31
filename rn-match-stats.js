@@ -118,13 +118,23 @@
     return;
   }
 
-  window.createRivalsStats = function createRivalsStats(roster, openTeamUp, esc, officialRecords = () => []) {
+  window.createRivalsStats = function createRivalsStats(roster, openTeamUp, esc, officialRecords = () => [], notebook = {}) {
     const panels = new Map();
-    const roleToggle = document.getElementById('draftAllRoles');
-    let allRoles = false;
-    roleToggle?.addEventListener('click', () => {
-      allRoles = !allRoles;
-      roleToggle.setAttribute('aria-pressed',String(allRoles));
+    const roleFilters = document.getElementById('draftRoles');
+    const roles = ['Vanguard','Duelist','Strategist'];
+    const readRoles = () => roleFilters
+      ? Array.from(roleFilters.querySelectorAll('input:checked'),input=>input.value)
+      : roles;
+    try {
+      const saved = JSON.parse(localStorage.getItem('rnDraftRoles'));
+      if (roleFilters && Array.isArray(saved) && saved.every(role=>roles.includes(role))) {
+        for (const input of roleFilters.querySelectorAll('input')) input.checked = saved.includes(input.value);
+      }
+    } catch { /* Use the default selections when storage is unavailable. */ }
+    let visibleRoles = readRoles();
+    roleFilters?.addEventListener('change', () => {
+      visibleRoles = readRoles();
+      try { localStorage.setItem('rnDraftRoles',JSON.stringify(visibleRoles)); } catch {}
       for (const panel of panels.values()) {
         draw(panel);
         panel.mount.scrollTop = 0;
@@ -193,6 +203,8 @@
         if (target.dataset.statAction === 'teamup') {
           const link = panel.teamUps[Number(target.dataset.pair)];
           if (link) openTeamUp(link);
+        } else if (target.dataset.statAction === 'notebook') {
+          if (panel.notebookHeroes.has(target.dataset.heroName)) notebook.open(kind,target.dataset.heroName);
         } else if (target.dataset.statAction === 'retry') {
           for (const entry of panel.entries) if (entry.failed) load(entry);
           draw(panel);
@@ -230,7 +242,7 @@
       // The selected ally stays on the left. Only the arrow changes direction.
       const direction = beneficiary===ally ? 'left' : beneficiary===hero ? 'right' : 'unknown';
       const symbol = {left:'←',right:'→',unknown:'+'}[direction];
-      const title = esc(ally+' '+symbol+' '+hero+' · Open in Notebook');
+      const title = esc(ally+' '+symbol+' '+hero+' · Official Team-Up · Open in Notebook');
       const label = esc('Open '+ally+' + '+hero+' Team-Up in Notebook'+(beneficiary?'. Benefits '+beneficiary:''));
       return `<button type="button" class="rn-teamup-jump" data-stat-action="teamup" data-pair="${index}"
         aria-label="${label}" title="${title}">
@@ -246,27 +258,29 @@
       </button>`;
     }
 
-    function withTeamUps(content,links) {
-      if (!links.length) return content;
-      // A single badge can open its pair. Shared badges label the list instead.
+    function recommendation(panel,hero,content,links=[]) {
+      const title = esc('Open '+hero.name+' in My Notebook');
+      const button = panel.notebookHeroes.has(hero.name) ? `<button class="rn-notebook-jump" type="button"
+        data-stat-action="notebook" data-hero-name="${esc(hero.name)}" title="${title}" aria-label="${title}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" stroke-linejoin="round"/>
+        </svg><span>Notebook</span></button>` : '';
       const single = links.length===1;
-      return `<div class="rn-teamup-match">${content}
-        <div class="rn-teamup-actions"><div class="rn-teamup-stack">
-          ${single?'':teamUpBadge}
-          ${links.map(link=>teamUpButton(link,single)).join('')}
-        </div></div></div>`;
+      const teamUps = links.length ? `<div class="rn-teamup-stack">
+        ${single?'':teamUpBadge}
+        ${links.map(link=>teamUpButton(link,single)).join('')}
+      </div>` : '';
+      const footer = button || teamUps ? `<div class="rn-draft-actions">${button}${teamUps}</div>` : '';
+      return `<div class="rn-draft-card${teamUps?' rn-teamup-match':''}">${content}${footer}</div>`;
     }
 
     function card(row, idx, picks) {
       const {hero,rate,edge,values} = row;
       const missing = picks.filter(name => !values.some(p => p.target.name === name));
-      const sample = picks.length === 1 ? sizes.format(values[0].n)+' matches' :
-        values.length+' / '+picks.length+' pairs';
-      const info = allRoles ? esc(hero.role)+' · '+sample : missing.length ? sample : '';
       return `<details class="rn-stat-row" data-stat-hero="${esc(hero.name)}">
         <summary>
           <span class="rn-stat-position">${idx+1}</span>${portrait(hero)}
-          <span class="rn-stat-name"><strong>${esc(hero.name)}</strong>${info ? `<small>${info}</small>` : ''}</span>
+          <span class="rn-stat-name"><strong>${esc(hero.name)}</strong></span>
           <span class="rn-stat-rate">${percent(rate)}</span>
           <b class="rn-stat-edge ${tone(edge)}">${points(edge)}</b>
         </summary>
@@ -279,15 +293,18 @@
       return `<div class="rn-stat-labels"${hint?' title="'+esc(hint)+'"':''}>${headings}</div>`;
     }
 
-    // Split the already sorted list, keeping coverage and tie breaks identical in both views.
+    // Filter after ranking so column choices never change scores or tie breaks.
     function roleGrid(rows, renderRow) {
-      const columns = ['Vanguard','Duelist','Strategist'].map(role => {
+      let tracks = 1;
+      const compact = visibleRoles.length>1 ? ' rn-compact' : '';
+      const columns = visibleRoles.map(role => {
         const matches = rows?.filter(row=>row.hero.role===role);
+        if (matches) tracks = Math.max(tracks,1+Math.max(1,matches.length));
         const cards = matches ? matches.map(renderRow).join('') || '<div class="rn-no-ratings">No data</div>' : '';
-        return `<section class="rn-role-list" data-role="${role}">
+        return `<section class="rn-role-list${compact}" data-role="${role}">
           <h3>${role}</h3>${cards}</section>`;
       });
-      return '<div class="rn-role-grid">'+columns.join('')+'</div>';
+      return `<div class="rn-role-grid" style="--ranks:${tracks}">${columns.join('')}</div>`;
     }
 
     function synergyMarkup(panel, picks) {
@@ -302,7 +319,7 @@
         'Showing saved stats. The latest update failed.' : 'Could not load synergy data.'}
         <button class="btn" type="button" data-stat-action="retry">Retry</button></div>`;
       if (loading) html += '<p class="rn-stat-note" role="status">'+(model?'Updating':'Loading')+' match data…</p>';
-      if (!picks.length) return '<div class="rn-stats">'+credit+(allRoles?'':roleGrid())+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
+      if (!picks.length) return '<div class="rn-stats">'+credit+roleGrid()+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
       const links = panel.teamUps;
       if (!model) return '<div class="rn-stats">' + credit + html + '</div>';
       const table = model.table;
@@ -313,12 +330,11 @@
       if (rows.length) {
         const heading = (key,label) => `<button type="button" data-stat-action="sort" data-sort="${key}"
           aria-label="Sort by ${label}" aria-pressed="${sort===key}">${label}</button>`;
-        html += columnLabels(`<span>Teammates · ${rows.length}</span>
+        html += columnLabels(`<span>Teammates · ${rows.filter(r=>visibleRoles.includes(r.hero.role)).length}</span>
           ${heading('rate',picks.length>1?'Avg. WR':'Win rate')}${heading('edge','Advantage')}`,
           picks.length>1 ? 'Each available pair counts equally. Heroes with more pair data rank first.' : '');
-        const teammate = (r,i)=>withTeamUps(card(r,i,picks),
-          links.filter(link=>!link.active && link.hero===r.hero.name));
-        html += allRoles ? rows.map(teammate).join('') : roleGrid(rows,teammate);
+        html += roleGrid(rows,(r,i)=>recommendation(panel,r.hero,card(r,i,picks),
+          links.filter(link=>!link.active && link.hero===r.hero.name)));
       } else if (!unavailable.length) {
         html += '<div class="rn-stat-empty">No more teammates with published stats for this selection.</div>';
       }
@@ -328,22 +344,14 @@
     const counterBase = 'https://www.counterwatch.gg/stats/marvel-rivals/counters/';
     const external = (url,label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
     const rating = n => (n>0?'+':n<0?'−':'') + Math.abs(n).toFixed(Number.isInteger(n*10)?1:2);
-    function counterGroup(row,picks) {
-      return row.values.length<picks.length ? 'Partial data' :
-        row.edge>0 ? 'Favorable' : row.edge<0 ? 'Unfavorable' : 'Even';
-    }
     function counterCard(row,idx,picks) {
       const {hero,edge,values} = row;
-      const multi = picks.length>1;
-      const count = multi ? values.length+'/'+picks.length : allRoles ? '' : counterGroup(row,picks);
       const missing = picks.filter(name=>!values.some(p=>p.target.name===name));
-      const label = multi ? values.filter(p=>p.edge>0).length+' favorable' :
-        (edge>0?'Counters ':edge<0?'Countered by ':'Even with ')+picks[0];
       return `<details class="rn-stat-row" data-stat-hero="${esc(hero.name)}">
         <summary>
           <span class="rn-stat-position">${idx+1}</span>${portrait(hero)}
-          <span class="rn-stat-name"><strong>${esc(hero.name)}</strong>${allRoles ? `<small>${esc(hero.role)} · ${esc(label)}</small>` : ''}</span>
-          ${count ? `<span class="rn-stat-rate">${count}</span>` : ''}<b class="rn-stat-edge ${tone(edge)}">${rating(edge)}</b>
+          <span class="rn-stat-name"><strong>${esc(hero.name)}</strong></span>
+          <b class="rn-stat-edge ${tone(edge)}">${rating(edge)}</b>
         </summary>
         <div class="rn-stat-breakdown">${values.map(p=>{
           const direction = p.edge>0 ? hero.name+' counters '+p.target.name :
@@ -361,7 +369,7 @@
       const dates = [...new Set(entries.map(e=>e.model?.updated).filter(Boolean))];
       const url = picks.length===1 ? counterBase+heroSlug(picks[0]) : counterBase.slice(0,-1);
       let html = `<div class="rn-stat-source">Counters · ${external(url,'Counterwatch')}${dates.length?' · '+esc(dates.join(' / ')):''}</div>`;
-      if (!picks.length) return html+(allRoles?'':roleGrid())+`<div class="rn-stat-empty"><strong>Select an enemy to begin.</strong>
+      if (!picks.length) return html+roleGrid()+`<div class="rn-stat-empty"><strong>Select an enemy to begin.</strong>
         <span>See who counters the enemy team.</span></div>`;
       const failed = picks.filter((_,i)=>entries[i].failed);
       const loading = entries.some(e=>e.loading);
@@ -373,36 +381,33 @@
       const multi = picks.length>1;
       const rows = rankCounters(entries.map(e=>e.model),roster);
       if (!rows.length) return html+'<div class="rn-stat-empty">No rated heroes for this selection.</div>';
-      const heading = group => columnLabels(`<span>${group}</span>${multi?'<span>Pairs</span>':''}
-        <span>${multi?'Avg. rating':'Rating'}</span>`,
+      const count = rows.filter(r=>visibleRoles.includes(r.hero.role)).length;
+      const heading = columnLabels(`<span>Counters · ${count}</span><span>${multi?'Avg. rating':'Rating'}</span>`,
         multi ? 'Each enemy counts equally. Incomplete matchups appear last.' : '');
-      if (!allRoles) return html+heading('Counters · '+rows.length)+roleGrid(rows,(row,i)=>counterCard(row,i,picks));
-      let previous = '';
-      for (const [i,row] of rows.entries()) {
-        const group = counterGroup(row,picks);
-        if (previous !== group) {
-          html += heading(group);
-          previous = group;
-        }
-        html += counterCard(row,i,picks);
-      }
-      return html;
+      return html+heading+roleGrid(rows,(row,i)=>recommendation(panel,row.hero,counterCard(row,i,picks)));
     }
 
     function draw(panel) {
       const {mount,kind,picks,entries,sort,teamUps} = panel;
       const lineup = JSON.stringify(picks);
-      const signature = JSON.stringify([lineup,sort,allRoles,teamUps,
+      const signature = JSON.stringify([lineup,sort,visibleRoles,teamUps,[...panel.notebookHeroes],
         entries.map(e=>[e.time,e.loading,e.failed,!!e.model])]);
       if (panel.last===signature) return;
-      const open = new Set(Array.from(mount.querySelectorAll('details[open]'),el=>el.dataset.statHero));
-      mount.innerHTML = kind==='synergy' ? synergyMarkup(panel,picks) :
-        '<div class="rn-stats">'+counterMarkup(panel,picks)+'</div>';
-      if (panel.lineup===lineup) {
+      // Keep expanded results when a role is temporarily hidden.
+      if (panel.lineup!==lineup) {
+        panel.open = new Set();
+        mount.scrollTop = 0;
+      } else {
         for (const el of mount.querySelectorAll('details')) {
-          if (open.has(el.dataset.statHero)) el.open = true;
+          if (el.open) panel.open.add(el.dataset.statHero);
+          else panel.open.delete(el.dataset.statHero);
         }
-      } else mount.scrollTop=0;
+      }
+      mount.innerHTML = !visibleRoles.length ? '<div class="rn-stats"><div class="rn-stat-empty">Select a role to see recommendations.</div></div>' :
+        kind==='synergy' ? synergyMarkup(panel,picks) : '<div class="rn-stats">'+counterMarkup(panel,picks)+'</div>';
+      for (const el of mount.querySelectorAll('details')) {
+        if (panel.open.has(el.dataset.statHero)) el.open = true;
+      }
       panel.lineup = lineup;
       panel.last = signature;
     }
@@ -411,6 +416,7 @@
       const panel = panels.get(kind) || setup(mount,kind);
       const picks = panel.picks = [...new Set(names)];
       const synergy = kind==='synergy';
+      panel.notebookHeroes = picks.length && notebook.matches ? notebook.matches(kind,picks) : new Set();
       if (synergy) {
         panel.teamUps = picks.length ? teamUpPairs(officialRecords(),picks,roster) : [];
         const partners = new Set(panel.teamUps.flatMap(link=>link.active?[link.hero,link.ally]:[link.hero]));

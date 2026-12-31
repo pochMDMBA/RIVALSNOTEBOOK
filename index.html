@@ -227,10 +227,12 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
  </div>
 </header>
 <nav class="page-nav" aria-label="Main sections">
+ <button type="button" class="rn-history" id="rnBack" aria-label="Back" title="Back" disabled>←</button>
  <button class="page-tab" data-page="draftPage">DRAFT BUILDER</button>
  <button class="page-tab active" data-page="notebookPage">NOTEBOOK</button>
  <button class="page-tab" data-page="groupsPage">GROUPS <span id="groupTabCount">0</span></button>
  <button class="page-tab" data-page="playbookPage">PLAYBOOK</button>
+ <button type="button" class="rn-history" id="rnForward" aria-label="Forward" title="Forward" disabled>→</button>
 </nav>
 <nav id="notebookSections" aria-label="Notebook sections">
  <button class="page-tab active" data-page="synergiesPage">SYNERGIES <span id="synergyTabCount">0</span></button>
@@ -239,12 +241,13 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
 <main id="draftPage" class="hidden" aria-label="Draft Builder">
  <section class="panel picker">
   <div class="panel-top">
-   <div>
-    <div class="panel-title">Hero roster</div>
-    <div class="draft-hint" id="draftHint" aria-live="polite"></div>
-   </div>
-   <button type="button" id="draftAllRoles" aria-pressed="false" aria-controls="draftSynergies draftCounters"
-     title="Rank all roles together in Synergies and Counterpicker">All Roles</button>
+   <div class="panel-title">Hero roster</div>
+   <div class="draft-hint" id="draftHint" aria-live="polite"></div>
+  </div>
+  <div id="draftRoles" role="group" aria-label="Show roles in Synergies and Counterpicker">
+   <label><input type="checkbox" value="Vanguard" checked>Vanguard</label>
+   <label><input type="checkbox" value="Duelist" checked>Duelist</label>
+   <label><input type="checkbox" value="Strategist" checked>Strategist</label>
   </div>
   <div class="draft-sides" role="group" aria-label="Add heroes to">
    <button type="button" data-draft-side="ally" aria-pressed="false">Allied Team <span>0 / 6</span></button>
@@ -9397,9 +9400,9 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<link rel="stylesheet" href="./rn-match-stats.css?v=1462">
-<script src="./rn-match-stats.js?v=1462"></script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1460"></script>
+<link rel="stylesheet" href="./rn-match-stats.css?v=1463">
+<script src="./rn-match-stats.js?v=1463"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1463"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>

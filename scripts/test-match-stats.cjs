@@ -158,8 +158,7 @@ test('draft lists load independently, retry separately and restore saved feeds',
   }
   const calls=[];
   let ok=false;
-  const toggle = element();
-  const context = {localStorage, window:{},document:{getElementById:()=>toggle},AbortController,
+  const context = {localStorage, window:{},document:{getElementById:()=>null},AbortController,
     setTimeout,clearTimeout,fetch:async url=>{
       calls.push(url);
       const ally=url==='/api/rivals-stats?v=3';
@@ -207,7 +206,7 @@ test('draft lists load independently, retry separately and restore saved feeds',
   await settle();
   assert.match(counter.innerHTML,/Captain America counters Magneto/);
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
-  assert.match(counter.innerHTML,/Unfavorable/);
+  assert.doesNotMatch(counter.innerHTML,/favorable|>Even<|>Pairs</i);
   assert.match(counter.innerHTML,/counterwatch\.gg\/stats\/marvel-rivals\/counters\/magneto/);
   assert.doesNotMatch(counter.innerHTML,/players|player count|1,256/i);
   assert.match(counter.innerHTML,/\+1\.9/);

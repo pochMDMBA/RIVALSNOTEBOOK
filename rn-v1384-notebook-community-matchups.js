@@ -17,12 +17,85 @@
     () => localRecords('synergy').filter(isOfficialTeamUp).map(record => ({
       id:record.id, a:record.a, b:record.b,
       beneficiary:officialTeamupAbilityDetails(record)?.beneficiary
-    })));
+    })), {matches:matchingNotebookHeroes,open:openDraftEntry});
+
   function openDraftTeamUp(link) {
-    const panel = panels.synergy;
+    openDraftEntry('synergy',link.hero,link);
+  }
+  function openDraftEntry(kind,hero,teamUp) {
+    const panel = panels[kind];
     panel.view = 'mine';
-    panel.teamUpFocus = {...link,lineup:JSON.stringify(selectedHeroes('synergy')),pending:true};
-    window.switchPage('synergiesPage');
+    panel.draftFocus = {hero,teamUp,lineup:JSON.stringify(selectedHeroes(kind)),pending:true};
+    window.switchPage(kind==='synergy'?'synergiesPage':'counterPage');
+  }
+
+  // Use the same records, filters and matchup direction as My Notebook.
+  function matchingNotebookHeroes(kind,picks) {
+    const selected = new Set(picks.map(identityText));
+    const names = new Set();
+    for (const record of privateRows(kind).concat(notebookExtras(kind,picks))) {
+      if (kind==='synergy') {
+        if (selected.has(identityText(record.a))) names.add(identityText(record.b));
+        if (selected.has(identityText(record.b))) names.add(identityText(record.a));
+      } else if (selected.has(identityText(record.against))) names.add(identityText(record.hero));
+    }
+    return new Set(HEROES.filter(hero=>names.has(identityText(hero.name))).map(hero=>hero.name));
+  }
+
+  // Keep navigation inside the app. Returning to a page must not undo lineup edits.
+  let rememberView = () => {};
+  function installNavigation() {
+    const back = $('rnBack'), forward = $('rnForward');
+    const previous = [], next = [];
+    const switchPage = window.switchPage;
+    const pagePanel = page => page==='synergiesPage' ? panels.synergy :
+      page==='counterPage' ? panels.counter_tip : null;
+    const scrollers = page => [...$(page).querySelectorAll('.result-scroll,.roster-scroll')];
+    function capture() {
+      const page = stateRef().activePage, panel = pagePanel(page);
+      return {page,view:panel?.view,focus:panel?.draftFocus,
+        top:window.scrollY,scroll:scrollers(page).map(node=>node.scrollTop)};
+    }
+    function update() {
+      back.disabled = !previous.length;
+      forward.disabled = !next.length;
+    }
+    rememberView = () => {
+      previous.push(capture());
+      if (previous.length>60) previous.shift();
+      next.length = 0;
+      update();
+    };
+    function show(page) {
+      const old = pagePanel(stateRef().activePage);
+      if (old && old!==pagePanel(page)) old.draftFocus = null;
+      switchPage(page);
+      // Synergies is already rendered by switchPage. Refresh counter links as well.
+      if (page==='counterPage') renderPanel(panels.counter_tip);
+    }
+    window.switchPage = function(page=stateRef().activePage) {
+      if (page!==stateRef().activePage) rememberView();
+      show(page);
+    };
+    function move(from,to) {
+      if (!from.length) return;
+      to.push(capture());
+      const saved = from.pop(), panel = pagePanel(saved.page);
+      if (panel) {
+        panel.view = saved.view;
+        panel.draftFocus = saved.focus;
+      }
+      show(saved.page);
+      update();
+      requestAnimationFrame(()=>{
+        if (stateRef().activePage!==saved.page) return;
+        scrollers(saved.page).forEach((node,i)=>{node.scrollTop = saved.scroll[i] || 0;});
+        window.scrollTo({top:saved.top,behavior:'instant'});
+      });
+    }
+    back.addEventListener('click',()=>move(previous,next));
+    forward.addEventListener('click',()=>move(next,previous));
+    update();
   }
 
   // Keep the role-column renderer before the notebook takes over the public entry point.
@@ -1107,9 +1180,9 @@
           entry.className = 'rn-synergy-team-entry';
           if (isOfficialTeamUp(item.record)) entry.classList.add('rn-official-teamup-entry');
           // A selected duo appears in two groups. Mark only the one we opened.
-          if (!isCommunity && matchesFocusedTeamUp(item.record,panel.teamUpFocus) &&
-              group.key===identityText(panel.teamUpFocus.hero)) {
-            markFocusedTeamUp(entry,panel.teamUpFocus);
+          if (!isCommunity && matchesFocusedTeamUp(item.record,panel.draftFocus?.teamUp) &&
+              group.key===identityText(panel.draftFocus.hero)) {
+            markFocusedTeamUp(entry,panel.draftFocus.teamUp);
           }
 
           const entryHeader = document.createElement('div');
@@ -1327,21 +1400,32 @@
     if (panel.kind === 'synergy') {
       if (!isCommunity) applyOfficialTeamupDescriptions(extras.filter(isOfficialTeamUp));
       panel.mount.innerHTML = renderSynergyGroups(panel,records,rows,isCommunity);
-      const focus = panel.teamUpFocus;
-      if (focus?.pending) {
-        // Resolve the live element after any synchronous notebook rerenders.
-        requestAnimationFrame(()=>{
-          if (panel.teamUpFocus !== focus || !focus.pending) return;
-          const target = panel.mount.querySelector('.rn-teamup-target');
-          if (!target) return;
-          focus.pending = false;
-          target.focus({preventScroll:true});
-          target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-        });
-      }
     } else {
       renderCounters.call(window,{tips:records});
       decorateCounterCards(panel,rows,isCommunity);
+    }
+    const focus = panel.draftFocus;
+    if (!isCommunity && focus) {
+      const cards = panel.mount.querySelectorAll('[data-suggestion-hero],[data-counter-suggestion]');
+      const card = [...cards].find(el=>identityText(el.dataset.suggestionHero ||
+        el.dataset.counterSuggestion)===identityText(focus.hero));
+      if (card) {
+        // Reveal just this destination even when Hide All is the current default.
+        const flag = panel.kind==='synergy' ? 'rnSynergyBulkInitialized' : 'rnCounterBulkInitialized';
+        card.dataset[flag] = 'true';
+        if (!focus.teamUp) {
+          card.classList.add('rn-notebook-target');
+          card.tabIndex = -1;
+        }
+      }
+      if (focus.pending) requestAnimationFrame(()=>{
+        if (panel.draftFocus!==focus || !focus.pending) return;
+        const target = panel.mount.querySelector(focus.teamUp?'.rn-teamup-target':'.rn-notebook-target');
+        if (!target) return;
+        focus.pending = false;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:focus.teamUp?'center':'start',inline:'nearest',behavior:'instant'});
+      });
     }
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);
     window.__rnLoadOpenCommunityComments?.(panel.mount);
@@ -1385,6 +1469,7 @@
       panel.bar.addEventListener('click',async event => {
         const tab = event.target.closest('[data-rn-notebook-view]');
         if (!tab) return;
+        if (panel.view!==tab.dataset.rnNotebookView) rememberView();
         panel.view = tab.dataset.rnNotebookView === 'community' ? 'community' : 'mine';
         updateTabBar(panel);
         renderPanel(panel);
@@ -1427,8 +1512,8 @@
     bar.style.display = '';
     if (header) header.style.display = '';
     updateTabBar(panel);
-    if (panel.teamUpFocus && (view!=='mine' || panel.teamUpFocus.lineup!==JSON.stringify(selectedHeroes(kind)))) {
-      panel.teamUpFocus = null;
+    if (panel.draftFocus && (view!=='mine' || panel.draftFocus.lineup!==JSON.stringify(selectedHeroes(kind)))) {
+      panel.draftFocus = null;
     }
 
     const mine = view === 'mine';
@@ -1443,7 +1528,7 @@
       : [];
     if (kind==='synergy') {
       // Reveal only the requested entry when the user's saved filter is off.
-      const focus = panel.teamUpFocus;
+      const focus = panel.draftFocus?.teamUp;
       if (mine && focus && !extras.some(r=>matchesFocusedTeamUp(r,focus))) {
         const requested = localRecords(kind).find(r=>matchesFocusedTeamUp(r,focus));
         if (requested) extras.push(requested);
@@ -1629,7 +1714,7 @@
     event.stopPropagation();
     if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
     if (action === 'dismiss-teamup') {
-      panel.teamUpFocus = null;
+      panel.draftFocus = null;
       renderPanel(panel);
     } else if (action === 'submit') {
       await submitPrivateRecord(panel,id,button);
@@ -1780,11 +1865,11 @@
     });
     installCountControls();
     document.addEventListener('change',event=>{
-      if (event.target.id==='rnIncludeOfficialTeamups' && panels.synergy) panels.synergy.teamUpFocus = null;
+      if (event.target.id==='rnIncludeOfficialTeamups' && panels.synergy) panels.synergy.draftFocus = null;
     },true);
     if (stats && $('draftSynergies') && $('draftCounters')) {
+      installNavigation();
       window.renderDraft = () => {
-        panels.synergy.teamUpFocus = null;
         stats.render($('draftSynergies'),selectedHeroes('synergy'),'synergy');
         stats.render($('draftCounters'),selectedHeroes('counter_tip'),'counter_tip');
       };
