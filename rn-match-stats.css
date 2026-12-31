@@ -27,6 +27,21 @@
   min-height:0!important;flex:1;overflow:auto!important;scrollbar-gutter:stable;
 }
 #draftPage .panel-top {flex-wrap:wrap;gap:4px;margin:0 0 10px}
+#draftPage .panel-top > div {flex:1 1 115px}
+#draftAllRoles {
+  display:inline-flex;align-items:center;gap:7px;padding:7px 9px;min-height:34px;
+  border:1px solid #465e6a;border-radius:7px;background:#14232e;color:#d5e3ee;
+  font-size:11px;font-weight:800;white-space:nowrap;
+}
+#draftAllRoles::after {
+  content:'';width:25px;height:14px;border-radius:8px;
+  background:radial-gradient(circle at 7px center,#edf6fb 5px,transparent 5.5px) #526979;
+}
+#draftAllRoles:hover {border-color:#84e7d0}
+#draftAllRoles[aria-pressed=true] {color:#a1f3de;background:#1b423e;border-color:#74dcca}
+#draftAllRoles[aria-pressed=true]::after {
+  background:radial-gradient(circle at 18px center,#122e33 5px,transparent 5.5px) #84e7d0;
+}
 #draftPage .draft-hint {display:flex;color:#b3c6d4;flex-wrap:wrap;gap:4px 12px;font-size:10px;font-weight:700}
 #draftPage .draft-hint span:first-child {color:var(--ally)}
 #draftPage .draft-hint span:last-child {color:var(--enemy)}
@@ -128,6 +143,11 @@
 .rn-stat-labels span:first-child {grid-column:1/4;text-align:left}
 .rn-stat-labels span:not(:first-child) {padding-block:4px}
 .rn-stat-labels span:last-child {padding-right:4px}
+/* A single enemy only needs the rating column. */
+#draftCounters .rn-stat-labels span:last-child {grid-column:-2}
+@container (min-width:293px) {
+  #draftCounters .rn-stat-name:nth-last-child(2) {grid-column:-4/-2}
+}
 .rn-stat-position {color:#a1b7c6;font-weight:650;font-size:11px;text-align:center}
 .rn-stat-face {width:36px;height:36px;border-radius:6px;object-fit:cover;background:#344654}
 .rn-stat-name strong,.rn-stat-name small {display:block;overflow-wrap:anywhere}
@@ -295,4 +315,65 @@
 @media(max-width:420px) {
   #draftPage > .draft-team {padding:6px!important}
   #draftPage .result-scroll {padding-right:0}
+}
+
+/* Each role uses the compact card layout, independent of the team's width. */
+.rn-role-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+.rn-role-list {container-type:inline-size;min-width:0}
+.rn-role-list[data-role="Vanguard"] {--role-color:#80c7fa}
+.rn-role-list[data-role="Duelist"] {--role-color:#ff998a}
+.rn-role-list[data-role="Strategist"] {--role-color:#80e3a4}
+.rn-role-list h3 {
+  position:sticky;top:0;z-index:1;margin:0;padding:6px 0;border-radius:5px;
+  color:var(--role-color);background:color-mix(in srgb,var(--role-color) 12%,#14232e);
+  font-size:11px;font-weight:850;text-align:center;text-transform:uppercase;letter-spacing:.04em;
+}
+.rn-no-ratings {text-align:center;padding:12px 0;font-size:11px;color:var(--stat-muted)}
+.rn-role-list .rn-stat-row summary {
+  grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+  column-gap:5px;row-gap:4px;padding:6px;align-items:center;
+}
+.rn-role-list summary .rn-stat-position {
+  display:grid;place-items:center;align-self:end;justify-self:start;position:relative;
+  grid-area:1/1;z-index:0;min-width:15px;height:15px;padding:0 2px;margin:0 0 -2px -2px;
+  background:#101d28;color:#ebf4fa;border-radius:4px;font-size:10px;font-weight:800;
+}
+.rn-role-list summary .rn-stat-face {grid-area:1/1;width:32px;height:32px}
+.rn-role-list summary .rn-stat-name {grid-area:1/2}
+.rn-role-list .rn-stat-name strong {font-size:12px}
+.rn-role-list .rn-stat-name strong::after {content:'\00a0▾'}
+.rn-role-list .rn-stat-row[open] .rn-stat-name strong::after {content:'\00a0▴'}
+.rn-role-list .rn-stat-rate,.rn-role-list .rn-stat-edge {font-size:12px}
+.rn-role-list .rn-stat-edge {grid-column:1/-1;justify-self:end}
+#draftCounters .rn-role-list .rn-stat-rate {font-size:10px;font-weight:650;color:var(--stat-muted)}
+#draftPage .rn-role-list .rn-teamup-actions {padding:0 6px 6px}
+#draftPage .rn-role-list .rn-teamup-match .rn-pair-line {padding:6px 0}
+@container (max-width:127px) {
+  .rn-role-list h3 {font-size:10px;letter-spacing:0}
+  .rn-role-list .rn-stat-row summary {padding:5px 4px;column-gap:4px}
+  .rn-role-list summary .rn-stat-face {width:25px;height:25px}
+  .rn-role-list .rn-stat-name strong,.rn-role-list .rn-stat-rate,.rn-role-list .rn-stat-edge {font-size:11px}
+  .rn-role-list .rn-stat-edge {padding-inline:3px}
+  #draftPage .rn-role-list .rn-teamup-actions {padding:0 4px 5px}
+  #draftPage .rn-role-list .rn-teamup-label {padding:2px 3px;font-size:8px;letter-spacing:0}
+  #draftPage .rn-role-list .rn-teamup-label svg {display:none}
+  #draftPage .rn-role-list .rn-teamup-ability {gap:3px;padding:2px 3px}
+}
+@container (max-width:105px) {
+  .rn-role-list .rn-stat-row summary {grid-template-columns:minmax(0,1fr);justify-items:center}
+  .rn-role-list summary .rn-stat-position {margin-left:calc(50% - 21px)}
+  .rn-role-list summary .rn-stat-name {grid-area:2/1;text-align:center}
+  .rn-role-list .rn-stat-rate,.rn-role-list .rn-stat-edge {grid-area:auto/1;justify-self:stretch;text-align:center}
+  #draftPage .rn-role-list .rn-teamup-actions {display:flex;justify-content:end}
+}
+@container (max-width:90px) {
+  .rn-role-list h3 {font-size:9px}
+  .rn-role-list .rn-pair-line div:nth-child(2) {font-size:9px}
+  #draftPage .rn-role-list .rn-teamup-avatar {height:18px;width:18px;flex:none}
+  #draftPage .rn-role-list .rn-teamup-arrow {width:16px}
+  #draftPage .rn-role-list .rn-teamup-ability {min-height:26px;gap:2px}
+}
+@media (max-width:710px) {
+  #draftPage:has(#draftAllRoles[aria-pressed=false]) > .draft-team {grid-column:1/-1}
+  #draftPage:has(#draftAllRoles[aria-pressed=false]) .result-scroll {height:auto;max-height:58dvh}
 }

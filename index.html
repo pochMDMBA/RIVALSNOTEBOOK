@@ -239,8 +239,12 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
 <main id="draftPage" class="hidden" aria-label="Draft Builder">
  <section class="panel picker">
   <div class="panel-top">
-   <div class="panel-title">Hero roster</div>
-   <div class="draft-hint" id="draftHint" aria-live="polite"></div>
+   <div>
+    <div class="panel-title">Hero roster</div>
+    <div class="draft-hint" id="draftHint" aria-live="polite"></div>
+   </div>
+   <button type="button" id="draftAllRoles" aria-pressed="false" aria-controls="draftSynergies draftCounters"
+     title="Rank all roles together in Synergies and Counterpicker">All Roles</button>
   </div>
   <div class="draft-sides" role="group" aria-label="Add heroes to">
    <button type="button" data-draft-side="ally" aria-pressed="false">Allied Team <span>0 / 6</span></button>
@@ -9393,8 +9397,8 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<link rel="stylesheet" href="./rn-match-stats.css?v=1461">
-<script src="./rn-match-stats.js?v=1460"></script>
+<link rel="stylesheet" href="./rn-match-stats.css?v=1462">
+<script src="./rn-match-stats.js?v=1462"></script>
 <script src="./rn-v1384-notebook-community-matchups.js?v=1460"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>

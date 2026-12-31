@@ -158,7 +158,8 @@ test('draft lists load independently, retry separately and restore saved feeds',
   }
   const calls=[];
   let ok=false;
-  const context = {localStorage, window:{},AbortController,
+  const toggle = element();
+  const context = {localStorage, window:{},document:{getElementById:()=>toggle},AbortController,
     setTimeout,clearTimeout,fetch:async url=>{
       calls.push(url);
       const ally=url==='/api/rivals-stats?v=3';
@@ -176,7 +177,8 @@ test('draft lists load independently, retry separately and restore saved feeds',
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   const official = ()=>[{a:'Spider-Man',b:'Namor',id:'one',beneficiary:'Namor'},
     {a:'Dracula',b:'Spider-Man',id:'two',beneficiary:'Dracula'}];
-  const withPortraits=roster.map(h=>({...h,img:h.name+'.webp'}));
+  const withPortraits=roster.map(h=>({...h,img:h.name+'.webp',
+    role:['Namor','Spider-Man','The Punisher'].includes(h.name)?'Duelist':'Vanguard'}));
   let controller=factory(withPortraits,jump,String,official);
   render();
   assert.deepEqual(calls,[]);
@@ -207,7 +209,7 @@ test('draft lists load independently, retry separately and restore saved feeds',
   assert.match(counter.innerHTML,/Magneto counters The Punisher/);
   assert.match(counter.innerHTML,/Unfavorable/);
   assert.match(counter.innerHTML,/counterwatch\.gg\/stats\/marvel-rivals\/counters\/magneto/);
-  assert.match(counter.innerHTML,/1,256 players/);
+  assert.doesNotMatch(counter.innerHTML,/players|player count|1,256/i);
   assert.match(counter.innerHTML,/\+1\.9/);
   assert.match(counter.innerHTML,/−2\.0/);
   assert.doesNotMatch(counter.innerHTML,/Win rate|%|batru\.gg/);

@@ -13,10 +13,10 @@ async function checkDraft() {
     page.setDefaultTimeout(10000);
     const origin = 'http://notebook.test';
     const allyData = {version:1,generatedAt:1700000000000,
-      heroes:[[1,'Hulk',.5],[2,'Namor',.5],[3,'Doctor Strange',.5],[4,'Wolverine',.5],[5,'Captain America',.5],[6,'Hela',.5]],
-      synergy:[[2,1,.57,400],[3,1,.54,400],[4,1,.49,510],[5,1,.50,420],[1,2,.57,400],[3,2,.51,900],[2,6,.56,500],[6,2,.56,500]]};
+      heroes:[[1,'Hulk',.5],[2,'Namor',.5],[3,'Doctor Strange',.5],[4,'Wolverine',.5],[5,'Captain America',.5],[6,'Hela',.5],[7,'Jeff the Land Shark',.5]],
+      synergy:[[2,1,.57,400],[3,1,.54,400],[4,1,.49,510],[5,1,.55,10],[1,2,.57,400],[3,2,.51,900],[2,6,.56,500],[6,2,.56,500],[7,1,.56,400]]};
     const ratings = {version:1,enemy:'magneto',updated:'Dec 30, 2026',
-      ratings:[['captain-america',1.9,770],['the-punisher',-2,1256],['namor',0,88]]};
+      ratings:[['captain-america',1.9,770],['the-punisher',-2,1256],['namor',0,88],['luna-snow',1,500]]};
     await page.route('**/*',route=>{
       const url = new URL(route.request().url());
       // Serve local portraits so late image failures cannot change the rendered list to initials.
@@ -27,6 +27,9 @@ async function checkDraft() {
       if (url.origin!==origin) return route.abort();
       if (url.pathname.startsWith('/api/')) {
         calls.push(url.pathname+url.search);
+        if (url.searchParams.get('hero')==='namor') return route.fulfill({json:{
+          ...ratings,enemy:'namor',ratings:[['captain-america',-1,50],['the-punisher',1,550],['bruce-banner',10,800]]
+        }});
         return route.fulfill({json:url.pathname==='/api/rivals-stats'?allyData:ratings});
       }
       return route.fulfill({path:path.join(__dirname,'..',url.pathname.slice(1)||'index.html')});
@@ -54,11 +57,23 @@ async function checkDraft() {
       }
     };
     const ally = draft.locator('#draftSynergies'), enemy = draft.locator('#draftCounters');
+    const allRoles = draft.getByRole('button',{name:'All Roles'});
+    const ranked = panel=>panel.locator('[data-stat-hero]').evaluateAll(rows=>
+      rows.map(row=>[row.querySelector('.rn-stat-position').textContent,row.dataset.statHero]));
     const checkLayout = async()=>{
+      const grouped = await allRoles.getAttribute('aria-pressed')==='false';
       const [a,b] = await Promise.all([ally.boundingBox(),enemy.boundingBox()]);
       assert.ok(a && b && a.width>100 && b.width>100 && a.height>100 && b.height>100);
-      assert.ok(a.x+a.width<=b.x && Math.abs(a.y-b.y)<1 && Math.abs(a.width-b.width)<1);
-      assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-stat-row,.rn-teamup-jump,.rn-teamup-ability')]
+      assert.ok(Math.abs(a.width-b.width)<1);
+      if (grouped && page.viewportSize().width<=710) assert.ok(a.y+a.height<=b.y && a.x===b.x);
+      else assert.ok(a.x+a.width<=b.x && Math.abs(a.y-b.y)<1);
+      for (const panel of [ally,enemy]) {
+        assert.deepEqual(await panel.locator('.rn-role-list h3').allTextContents(),
+          grouped ? ['Vanguard','Duelist','Strategist'] : []);
+        if (grouped) assert.ok(await panel.locator('.rn-role-list').evaluateAll(cols=>
+          cols.every((col,i)=>col.offsetTop===cols[0].offsetTop && (!i || col.offsetLeft>cols[i-1].offsetLeft))));
+      }
+      assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.lineup,.result-scroll,.rn-stats,.rn-role-list,.rn-stat-row,summary,.rn-teamup-jump,.rn-teamup-ability')]
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
       assert.equal(await draft.locator('.rn-teamup-unrated,.rn-stat-info,.rn-active-duos').count(),0);
       const aligned = await ally.locator('.rn-teamup-match').evaluateAll(cards=>cards.every(card=>{
@@ -82,6 +97,7 @@ async function checkDraft() {
     assert.deepEqual(await page.locator('.page-nav button').allInnerTexts(),
       ['DRAFT BUILDER','NOTEBOOK','GROUPS','PLAYBOOK']);
     await tab('draftPage').click();
+    assert.equal(await allRoles.getAttribute('aria-pressed'),'false');
     assert.equal(await tab('counterPage').isVisible(),false);
     assert.equal(await draft.locator('select,[data-stat-filter]').count(),0);
     assert.deepEqual(calls,[]);
@@ -104,13 +120,34 @@ async function checkDraft() {
     assert.match(await enemy.innerText(),/Captain America counters Magneto/);
     assert.equal(await ally.innerText(),allyResults);
     assert.equal(calls[1],'/api/counter-ratings?hero=magneto');
+    assert.doesNotMatch(await enemy.innerHTML(),/players|player count|1,256/i);
+    const vanguard = ally.locator('[data-role="Vanguard"]');
+    assert.deepEqual(await ranked(vanguard),[['1','Doctor Strange'],['2','Captain America']]);
+    assert.deepEqual(await ranked(ally.locator('[data-role="Strategist"]')),[['1','Jeff the Land Shark']]);
+    assert.deepEqual(await ranked(enemy.locator('[data-role="Duelist"]')),[['1','Namor'],['2','The Punisher']]);
     const counterResults = await enemy.innerText();
     await ally.locator('[data-sort="rate"]').click();
+    assert.deepEqual(await ranked(vanguard),[['1','Captain America'],['2','Doctor Strange']]);
     assert.equal(await enemy.innerText(),counterResults);
-    for (const width of [1440,1280,1024,850,768,390,320]) {
-      await page.setViewportSize({width,height:850});
-      await checkLayout();
+    for (const grouped of [true,false]) {
+      if (!grouped) {
+        await allRoles.click();
+        assert.equal(await allRoles.getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await ranked(ally),[['1','Namor'],['2','Jeff the Land Shark'],['3','Captain America'],['4','Doctor Strange'],['5','Wolverine']]);
+        assert.deepEqual(await ranked(enemy),[['1','Captain America'],['2','Luna Snow'],['3','Namor'],['4','The Punisher']]);
+        assert.equal(await enemy.locator('summary .rn-stat-rate').count(),0);
+        assert.doesNotMatch(await enemy.innerHTML(),/players|player count|1,256/i);
+      }
+      for (const width of [1440,1280,1024,850,768,390,320]) {
+        await page.setViewportSize({width,height:850});
+        await checkLayout();
+      }
     }
+    await allRoles.tap();
+    assert.equal(await draft.locator('details[open]').count(),2);
+    assert.equal(await ally.locator('[data-sort="rate"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await draft.locator('.team-slot.filled').count(),2);
+    assert.equal(calls.length,2);
     await page.setViewportSize({width:1440,height:900});
     await pick('Namor','left');
     assert.doesNotMatch(await draft.innerText(),/Selected duos?|How to read/i);
@@ -174,6 +211,14 @@ async function checkDraft() {
     assert.ok(await page.locator('#counterPage').isVisible());
     await tab('draftPage').click();
     await mirrored('Magneto');
+    await pick('Namor','right');
+    await enemy.locator('[data-stat-hero="Hulk"]').waitFor();
+    assert.deepEqual(await ranked(enemy.locator('[data-role="Vanguard"]')),[['1','Captain America'],['2','Hulk']]);
+    assert.match(await enemy.innerText(),/1\/2/);
+    await allRoles.click();
+    assert.deepEqual(await ranked(enemy),[['1','Captain America'],['2','The Punisher'],['3','Hulk'],['4','Luna Snow'],['5','Namor']]);
+    assert.match(await enemy.innerText(),/Partial data/i);
+    await allRoles.click();
     await draft.locator('[data-draft-clear="enemy"]').click();
     assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
     await draft.locator('#draftAllies [data-remove="Magneto"]').click();
