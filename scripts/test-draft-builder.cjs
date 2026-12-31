@@ -62,25 +62,21 @@ async function checkDraft() {
     const book = (panel,name)=>panel.getByRole('button',{name:'Open '+name+' in My Notebook',exact:true});
     const history = page.locator('#rnHistory');
     const checkHighlight = async(target,label,hero)=>{
-      const banner = target.locator(':scope > .rn-draft-banner');
-      assert.equal(await banner.count(),1);
-      assert.ok((await banner.innerText()).startsWith(label+' · '+hero));
-      assert.ok(await banner.getByRole('button',{name:'Clear '+label+' highlight'}).isVisible());
       assert.ok(await target.evaluate(card=>{
         const style = getComputedStyle(card);
-        const header = card.querySelector('.rn-draft-banner');
         return style.backgroundColor==='rgb(21, 59, 52)' && parseFloat(style.borderTopWidth)>=2 &&
-          style.boxShadow!=='none' && header.scrollWidth<=header.clientWidth+1 &&
-          header.getBoundingClientRect().bottom<=header.nextElementSibling.getBoundingClientRect().top+1;
-      }),'Keep the selected entry tinted, outlined and labeled above its content');
-    };
-    const clearHighlight = async(target,details)=>{
-      const key = await target.getAttribute('data-rn-card-key');
-      const card = page.locator('main:not(.hidden) [data-rn-card-key="'+key+'"]');
-      await target.getByRole('button',{name:'Clear Notebook highlight'}).click();
-      assert.equal(await target.count(),0);
-      assert.equal(await card.locator('.rn-draft-banner').count(),0);
-      assert.ok(await card.locator(details).isVisible(),'Clearing a highlight must leave the note open');
+          style.boxShadow!=='none';
+      }),'Keep the selected entry tinted and outlined');
+      const banner = target.locator(':scope > .rn-draft-banner');
+      if (label==='Notebook') {
+        assert.equal(await banner.count(),0);
+        assert.equal(await target.getByRole('button',{name:'Clear Notebook highlight'}).count(),0);
+        assert.equal(await target.getAttribute('aria-label'),hero+' selected Notebook entry');
+        assert.doesNotMatch(await target.innerText(),/Notebook\s*[·–-]/i);
+        return;
+      }
+      assert.ok((await banner.innerText()).startsWith('Team-Up · '+hero));
+      assert.ok(await banner.getByRole('button',{name:'Clear Team-Up highlight'}).isVisible());
     };
     const checkNavigation = async()=>{
       assert.ok(await history.isVisible());
@@ -258,7 +254,6 @@ async function checkDraft() {
     await counterTarget.waitFor({state:'visible'});
     assert.ok(await counterTarget.locator('.counter-card-body').isVisible());
     await checkHighlight(counterTarget,'Notebook','Captain America');
-    await clearHighlight(counterTarget,'.counter-card-body');
     await back.click();
     await book(ally,'Jeff the Land Shark').click();
     assert.ok(await forward.isDisabled());
@@ -274,7 +269,6 @@ async function checkDraft() {
     assert.ok(await synergyTarget.locator('.rn-synergy-team-list').isVisible());
     assert.ok(await page.locator('#comboResults [data-suggestion-hero="Namor"] .rn-synergy-team-list').isHidden());
     await checkHighlight(synergyTarget,'Notebook','Jeff the Land Shark');
-    await clearHighlight(synergyTarget,'.rn-synergy-team-list');
     await back.click();
     assert.equal(await draft.locator('.team-slot.filled').count(),2);
     assert.equal(await ally.locator('[data-sort="rate"]').getAttribute('aria-pressed'),'true');

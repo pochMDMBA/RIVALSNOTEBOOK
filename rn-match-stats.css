@@ -267,19 +267,15 @@
 }
 :is(#comboResults,#counterResults) :is(.rn-teamup-target,.rn-notebook-target):focus {outline:none}
 :is(#comboResults,#counterResults) :is(.rn-teamup-target,.rn-notebook-target):focus-visible {outline:2px solid #b7ffe0;outline-offset:1px}
-:is(#synergiesPage,#counterPage) .rn-draft-banner {
+#synergiesPage .rn-draft-banner {
   display:flex;justify-content:space-between;align-items:center;gap:6px;
   margin-bottom:8px;color:#a8ffd4;font-size:11px;font-weight:850;overflow-wrap:anywhere;
 }
-:is(#synergiesPage,#counterPage) .rn-notebook-target > .rn-draft-banner {
-  grid-column:1/-1;order:-1;align-self:stretch;
-  background:#234f43;border:1px solid #56b18e;border-radius:5px;padding:3px 3px 3px 8px;
-}
-:is(#synergiesPage,#counterPage) .rn-draft-banner button {
+#synergiesPage .rn-draft-banner button {
   flex:none;width:26px;height:26px;background:#19322e;color:#bcffe1;cursor:pointer;
   padding:0;border-radius:5px;border:1px solid #589782;font-size:16px;line-height:1
 }
-:is(#synergiesPage,#counterPage) .rn-draft-banner button:is(:hover,:focus-visible) {
+#synergiesPage .rn-draft-banner button:is(:hover,:focus-visible) {
   color:white;background:#29574a;border-color:#a8ffd4;
 }
 @container (max-width:425px) {
@@ -335,7 +331,7 @@
   .page-nav > .page-tab {min-width:0!important;flex:1 1 auto!important;padding-inline:4px!important;letter-spacing:.03em!important}
   #notebookSections {width:100%}
   #notebookSections .page-tab {min-height:38px!important}
-  :is(#synergiesPage,#counterPage) .rn-draft-banner button {width:34px;height:34px}
+  #synergiesPage .rn-draft-banner button {width:34px;height:34px}
 }
 @media(max-width:420px) {
   #draftPage > .draft-team {padding:6px!important}

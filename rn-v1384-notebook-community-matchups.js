@@ -992,19 +992,20 @@
   }
 
   function markDraftTarget(entry,focus) {
-    const label = focus.teamUp ? 'Team-Up' : 'Notebook';
     entry.classList.add(focus.teamUp ? 'rn-teamup-target' : 'rn-notebook-target');
     entry.tabIndex = -1;
     entry.setAttribute('aria-label',focus.teamUp
       ? focus.hero+' + '+focus.teamUp.ally+' selected Team-Up'
       : focus.hero+' selected Notebook entry');
+    if (!focus.teamUp) return;
+
     const banner = document.createElement('div');
     banner.className = 'rn-draft-banner';
-    banner.textContent = label+' · '+focus.hero;
+    banner.textContent = 'Team-Up · '+focus.hero;
     const dismiss = document.createElement('button');
     dismiss.type = 'button';
-    dismiss.dataset.rnAction = 'dismiss-highlight';
-    dismiss.setAttribute('aria-label','Clear '+label+' highlight');
+    dismiss.dataset.rnAction = 'dismiss-teamup';
+    dismiss.setAttribute('aria-label','Clear Team-Up highlight');
     dismiss.textContent = '×';
     banner.appendChild(dismiss);
     entry.prepend(banner);
@@ -1432,7 +1433,7 @@
         if (!target) return;
         focus.pending = false;
         target.focus({preventScroll:true});
-        // Center shorter cards like Team-Ups. Keep the banner in view for long notes.
+        // Center short cards and show long notes from the top.
         const available = Math.min(innerHeight,target.closest('.result-scroll')?.clientHeight || innerHeight);
         const block = focus.teamUp || target.offsetHeight+130<=available ? 'center' : 'start';
         target.scrollIntoView({block,inline:'nearest',behavior:'instant'});
@@ -1724,20 +1725,9 @@
     event.preventDefault();
     event.stopPropagation();
     if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-    if (action === 'dismiss-highlight') {
+    if (action === 'dismiss-teamup') {
       panel.draftFocus = null;
-      const card = button.closest('.rn-notebook-target');
-      if (card) {
-        // Keep the open note and its scroll position when clearing just the highlight.
-        card.classList.remove('rn-notebook-target');
-        card.removeAttribute('aria-label');
-        card.focus({preventScroll:true});
-        card.removeAttribute('tabindex');
-        button.closest('.rn-draft-banner').remove();
-      } else {
-        // A Team-Up may need to be filtered out again.
-        renderPanel(panel);
-      }
+      renderPanel(panel);
     } else if (action === 'submit') {
       await submitPrivateRecord(panel,id,button);
     } else if (action === 'import') {
