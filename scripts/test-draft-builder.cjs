@@ -57,19 +57,30 @@ async function checkDraft() {
       }
     };
     const ally = draft.locator('#draftSynergies'), enemy = draft.locator('#draftCounters');
-    const check = role=>draft.getByRole('checkbox',{name:role,exact:true});
+    const check = (role,side='ally')=>draft.locator('[data-team="'+side+'"]').getByRole('checkbox',{name:role,exact:true});
     const back = page.locator('#rnBack'), forward = page.locator('#rnForward');
     const book = (panel,name)=>panel.getByRole('button',{name:'Open '+name+' in My Notebook',exact:true});
+    const history = page.locator('#rnHistory');
+    const checkNavigation = async()=>{
+      assert.ok(await history.isVisible());
+      assert.ok(await history.evaluate(group=>{
+        const box = group.getBoundingClientRect();
+        const account = document.querySelector('#rnAuthBtn').getBoundingClientRect();
+        const lastTab = document.querySelector('[data-page="playbookPage"]').getBoundingClientRect();
+        const panel = document.querySelector('main:not(.hidden)').getBoundingClientRect();
+        return box.left>=lastTab.right && box.right<=innerWidth && box.top>=account.bottom && box.bottom<=panel.top;
+      }),'Keep Back and Forward under the account, above the panel and clear of the tabs');
+    };
     const ranked = panel=>panel.locator('[data-stat-hero]').evaluateAll(rows=>
       rows.map(row=>[row.querySelector('.rn-stat-position').textContent,row.dataset.statHero]));
     const checkLayout = async()=>{
-      const roles = await draft.locator('#draftRoles input:checked').evaluateAll(inputs=>inputs.map(i=>i.value));
       const [a,b] = await Promise.all([ally.boundingBox(),enemy.boundingBox()]);
       assert.ok(a && b && a.width>100 && b.width>100 && a.height>100 && b.height>100);
       assert.ok(Math.abs(a.width-b.width)<1);
       if (page.viewportSize().width<=710) assert.ok(a.y+a.height<=b.y && a.x===b.x);
       else assert.ok(a.x+a.width<=b.x && Math.abs(a.y-b.y)<1);
       for (const panel of [ally,enemy]) {
+        const roles = await panel.evaluate(el=>[...el.closest('.draft-team').querySelectorAll('.draft-roles input:checked')].map(i=>i.value));
         assert.deepEqual(await panel.locator('.rn-role-list h3').allTextContents(),roles);
         assert.ok(await panel.locator('.rn-role-list').evaluateAll(cols=>
           cols.every((col,i)=>col.offsetTop===cols[0].offsetTop && (!i || col.offsetLeft>cols[i-1].offsetLeft))));
@@ -84,14 +95,24 @@ async function checkDraft() {
           return true;
         }),'Cards of the same rank must line up across roles');
       }
-      assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('#draftRoles,.lineup,.result-scroll,.rn-stats,.rn-role-list,.rn-draft-card,summary,.rn-draft-actions,.rn-teamup-jump,.rn-teamup-ability')]
+      assert.ok(await draft.evaluate(el=>[el,...el.querySelectorAll('.draft-roles,.lineup,.result-scroll,.rn-stats,.rn-role-list,.rn-draft-card,.rn-stat-values,.rn-stat-primary,.rn-stat-identity,.rn-draft-actions,.rn-teamup-jump,.rn-teamup-ability')]
         .every(item=>item.scrollWidth<=item.clientWidth+1)));
       assert.equal(await draft.locator('.rn-teamup-unrated,.rn-stat-info,.rn-active-duos').count(),0);
+      assert.equal(await draft.locator('details,summary,.rn-stat-breakdown,.rn-pair-line').count(),0);
+      assert.ok(await draft.locator('.rn-notebook-jump').evaluateAll(buttons=>buttons.every(button=>{
+        const rect = button.getBoundingClientRect();
+        const metric = button.nextElementSibling;
+        const value = metric.getBoundingClientRect();
+        const isSynergy = !!button.closest('#draftSynergies');
+        return !button.textContent.trim() && button.querySelector('svg') && button.title &&
+          metric.matches(isSynergy?'.rn-stat-rate':'.rn-stat-edge') &&
+          rect.right<=value.left && Math.abs(rect.top+rect.height/2-value.top-value.height/2)<1;
+      })),'Use only the book icon, immediately to the left of the primary stat');
       const aligned = await ally.locator('.rn-teamup-match').evaluateAll(cards=>cards.every(card=>{
         const rect = selector=>card.querySelector(selector).getBoundingClientRect();
         const rate = rect('.rn-stat-rate'), edge = rect('.rn-stat-edge');
         const compact = card.closest('.rn-compact');
-        const aligned = r=>card.clientWidth<105 ? Math.abs((r.left+r.right-edge.left-edge.right)/2)<1 : Math.abs(edge.right-r.right)<1;
+        const aligned = r=>card.clientWidth<=105 ? Math.abs((r.left+r.right-edge.left-edge.right)/2)<1 : Math.abs(edge.right-r.right)<1;
         if (card.querySelectorAll('.rn-teamup-label').length!==1) return false;
         const badge = rect('.rn-teamup-label');
         if (!aligned(badge) || badge.top<Math.max(rate.bottom,edge.bottom)) return false;
@@ -110,8 +131,11 @@ async function checkDraft() {
       ['DRAFT BUILDER','NOTEBOOK','GROUPS','PLAYBOOK']);
     await tab('draftPage').click();
     assert.equal(await draft.getByText('All Roles',{exact:true}).count(),0);
-    assert.equal(await draft.locator('#draftRoles input:checked').count(),3);
-    assert.ok(await back.isEnabled() && await forward.isDisabled());
+    assert.equal(await draft.locator('.picker input[type="checkbox"]').count(),0);
+    assert.equal(await draft.locator('.draft-team .draft-roles input:checked').count(),6);
+    assert.ok(await history.isHidden());
+    const tabColors = await page.locator('.page-nav .page-tab').evaluateAll(tabs=>tabs.map(tab=>getComputedStyle(tab).backgroundImage));
+    assert.notEqual(tabColors[0],tabColors[1]);
     await page.evaluate(()=>{
       state.counterTips.push({id:'tip-draft-test',hero:'Captain America',against:'Magneto',
         tier:'hard',reason:'Test shield timing',votes:0});
@@ -132,14 +156,15 @@ async function checkDraft() {
     assert.equal((await tints('Hulk'))[0],green);
     assert.match(await team('ally').innerText(),/1 \/ 6/);
     await search.fill('');
-    await ally.locator('[data-stat-hero="Namor"] summary').click();
+    await ally.locator('[data-stat-hero="Namor"] .rn-stat-name').click();
     assert.match(await ally.innerText(),/\+3.5 pp/);
     const allyResults = await ally.innerText();
     assert.deepEqual(calls,['/api/rivals-stats?v=3']);
     // Dragging uses the drop destination, independent of the half where it started.
     await hero('Magneto').dragTo(draft.locator('#draftEnemies'));
-    await enemy.locator('[data-stat-hero="Captain America"] summary').click();
-    assert.match(await enemy.innerText(),/Captain America counters Magneto/);
+    await enemy.locator('[data-stat-hero="Captain America"] .rn-stat-name').click();
+    assert.match(await enemy.innerText(),/\+1\.9/);
+    assert.ok(await history.isHidden());
     assert.equal(await ally.innerText(),allyResults);
     assert.equal(calls[1],'/api/counter-ratings?hero=magneto');
     assert.doesNotMatch(await enemy.innerHTML(),/players|player count|1,256/i);
@@ -154,8 +179,12 @@ async function checkDraft() {
     assert.doesNotMatch(await enemy.innerText(),/favorable|players|\bEven\b/i);
     assert.equal(await book(enemy,'Luna Snow').count(),0);
     for (const columns of [3,2,1]) {
-      if (columns===2) await check('Strategist').uncheck();
-      if (columns===1) await check('Duelist').uncheck();
+      if (columns!==3) {
+        const role = columns===2 ? 'Strategist' : 'Duelist';
+        await check(role).uncheck();
+        assert.equal(await enemy.locator('.rn-role-list').count(),columns+1);
+        await check(role,'enemy').uncheck();
+      }
       assert.equal(await ally.locator('.rn-role-list').count(),columns);
       assert.deepEqual(await ranked(vanguard),[['1','Captain America'],['2','Doctor Strange']]);
       for (const width of [1440,1280,1024,850,768,390,320]) {
@@ -164,12 +193,17 @@ async function checkDraft() {
       }
     }
     await check('Vanguard').uncheck();
-    assert.equal(await draft.locator('.rn-role-list').count(),0);
-    assert.match(await enemy.innerText(),/Select a role/);
+    assert.equal(await ally.locator('.rn-role-list').count(),0);
+    assert.equal(await enemy.locator('.rn-role-list').count(),1);
+    assert.match(await ally.innerText(),/Select a role/);
     await check('Vanguard').tap();
     await check('Duelist').check();
     await check('Strategist').check();
-    assert.equal(await draft.locator('details[open]').count(),2);
+    await check('Vanguard','enemy').uncheck();
+    assert.match(await enemy.innerText(),/Select a role/);
+    assert.equal(await ally.locator('.rn-role-list').count(),3);
+    for (const role of ['Vanguard','Duelist','Strategist']) await check(role,'enemy').check();
+    assert.ok(await history.isHidden());
     assert.equal(await ally.locator('[data-sort="rate"]').getAttribute('aria-pressed'),'true');
     assert.equal(await draft.locator('.team-slot.filled').count(),2);
     assert.equal(calls.length,2);
@@ -178,11 +212,18 @@ async function checkDraft() {
     const counterTarget = page.locator('#counterResults .rn-notebook-target');
     await counterTarget.waitFor({state:'visible'});
     assert.match(await counterTarget.innerText(),/Test shield timing/);
+    assert.ok(await back.isEnabled() && await forward.isDisabled());
+    for (const width of [1440,850,768,390,320]) {
+      await page.setViewportSize({width,height:850});
+      await checkNavigation();
+    }
+    await page.setViewportSize({width:1440,height:900});
     await page.locator('#counterPage .rn-counter-hide-all').click();
     assert.ok(await counterTarget.locator('.counter-card-body').isHidden());
     await back.click();
     assert.ok(await draft.isVisible());
-    assert.equal(await draft.locator('details[open]').count(),2);
+    assert.ok(await forward.isEnabled() && await back.isDisabled());
+    await checkNavigation();
     await forward.click();
     await counterTarget.waitFor({state:'visible'});
     assert.ok(await counterTarget.locator('.counter-card-body').isVisible());
@@ -256,10 +297,12 @@ async function checkDraft() {
     await hero('Magneto').dragTo(draft.locator('#draftAllies'));
     await mirrored('Magneto');
     await tab('notebookPage').click();
+    await checkNavigation();
     assert.ok(await page.locator('#synergiesPage #allyLineup [data-hero="Magneto"]').isVisible());
     await tab('counterPage').click();
     assert.ok(await page.locator('#counterPage #enemyLineup [data-hero="Magneto"]').isVisible());
     await tab('draftPage').click();
+    assert.ok(await history.isHidden());
     await tab('notebookPage').click();
     assert.ok(await page.locator('#counterPage').isVisible());
     await tab('draftPage').click();
@@ -269,7 +312,7 @@ async function checkDraft() {
     assert.deepEqual(await ranked(enemy.locator('[data-role="Vanguard"]')),[['1','Captain America'],['2','Hulk']]);
     assert.doesNotMatch(await enemy.innerText(),/\d+\s*\/\s*\d+|pairs|favorable/i);
     assert.match(await enemy.innerText(),/\+0\.45/);
-    assert.match(await enemy.innerHTML(),/No rating against Magneto/);
+    assert.equal(await enemy.locator('summary,details').count(),0);
     await draft.locator('[data-draft-clear="enemy"]').click();
     assert.equal(await hero('Magneto').getAttribute('data-picked'),'ally');
     await draft.locator('#draftAllies [data-remove="Magneto"]').click();
@@ -282,6 +325,7 @@ async function checkDraft() {
     assert.equal(await tab('notebookPage').getAttribute('aria-pressed'),'true');
     assert.equal(await tab('synergiesPage').getAttribute('aria-pressed'),'true');
     assert.match(await selected.innerText(),/GAMMA MONSTRO/);
+    await checkNavigation();
     await back.click();
     assert.ok(await draft.isVisible());
     await forward.click();
@@ -324,10 +368,14 @@ async function checkDraft() {
     await keyboard.press('Space');
     assert.equal(await keyboard.getAttribute('aria-pressed'),'false');
     await check('Vanguard').uncheck();
+    await check('Duelist','enemy').uncheck();
     await page.reload();
     await draft.waitFor({state:'visible'});
     assert.equal(await check('Vanguard').isChecked(),false);
-    assert.ok(await back.isDisabled() && await forward.isDisabled());
+    assert.ok(await check('Vanguard','enemy').isChecked());
+    assert.ok(await check('Duelist').isChecked());
+    assert.equal(await check('Duelist','enemy').isChecked(),false);
+    assert.ok(await history.isHidden());
     await checkLayout();
     assert.deepEqual(errors,[]);
     console.log('Draft Builder checks passed.');

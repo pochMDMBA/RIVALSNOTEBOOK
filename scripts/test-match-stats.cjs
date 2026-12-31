@@ -204,8 +204,9 @@ test('draft lists load independently, retry separately and restore saved feeds',
   ok=true;
   counter.click({statAction:'retry'});
   await settle();
-  assert.match(counter.innerHTML,/Captain America counters Magneto/);
-  assert.match(counter.innerHTML,/Magneto counters The Punisher/);
+  assert.match(counter.innerHTML,/data-stat-hero="Captain America"/);
+  assert.match(counter.innerHTML,/data-stat-hero="The Punisher"/);
+  assert.doesNotMatch(counter.innerHTML+synergy.innerHTML,/<details|<summary|rn-stat-breakdown|rn-pair-line/);
   assert.doesNotMatch(counter.innerHTML,/favorable|>Even<|>Pairs</i);
   assert.match(counter.innerHTML,/counterwatch\.gg\/stats\/marvel-rivals\/counters\/magneto/);
   assert.doesNotMatch(counter.innerHTML,/players|player count|1,256/i);
@@ -221,7 +222,7 @@ test('draft lists load independently, retry separately and restore saved feeds',
   ally=['Spider-Man'];
   controller=factory(withPortraits,jump,String,official);
   render();
-  assert.match(counter.innerHTML,/Magneto counters The Punisher/);
+  assert.match(counter.innerHTML,/data-stat-hero="The Punisher"/);
   assert.match(synergy.innerHTML,/55.0%/);
   assert.equal(calls.length,3);
   assert.match(synergy.innerHTML,/Open Spider-Man \+ Namor Team-Up in Notebook/);

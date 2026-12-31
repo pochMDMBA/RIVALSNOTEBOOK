@@ -120,29 +120,30 @@
 
   window.createRivalsStats = function createRivalsStats(roster, openTeamUp, esc, officialRecords = () => [], notebook = {}) {
     const panels = new Map();
-    const roleFilters = document.getElementById('draftRoles');
-    const roles = ['Vanguard','Duelist','Strategist'];
-    const readRoles = () => roleFilters
-      ? Array.from(roleFilters.querySelectorAll('input:checked'),input=>input.value)
-      : roles;
-    try {
-      const saved = JSON.parse(localStorage.getItem('rnDraftRoles'));
-      if (roleFilters && Array.isArray(saved) && saved.every(role=>roles.includes(role))) {
-        for (const input of roleFilters.querySelectorAll('input')) input.checked = saved.includes(input.value);
-      }
-    } catch { /* Use the default selections when storage is unavailable. */ }
-    let visibleRoles = readRoles();
-    roleFilters?.addEventListener('change', () => {
-      visibleRoles = readRoles();
-      try { localStorage.setItem('rnDraftRoles',JSON.stringify(visibleRoles)); } catch {}
-      for (const panel of panels.values()) {
+    function setupRoles(panel) {
+      const filters = panel.mount.closest('.draft-team').querySelector('.draft-roles');
+      const roles = ['Vanguard','Duelist','Strategist'];
+      panel.visibleRoles = roles;
+      if (!filters) return;
+      const key = 'rnDraftRoles:'+panel.kind;
+      try {
+        // Start both panels with the previous shared preference until each is changed.
+        const saved = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem('rnDraftRoles'));
+        if (Array.isArray(saved) && saved.every(role=>roles.includes(role))) {
+          for (const input of filters.querySelectorAll('input')) input.checked = saved.includes(input.value);
+        }
+      } catch { /* Use the default selections when storage is unavailable. */ }
+      const readRoles = () => Array.from(filters.querySelectorAll('input:checked'),input=>input.value);
+      panel.visibleRoles = readRoles();
+      filters.addEventListener('change', () => {
+        panel.visibleRoles = readRoles();
+        try { localStorage.setItem(key,JSON.stringify(panel.visibleRoles)); } catch {}
         draw(panel);
         panel.mount.scrollTop = 0;
-      }
-    });
+      });
+    }
     const feeds = new Map();
     const byName = new Map(roster.map(h=>[h.name,h]));
-    const sizes = new Intl.NumberFormat('en-US');
     const percent = rate => (rate*100).toFixed(1) + '%';
     const points = value => {
       const n = Math.round(value*1000);
@@ -197,6 +198,7 @@
     function setup(mount,kind) {
       const panel = {mount,kind,page:mount.closest('main'),sort:'edge'};
       panels.set(kind,panel);
+      setupRoles(panel);
       mount.addEventListener('click',event => {
         const target = event.target.closest('[data-stat-action]');
         if (!target) return;
@@ -215,14 +217,6 @@
         }
       });
       return panel;
-    }
-
-    function pairLine(row) {
-      return `<div class="rn-pair-line">
-        <div>${portrait(row.target)}<span>With ${esc(row.target.name)}</span></div>
-        <div>${sizes.format(row.n)} matches · ${percent(row.rate)} wins · ${percent(row.expected)} expected</div>
-        <b class="${tone(row.edge)}">${points(row.edge)}</b>
-      </div>`;
     }
 
     const teamUpBadge = `<span class="rn-teamup-label">
@@ -258,35 +252,35 @@
       </button>`;
     }
 
-    function recommendation(panel,hero,content,links=[]) {
+    function recommendation(panel,row,idx) {
+      const {hero,rate,edge} = row;
+      const synergy = panel.kind==='synergy';
+      const links = synergy ? panel.teamUps.filter(link=>!link.active && link.hero===hero.name) : [];
       const title = esc('Open '+hero.name+' in My Notebook');
       const button = panel.notebookHeroes.has(hero.name) ? `<button class="rn-notebook-jump" type="button"
         data-stat-action="notebook" data-hero-name="${esc(hero.name)}" title="${title}" aria-label="${title}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" stroke-linejoin="round"/>
-        </svg><span>Notebook</span></button>` : '';
+        </svg></button>` : '';
       const single = links.length===1;
       const teamUps = links.length ? `<div class="rn-teamup-stack">
         ${single?'':teamUpBadge}
         ${links.map(link=>teamUpButton(link,single)).join('')}
       </div>` : '';
-      const footer = button || teamUps ? `<div class="rn-draft-actions">${button}${teamUps}</div>` : '';
-      return `<div class="rn-draft-card${teamUps?' rn-teamup-match':''}">${content}${footer}</div>`;
-    }
-
-    function card(row, idx, picks) {
-      const {hero,rate,edge,values} = row;
-      const missing = picks.filter(name => !values.some(p => p.target.name === name));
-      return `<details class="rn-stat-row" data-stat-hero="${esc(hero.name)}">
-        <summary>
-          <span class="rn-stat-position">${idx+1}</span>${portrait(hero)}
-          <span class="rn-stat-name"><strong>${esc(hero.name)}</strong></span>
-          <span class="rn-stat-rate">${percent(rate)}</span>
-          <b class="rn-stat-edge ${tone(edge)}">${points(edge)}</b>
-        </summary>
-        <div class="rn-stat-breakdown">${values.map(pairLine).join('')}
-        ${missing.length ? '<div class="rn-stat-note">No pair data for '+esc(missing.join(', '))+'.</div>' : ''}</div>
-      </details>`;
+      const score = `<b class="rn-stat-edge ${tone(edge)}">${synergy?points(edge):rating(edge)}</b>`;
+      return `<div class="rn-draft-card${teamUps?' rn-teamup-match':''}">
+        <div class="rn-stat-row" data-stat-hero="${esc(hero.name)}">
+          <div class="rn-stat-identity">
+            <span class="rn-stat-position">${idx+1}</span>${portrait(hero)}
+            <strong class="rn-stat-name">${esc(hero.name)}</strong>
+          </div>
+          <div class="rn-stat-values">
+            <div class="rn-stat-primary">${button}${synergy?`<span class="rn-stat-rate">${percent(rate)}</span>`:score}</div>
+            ${synergy?score:''}
+          </div>
+        </div>
+        ${teamUps?`<div class="rn-draft-actions">${teamUps}</div>`:''}
+      </div>`;
     }
 
     function columnLabels(headings, hint = '') {
@@ -294,13 +288,14 @@
     }
 
     // Filter after ranking so column choices never change scores or tie breaks.
-    function roleGrid(rows, renderRow) {
+    function roleGrid(panel,rows) {
+      const {visibleRoles} = panel;
       let tracks = 1;
       const compact = visibleRoles.length>1 ? ' rn-compact' : '';
       const columns = visibleRoles.map(role => {
         const matches = rows?.filter(row=>row.hero.role===role);
         if (matches) tracks = Math.max(tracks,1+Math.max(1,matches.length));
-        const cards = matches ? matches.map(renderRow).join('') || '<div class="rn-no-ratings">No data</div>' : '';
+        const cards = matches ? matches.map((row,i)=>recommendation(panel,row,i)).join('') || '<div class="rn-no-ratings">No data</div>' : '';
         return `<section class="rn-role-list${compact}" data-role="${role}">
           <h3>${role}</h3>${cards}</section>`;
       });
@@ -319,8 +314,7 @@
         'Showing saved stats. The latest update failed.' : 'Could not load synergy data.'}
         <button class="btn" type="button" data-stat-action="retry">Retry</button></div>`;
       if (loading) html += '<p class="rn-stat-note" role="status">'+(model?'Updating':'Loading')+' match data…</p>';
-      if (!picks.length) return '<div class="rn-stats">'+credit+roleGrid()+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
-      const links = panel.teamUps;
+      if (!picks.length) return '<div class="rn-stats">'+credit+roleGrid(panel)+'<div class="rn-stat-empty"><strong>Select an ally to begin.</strong>See who pairs well with your team.</div></div>';
       if (!model) return '<div class="rn-stats">' + credit + html + '</div>';
       const table = model.table;
       const {sort} = panel;
@@ -330,11 +324,10 @@
       if (rows.length) {
         const heading = (key,label) => `<button type="button" data-stat-action="sort" data-sort="${key}"
           aria-label="Sort by ${label}" aria-pressed="${sort===key}">${label}</button>`;
-        html += columnLabels(`<span>Teammates · ${rows.filter(r=>visibleRoles.includes(r.hero.role)).length}</span>
+        html += columnLabels(`<span>Teammates · ${rows.filter(r=>panel.visibleRoles.includes(r.hero.role)).length}</span>
           ${heading('rate',picks.length>1?'Avg. WR':'Win rate')}${heading('edge','Advantage')}`,
           picks.length>1 ? 'Each available pair counts equally. Heroes with more pair data rank first.' : '');
-        html += roleGrid(rows,(r,i)=>recommendation(panel,r.hero,card(r,i,picks),
-          links.filter(link=>!link.active && link.hero===r.hero.name)));
+        html += roleGrid(panel,rows);
       } else if (!unavailable.length) {
         html += '<div class="rn-stat-empty">No more teammates with published stats for this selection.</div>';
       }
@@ -344,32 +337,12 @@
     const counterBase = 'https://www.counterwatch.gg/stats/marvel-rivals/counters/';
     const external = (url,label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
     const rating = n => (n>0?'+':n<0?'−':'') + Math.abs(n).toFixed(Number.isInteger(n*10)?1:2);
-    function counterCard(row,idx,picks) {
-      const {hero,edge,values} = row;
-      const missing = picks.filter(name=>!values.some(p=>p.target.name===name));
-      return `<details class="rn-stat-row" data-stat-hero="${esc(hero.name)}">
-        <summary>
-          <span class="rn-stat-position">${idx+1}</span>${portrait(hero)}
-          <span class="rn-stat-name"><strong>${esc(hero.name)}</strong></span>
-          <b class="rn-stat-edge ${tone(edge)}">${rating(edge)}</b>
-        </summary>
-        <div class="rn-stat-breakdown">${values.map(p=>{
-          const direction = p.edge>0 ? hero.name+' counters '+p.target.name :
-            p.edge<0 ? p.target.name+' counters '+hero.name : hero.name+' is even with '+p.target.name;
-          return `<div class="rn-pair-line"><div>${portrait(p.target)}<span>${esc(direction)}</span></div>
-            <div>${external(counterBase+heroSlug(p.target.name),'Counterwatch')}</div>
-            <b class="${tone(p.edge)}">${rating(p.edge)}</b></div>`;
-        }).join('')}
-        ${missing.length?'<div class="rn-stat-note">No rating against '+esc(missing.join(', '))+'.</div>':''}</div>
-      </details>`;
-    }
-
     function counterMarkup(panel,picks) {
       const {entries} = panel;
       const dates = [...new Set(entries.map(e=>e.model?.updated).filter(Boolean))];
       const url = picks.length===1 ? counterBase+heroSlug(picks[0]) : counterBase.slice(0,-1);
       let html = `<div class="rn-stat-source">Counters · ${external(url,'Counterwatch')}${dates.length?' · '+esc(dates.join(' / ')):''}</div>`;
-      if (!picks.length) return html+roleGrid()+`<div class="rn-stat-empty"><strong>Select an enemy to begin.</strong>
+      if (!picks.length) return html+roleGrid(panel)+`<div class="rn-stat-empty"><strong>Select an enemy to begin.</strong>
         <span>See who counters the enemy team.</span></div>`;
       const failed = picks.filter((_,i)=>entries[i].failed);
       const loading = entries.some(e=>e.loading);
@@ -381,33 +354,21 @@
       const multi = picks.length>1;
       const rows = rankCounters(entries.map(e=>e.model),roster);
       if (!rows.length) return html+'<div class="rn-stat-empty">No rated heroes for this selection.</div>';
-      const count = rows.filter(r=>visibleRoles.includes(r.hero.role)).length;
+      const count = rows.filter(r=>panel.visibleRoles.includes(r.hero.role)).length;
       const heading = columnLabels(`<span>Counters · ${count}</span><span>${multi?'Avg. rating':'Rating'}</span>`,
         multi ? 'Each enemy counts equally. Incomplete matchups appear last.' : '');
-      return html+heading+roleGrid(rows,(row,i)=>recommendation(panel,row.hero,counterCard(row,i,picks)));
+      return html+heading+roleGrid(panel,rows);
     }
 
     function draw(panel) {
-      const {mount,kind,picks,entries,sort,teamUps} = panel;
+      const {mount,kind,picks,entries,sort,teamUps,visibleRoles} = panel;
       const lineup = JSON.stringify(picks);
       const signature = JSON.stringify([lineup,sort,visibleRoles,teamUps,[...panel.notebookHeroes],
         entries.map(e=>[e.time,e.loading,e.failed,!!e.model])]);
       if (panel.last===signature) return;
-      // Keep expanded results when a role is temporarily hidden.
-      if (panel.lineup!==lineup) {
-        panel.open = new Set();
-        mount.scrollTop = 0;
-      } else {
-        for (const el of mount.querySelectorAll('details')) {
-          if (el.open) panel.open.add(el.dataset.statHero);
-          else panel.open.delete(el.dataset.statHero);
-        }
-      }
+      if (panel.lineup!==lineup) mount.scrollTop = 0;
       mount.innerHTML = !visibleRoles.length ? '<div class="rn-stats"><div class="rn-stat-empty">Select a role to see recommendations.</div></div>' :
         kind==='synergy' ? synergyMarkup(panel,picks) : '<div class="rn-stats">'+counterMarkup(panel,picks)+'</div>';
-      for (const el of mount.querySelectorAll('details')) {
-        if (panel.open.has(el.dataset.statHero)) el.open = true;
-      }
       panel.lineup = lineup;
       panel.last = signature;
     }

@@ -227,12 +227,18 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
  </div>
 </header>
 <nav class="page-nav" aria-label="Main sections">
- <button type="button" class="rn-history" id="rnBack" aria-label="Back" title="Back" disabled>←</button>
  <button class="page-tab" data-page="draftPage">DRAFT BUILDER</button>
  <button class="page-tab active" data-page="notebookPage">NOTEBOOK</button>
  <button class="page-tab" data-page="groupsPage">GROUPS <span id="groupTabCount">0</span></button>
  <button class="page-tab" data-page="playbookPage">PLAYBOOK</button>
- <button type="button" class="rn-history" id="rnForward" aria-label="Forward" title="Forward" disabled>→</button>
+ <div id="rnHistory" role="group" aria-label="Notebook navigation" hidden>
+  <button type="button" class="rn-history" id="rnBack" aria-label="Back" title="Back" disabled>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+  </button>
+  <button type="button" class="rn-history" id="rnForward" aria-label="Forward" title="Forward" disabled>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+  </button>
+ </div>
 </nav>
 <nav id="notebookSections" aria-label="Notebook sections">
  <button class="page-tab active" data-page="synergiesPage">SYNERGIES <span id="synergyTabCount">0</span></button>
@@ -243,11 +249,6 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
   <div class="panel-top">
    <div class="panel-title">Hero roster</div>
    <div class="draft-hint" id="draftHint" aria-live="polite"></div>
-  </div>
-  <div id="draftRoles" role="group" aria-label="Show roles in Synergies and Counterpicker">
-   <label><input type="checkbox" value="Vanguard" checked>Vanguard</label>
-   <label><input type="checkbox" value="Duelist" checked>Duelist</label>
-   <label><input type="checkbox" value="Strategist" checked>Strategist</label>
   </div>
   <div class="draft-sides" role="group" aria-label="Add heroes to">
    <button type="button" data-draft-side="ally" aria-pressed="false">Allied Team <span>0 / 6</span></button>
@@ -266,6 +267,11 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
    <button type="button" class="text-button" data-draft-clear="ally" aria-label="Clear allies">× CLEAR</button>
   </div>
   <div class="lineup" id="draftAllies" data-drop-side="ally" aria-label="Draft allied team"></div>
+  <div class="draft-roles" aria-controls="draftSynergies" role="group" aria-label="Show roles in Synergies">
+   <label><input type="checkbox" value="Vanguard" checked>Vanguard</label>
+   <label><input type="checkbox" value="Duelist" checked>Duelist</label>
+   <label><input type="checkbox" value="Strategist" checked>Strategist</label>
+  </div>
   <div class="result-scroll" id="draftSynergies"></div>
  </section>
  <section class="panel results draft-team" data-team="enemy" aria-label="Counterpicker">
@@ -274,6 +280,11 @@ body.playbook-mode .inline-board-text-editor{z-index:120!important;pointer-event
    <button type="button" class="text-button" data-draft-clear="enemy" aria-label="Clear enemies">× CLEAR</button>
   </div>
   <div class="lineup" id="draftEnemies" data-drop-side="enemy" aria-label="Draft enemy team"></div>
+  <div class="draft-roles" aria-controls="draftCounters" role="group" aria-label="Show roles in Counterpicker">
+   <label><input type="checkbox" value="Vanguard" checked>Vanguard</label>
+   <label><input type="checkbox" value="Duelist" checked>Duelist</label>
+   <label><input type="checkbox" value="Strategist" checked>Strategist</label>
+  </div>
   <div class="result-scroll" id="draftCounters"></div>
  </section>
 </main>
@@ -9400,9 +9411,9 @@ body.playbook-mode #playBoardStage > .inline-board-text-editor.rn-number-marker-
   // No pending draft link from the old new-play flow should survive this operation.
 })();
 </script>
-<link rel="stylesheet" href="./rn-match-stats.css?v=1463">
-<script src="./rn-match-stats.js?v=1463"></script>
-<script src="./rn-v1384-notebook-community-matchups.js?v=1463"></script>
+<link rel="stylesheet" href="./rn-match-stats.css?v=1464">
+<script src="./rn-match-stats.js?v=1464"></script>
+<script src="./rn-v1384-notebook-community-matchups.js?v=1464"></script>
 <script src="./rn-v1410-synergy-discussion-fixes.js?v=1431"></script>
 <script src="./rn-v1411-community-import-ui.js?v=1427"></script>
 <script src="./rn-v1412-playbook-sequence.js?v=1436"></script>

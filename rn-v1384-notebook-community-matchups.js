@@ -45,7 +45,7 @@
   // Keep navigation inside the app. Returning to a page must not undo lineup edits.
   let rememberView = () => {};
   function installNavigation() {
-    const back = $('rnBack'), forward = $('rnForward');
+    const controls = $('rnHistory'), back = $('rnBack'), forward = $('rnForward');
     const previous = [], next = [];
     const switchPage = window.switchPage;
     const pagePanel = page => page==='synergiesPage' ? panels.synergy :
@@ -59,6 +59,7 @@
     function update() {
       back.disabled = !previous.length;
       forward.disabled = !next.length;
+      controls.hidden = back.disabled && forward.disabled;
     }
     rememberView = () => {
       previous.push(capture());
@@ -74,7 +75,14 @@
       if (page==='counterPage') renderPanel(panels.counter_tip);
     }
     window.switchPage = function(page=stateRef().activePage) {
-      if (page!==stateRef().activePage) rememberView();
+      if (page!==stateRef().activePage) {
+        if (pagePanel(page)) rememberView();
+        else {
+          // A direct tab switch ends the Notebook visit. Back/Forward use show() instead.
+          previous.length = next.length = 0;
+          update();
+        }
+      }
       show(page);
     };
     function move(from,to) {
