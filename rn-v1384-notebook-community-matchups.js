@@ -991,20 +991,23 @@
     return (a===ally && b===suggestion) || (a===suggestion && b===ally);
   }
 
-  function markFocusedTeamUp(entry,focus) {
-    entry.classList.add('rn-teamup-target');
+  function markDraftTarget(entry,focus) {
+    const label = focus.teamUp ? 'Team-Up' : 'Notebook';
+    entry.classList.add(focus.teamUp ? 'rn-teamup-target' : 'rn-notebook-target');
     entry.tabIndex = -1;
-    entry.setAttribute('aria-label',focus.hero+' + '+focus.ally+' selected Team-Up');
+    entry.setAttribute('aria-label',focus.teamUp
+      ? focus.hero+' + '+focus.teamUp.ally+' selected Team-Up'
+      : focus.hero+' selected Notebook entry');
     const banner = document.createElement('div');
-    banner.className = 'rn-teamup-banner';
-    banner.textContent = 'Team-Up · '+focus.hero;
+    banner.className = 'rn-draft-banner';
+    banner.textContent = label+' · '+focus.hero;
     const dismiss = document.createElement('button');
     dismiss.type = 'button';
-    dismiss.dataset.rnAction = 'dismiss-teamup';
-    dismiss.setAttribute('aria-label','Clear Team-Up highlight');
+    dismiss.dataset.rnAction = 'dismiss-highlight';
+    dismiss.setAttribute('aria-label','Clear '+label+' highlight');
     dismiss.textContent = '×';
     banner.appendChild(dismiss);
-    entry.appendChild(banner);
+    entry.prepend(banner);
   }
 
   function renderSynergyGroups(panel,records,rows,isCommunity) {
@@ -1190,7 +1193,7 @@
           // A selected duo appears in two groups. Mark only the one we opened.
           if (!isCommunity && matchesFocusedTeamUp(item.record,panel.draftFocus?.teamUp) &&
               group.key===identityText(panel.draftFocus.hero)) {
-            markFocusedTeamUp(entry,panel.draftFocus.teamUp);
+            markDraftTarget(entry,panel.draftFocus);
           }
 
           const entryHeader = document.createElement('div');
@@ -1421,10 +1424,7 @@
         // Reveal just this destination even when Hide All is the current default.
         const flag = panel.kind==='synergy' ? 'rnSynergyBulkInitialized' : 'rnCounterBulkInitialized';
         card.dataset[flag] = 'true';
-        if (!focus.teamUp) {
-          card.classList.add('rn-notebook-target');
-          card.tabIndex = -1;
-        }
+        if (!focus.teamUp) markDraftTarget(card,focus);
       }
       if (focus.pending) requestAnimationFrame(()=>{
         if (panel.draftFocus!==focus || !focus.pending) return;
@@ -1432,7 +1432,10 @@
         if (!target) return;
         focus.pending = false;
         target.focus({preventScroll:true});
-        target.scrollIntoView({block:focus.teamUp?'center':'start',inline:'nearest',behavior:'instant'});
+        // Center shorter cards like Team-Ups. Keep the banner in view for long notes.
+        const available = Math.min(innerHeight,target.closest('.result-scroll')?.clientHeight || innerHeight);
+        const block = focus.teamUp || target.offsetHeight+130<=available ? 'center' : 'start';
+        target.scrollIntoView({block,inline:'nearest',behavior:'instant'});
       });
     }
     window.__rnRefreshCommunityCommentCounts?.(panel.mount);
@@ -1721,9 +1724,20 @@
     event.preventDefault();
     event.stopPropagation();
     if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-    if (action === 'dismiss-teamup') {
+    if (action === 'dismiss-highlight') {
       panel.draftFocus = null;
-      renderPanel(panel);
+      const card = button.closest('.rn-notebook-target');
+      if (card) {
+        // Keep the open note and its scroll position when clearing just the highlight.
+        card.classList.remove('rn-notebook-target');
+        card.removeAttribute('aria-label');
+        card.focus({preventScroll:true});
+        card.removeAttribute('tabindex');
+        button.closest('.rn-draft-banner').remove();
+      } else {
+        // A Team-Up may need to be filtered out again.
+        renderPanel(panel);
+      }
     } else if (action === 'submit') {
       await submitPrivateRecord(panel,id,button);
     } else if (action === 'import') {

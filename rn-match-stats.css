@@ -224,10 +224,6 @@
 #draftPage .rn-teamup-stack {
   display:flex;flex-direction:column;gap:3px;max-width:100%;min-width:0;
 }
-:is(#comboResults,#counterResults) .rn-notebook-target {
-  outline:2px solid #85e9d6!important;outline-offset:-2px;scroll-margin-block:65px;
-  box-shadow:0 0 15px #63f5db33!important;
-}
 #draftPage .rn-teamup-jump {
   display:flex;flex-direction:column;gap:3px;
   max-width:100%;min-width:0;padding:0;border:0;border-radius:5px;background:transparent;
@@ -258,20 +254,33 @@
 #draftPage .rn-teamup-jump:is(:hover,:focus-visible) .rn-teamup-ability {
   background:#413822;border-color:#f1d98b;
 }
-#synergiesPage #comboResults .rn-synergy-team-entry.rn-teamup-target {
+/* A Draft Builder link selects either a whole Notebook card or one Team-Up inside it. */
+:is(#synergiesPage #comboResults,#counterPage #counterResults)
+:is(.rn-synergy-team-entry.rn-teamup-target,.rn-reddit-post.rn-notebook-target) {
   border:2px solid #82efba!important;border-radius:7px!important;
   background:#153b34!important;box-shadow:inset 3px 0 #7deaba,0 0 12px #65e8aa30!important;
   padding:8px!important;scroll-margin-block:65px;
 }
-#synergiesPage #comboResults .rn-teamup-target:focus {outline:none}
-#synergiesPage #comboResults .rn-teamup-target:focus-visible {outline:2px solid #b7ffe0;outline-offset:1px}
-#synergiesPage .rn-teamup-banner {
+#synergiesPage #comboResults .rn-notebook-target .rn-synergy-team-entry,
+#counterPage #counterResults .rn-notebook-target .counter-card-body .reason {
+  background:#112f2c!important;border-color:#417766!important;
+}
+:is(#comboResults,#counterResults) :is(.rn-teamup-target,.rn-notebook-target):focus {outline:none}
+:is(#comboResults,#counterResults) :is(.rn-teamup-target,.rn-notebook-target):focus-visible {outline:2px solid #b7ffe0;outline-offset:1px}
+:is(#synergiesPage,#counterPage) .rn-draft-banner {
   display:flex;justify-content:space-between;align-items:center;gap:6px;
   margin-bottom:8px;color:#a8ffd4;font-size:11px;font-weight:850;overflow-wrap:anywhere;
 }
-#synergiesPage .rn-teamup-banner button {
+:is(#synergiesPage,#counterPage) .rn-notebook-target > .rn-draft-banner {
+  grid-column:1/-1;order:-1;align-self:stretch;
+  background:#234f43;border:1px solid #56b18e;border-radius:5px;padding:3px 3px 3px 8px;
+}
+:is(#synergiesPage,#counterPage) .rn-draft-banner button {
   flex:none;width:26px;height:26px;background:#19322e;color:#bcffe1;cursor:pointer;
   padding:0;border-radius:5px;border:1px solid #589782;font-size:16px;line-height:1
+}
+:is(#synergiesPage,#counterPage) .rn-draft-banner button:is(:hover,:focus-visible) {
+  color:white;background:#29574a;border-color:#a8ffd4;
 }
 @container (max-width:425px) {
   #draftPage .rn-draft-actions {padding-inline:6px}
@@ -326,7 +335,7 @@
   .page-nav > .page-tab {min-width:0!important;flex:1 1 auto!important;padding-inline:4px!important;letter-spacing:.03em!important}
   #notebookSections {width:100%}
   #notebookSections .page-tab {min-height:38px!important}
-  #synergiesPage .rn-teamup-banner button {width:34px;height:34px}
+  :is(#synergiesPage,#counterPage) .rn-draft-banner button {width:34px;height:34px}
 }
 @media(max-width:420px) {
   #draftPage > .draft-team {padding:6px!important}
